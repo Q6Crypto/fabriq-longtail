@@ -38,6 +38,8 @@ test("the offline server binds to loopback and all issued URLs reproduce the rec
       ["PUMP/SOL", "orca_whirlpool", 1440],
       ["PUMP/SOL", "meteora_dlmm", 15],
       ["xSOL/SOL", "raydium_clmm", 1440],
+      ["PUMP/SOL", "raydium_clmm", 1440],
+      ["PUMP/SOL", "meteora_dlmm", 1440],
     ]);
     for (const { url, input, sha256 } of listing.examples) {
       expect(new URL(url).origin).toBe(server.url.origin);
@@ -59,14 +61,13 @@ test("the offline server binds to loopback and all issued URLs reproduce the rec
 });
 
 test("each 24-hour pool defaults to its own UTC close and rejects the other day's close", async () => {
-  const [pump, xsol] = examples.filter(({ input }) => input.minutes === 1440);
+  const days = examples.filter(({ input }) => input.minutes === 1440);
+  const [pump, xsol] = days;
   expect(xsol.sha256).toBe(
     "c489039dec45124833b1e250803bf8dcabff25f06ef52c175f4446d0914e76f1"
   );
-  for (const [target, other] of [
-    [pump, xsol],
-    [xsol, pump],
-  ]) {
+  for (const target of days) {
+    const other = target.pair === "PUMP/SOL" ? xsol : pump;
     const query = (end?: number) =>
       request(`/v1/simulation?${simulationQuery({ ...target.input, end })}`);
     const result = await query().json();
@@ -74,6 +75,30 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
     expect(result.end).toBe(target.input.end);
     expect(result.evidenceSha256).toBe(target.sha256);
     expect(query(other.input.end).status).toBe(422);
+  }
+});
+
+test("the three PUMP venues replay the same day and each resolves to its own depth history", async () => {
+  const days = examples.filter(
+    ({ pair, input }) => pair === "PUMP/SOL" && input.minutes === 1440
+  );
+  expect(new Set(days.map(({ sha256 }) => sha256)).size).toBe(3);
+  expect(new Set(days.map(({ input }) => input.pool)).size).toBe(3);
+  const common = days[0].input;
+  for (const { input, venue, sha256 } of days) {
+    expect(input).toEqual({ ...common, pool: input.pool });
+    expect(input.end).toBe(Date.UTC(2026, 11, 14, 20));
+    const edited = { ...common, pool: input.pool, capital: 2500 };
+    const result = await request(
+      `/v1/simulation?${simulationQuery(edited, { replay: true })}`
+    ).json();
+    expect(result.evidenceSha256).toBe(sha256);
+    expect(result.snapshot.market.dex).toBe(venue);
+    expect(result.snapshot.samples).toHaveLength(100);
+    expect(result.snapshot.start).toBe(Date.UTC(2026, 11, 13, 20));
+    expect(result.snapshot.end).toBe(common.end);
+    expect(result.capital).toBe(edited.capital);
+    expect(result.pool).toBe(input.pool);
   }
 });
 
@@ -112,7 +137,10 @@ test("unsupported windows, bad inputs, external hosts and writes fail locally", 
   expect(run({ costUsd: input.capital + 1 })).toBe(400);
   expect(run({ range: { low: 2, high: 1 } })).toBe(400);
   expect(run({ minutes: 61 })).toBe(422);
-  expect(run({ pool: examples[2].input.pool })).toBe(422);
+  // Mixing the 15-minute DLMM close with the same pool's day must fail.
+  const { pool, end } = examples[2].input;
+  expect(run({ pool, end })).toBe(422);
+  expect(run({ pool, minutes: 15 })).toBe(422);
   const invalid = simulationQuery({ ...examples[2].input, range: null });
   expect(request(`/v1/simulation?${invalid}`).status).toBe(422);
   expect(run({ end: Number(input.end) - 60_000 })).toBe(422);

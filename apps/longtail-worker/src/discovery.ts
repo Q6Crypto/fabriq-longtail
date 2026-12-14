@@ -6,7 +6,7 @@ import { query } from "./clickhouse";
 // Do not page by score. Widely traded mints can occupy an entire top-N response.
 const POOL_QUERY = `
 SELECT pool_id AS address, dex_id AS dex, base_token_id AS base, quote_token_id AS quote,
-       category_tab AS category, eligible,
+       category_tab AS category, eligible, is_inversed AS inverted,
        toUnixTimestamp(coalesce(live_as_of, window_as_of)) AS observed,
        toUnixTimestamp(pool_created_at) AS created,
        if(is_inversed, token_y_price_usd, token_x_price_usd) AS basePrice,
@@ -71,6 +71,7 @@ type Identity = {
 };
 
 type PoolRow = {
+  inverted?: boolean;
   address: string;
   dex: number;
   base: string;
@@ -125,6 +126,7 @@ function categories(tokens: Token[]) {
 
 function poolFrom(row: PoolRow): Pool {
   return {
+    inverted: row.inverted === undefined ? undefined : Boolean(row.inverted),
     observedAt: row.observed * 1000,
     basePrice: row.basePrice,
     quotePrice: row.quotePrice,

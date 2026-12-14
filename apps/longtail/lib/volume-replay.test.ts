@@ -96,6 +96,34 @@ function fixture() {
     );
   return { snapshot, page, result, estimate };
 }
+test("flat CoinGecko candles earn on the same tick edge as the native position", () => {
+  for (const inverted of [true, false]) {
+    const { page, snapshot, result } = fixture();
+    snapshot.market = { ...snapshot.market, dex: "orca_whirlpool", inverted };
+    result.model = "concentrated";
+    const low = 99;
+    const high = 101;
+    result.effectiveRange = { low, high };
+    for (const [i, edge] of [low, high].entries()) {
+      Object.assign(page.bars[i], {
+        open: edge,
+        close: edge,
+        high: edge,
+        low: edge,
+      });
+    }
+    const audit = checkWindow(
+      page,
+      snapshot,
+      { ...market, dex: snapshot.market.dex },
+      result
+    );
+    deepEqual(
+      volumeOpportunity(page, snapshot, result, audit)?.grossBySample,
+      inverted ? [0, 20] : [10, 0]
+    );
+  }
+});
 test("gross opportunity uses the active depth before each candle, independently of indexed fees", () => {
   const { estimate, result, snapshot } = fixture();
   const opportunity = estimate();

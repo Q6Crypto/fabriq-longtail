@@ -76,6 +76,44 @@ function input(
   return { pool: "test-pool", range: bounds, minutes, capital };
 }
 
+test("flat minute fees follow native [lower,upper) ticks through inversion and USD round trips", () => {
+  for (const inverted of [false, true]) {
+    const market = {
+      ...orca,
+      baseDecimals: inverted ? 6 : 9,
+      quoteDecimals: inverted ? 9 : 6,
+      binStep: 16,
+      inverted,
+    };
+    const quoteUsd = 57.91;
+    const native = (tick: number) => 1000 * 1.0001 ** tick;
+    const price = (tick: number) =>
+      inverted ? 1 / native(tick) : native(tick);
+    const endpoints = [price(31_424), price(31_984)];
+    const bounds = {
+      low: Math.min(...endpoints) * quoteUsd,
+      high: Math.max(...endpoints) * quoteUsd,
+    };
+    for (const [tick, expected] of [
+      [31_423, 0],
+      [31_424, 1],
+      [31_425, 1],
+      [31_983, 1],
+      [31_984, 0],
+      [31_985, 0],
+    ] as const) {
+      const data = fixture([
+        mark(0, price(31_704), { quoteUsd }),
+        mark(1, price(tick), { quoteUsd, fees: 10 }),
+      ]);
+      const result = replay(input(bounds), market, data);
+      expect(result.inRange).toBe(expected);
+      expect(result.fees > 0).toBe(expected === 1);
+    }
+  }
+  expect(overlap({ low: 1, high: 4 }, 0.5, 8, true)).toBeCloseTo(0.5, 10);
+});
+
 test("verified zero active liquidity excludes fees even with TVL", () => {
   const data = fixture(
     [mark(0, 1), mark(1, 1, { fees: 10 })],
@@ -325,6 +363,25 @@ test("sample prices apply at matching slots only, fees accrue through flat and i
   const result = replay(input(range, 5), orca, data);
   expect(result.pnlSeries.map((p) => p.pnl)).toEqual([0, 5, 505, 5, 505, 6]);
   expect(result.pnlSeries.at(-1)?.pnl).toBe(result.pnl);
+});
+
+test("rounding noise cannot move the extrema of a flat chart bucket", () => {
+  const minutes = 1440;
+  const data = fixture(
+    Array.from({ length: minutes + 1 }, (_, i) =>
+      mark(i, 1, { quoteUsd: i === 2 ? 1 - Number.EPSILON : 1 })
+    )
+  );
+  const order = input(null, minutes);
+  const stable = replay(order, full, data);
+  expect(stable.pnlSeries.slice(1, 3).map((p) => p.time)).toEqual([
+    mark(1, 1).time,
+    mark(6, 1).time,
+  ]);
+  expect(stable.maxDrawdown).toBeGreaterThan(0);
+  const old = replay(order, full, data, { legacyPlot: true });
+  expect(old.pnlSeries[1].time).toBe(mark(2, 1).time);
+  expect(stable.maxDrawdown).toBe(old.maxDrawdown);
 });
 
 test("30 days retain brief highs and lows in order, including the final partial bucket", () => {

@@ -79,7 +79,12 @@ function opportunitiesByDepth(
       return;
     }
     const active = bounds
-      ? overlap(bounds, bar.low / quote, bar.high / quote)
+      ? overlap(
+          bounds,
+          bar.low / quote,
+          bar.high / quote,
+          snapshot.market.inverted
+        )
       : 1;
     grossBySample[cursor] +=
       ((bar.volume * audit.fees.feeBps) / 10_000) * active;

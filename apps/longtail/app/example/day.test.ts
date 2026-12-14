@@ -1,10 +1,12 @@
-import { deepEqual, equal, ok, rejects } from "node:assert/strict";
+import { deepEqual, equal, ok, rejects, throws } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { dayBook } from "../../lib/day-book";
 import { readSetup, setupPath } from "../../lib/shared-setup";
 import {
+  captures,
   checkExample,
+  compareDay,
   defaults,
   exampleFields,
   initialSetup,
@@ -17,6 +19,7 @@ const fixture = () => JSON.parse(readFileSync(sample, "utf8"));
 
 test("the saved day verifies and all three pre-entry ranges replay offline", async () => {
   const day = await checkExample(fixture());
+  equal(day.snapshot.market.inverted, true);
   const { Balanced, Aggressive, Conservative } = recalculate(day, defaults);
   equal(Balanced.pnl, day.original.pnl);
   equal(Balanced.fees, day.original.fees);
@@ -42,6 +45,47 @@ test("the saved day verifies and all three pre-entry ranges replay offline", asy
   equal(typeof readOrder(day, { ...defaults, overhead: "-2" }), "string");
 });
 
+test("same-window venue comparison follows the primary range, costs and capital", async () => {
+  const day = await checkExample(fixture());
+  const balanced = recalculate(day, defaults).Balanced;
+  const aggressive = recalculate(day, {
+    ...defaults,
+    swapBps: "37",
+  }).Aggressive;
+  const small = recalculate(day, { ...defaults, capital: "100" }).Conservative;
+  for (const venue of ["raydium", "meteora"] as const) {
+    const raw = JSON.parse(
+      readFileSync(
+        new URL(`../../public${captures[venue].file}`, import.meta.url),
+        "utf8"
+      )
+    );
+    await rejects(
+      checkExample(raw, venue === "raydium" ? "meteora" : "raydium")
+    );
+    const peer = await checkExample(raw, venue);
+    const baseline = compareDay(peer, balanced);
+    equal(baseline.pnl, peer.original.pnl);
+    equal(baseline.helius.depthSamples, 100);
+    equal(
+      (baseline.finalValue - baseline.holdValue).toFixed(2),
+      venue === "raydium" ? "6.08" : "4.58"
+    );
+    const edited = compareDay(peer, aggressive);
+    equal(edited.costUsd, aggressive.costUsd);
+    deepEqual(edited.range, aggressive.range);
+    ok(edited.effectiveRange?.low !== aggressive.effectiveRange?.low);
+    equal(
+      (edited.finalValue - edited.holdValue).toFixed(2),
+      venue === "raydium" ? "1.13" : "-2.02"
+    );
+    equal(compareDay(peer, small).capital, 100);
+    throws(() =>
+      compareDay(peer, { ...balanced, start: balanced.start + 60_000 })
+    );
+  }
+});
+
 test("a changed minute fails verification before the example can render", async () => {
   const file = fixture();
   file.payload.snapshot.rows[10] += 1;
@@ -55,6 +99,7 @@ test("Raydium is an independent thin-pool example with a negative margin even in
   await rejects(checkExample(raw));
   await rejects(checkExample(fixture(), "xsol"));
   const day = await checkExample(raw, "xsol");
+  equal(day.snapshot.market.inverted, true);
   const setup = initialSetup("xsol");
   const { Balanced: result } = recalculate(day, setup);
   equal(result.inRange, 1);

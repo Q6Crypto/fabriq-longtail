@@ -8,7 +8,7 @@ import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
 import {
   type createReplayEvidence,
   evidenceCaveat,
-  verifyReplayEvidence,
+  readReplayEvidence,
 } from "../../longtail/lib/replay-evidence";
 
 // Deliberately independent of the worker entry point, database and RPC clients.
@@ -23,6 +23,11 @@ const dlmm = {
   pool: "HbjYfcWZBjCBYTJpZkLGxqArVmZVu3mQcRudb6Wg1sVh",
   venue: "meteora_dlmm",
 };
+const raydium = {
+  ...pump,
+  pool: "45ssPkUQs1ssbeDqxD2mZrMdJYAXF7GyQyhS5xDXuWC5",
+  venue: "raydium_clmm",
+};
 const xsol = {
   pair: "xSOL/SOL",
   base: "4sWNB8zGWHkh6UnmwiEtzNxL4XrN7uK9tosbESbJFfVs",
@@ -35,18 +40,20 @@ type Evidence = Awaited<ReturnType<typeof createReplayEvidence>>;
 async function readWindow(
   file: Bun.BunFile,
   minutes: number,
-  expected: typeof pump
+  expected: typeof pump,
+  close?: number
 ) {
   if (!(await file.exists()) || file.size > 2 * 1024 * 1024) {
     throw new Error("Missing or oversized replay file.");
   }
   const evidence: Evidence = await file.json();
-  await verifyReplayEvidence(evidence);
-  const { input, snapshot, baseMint, quoteMint } = evidence.payload;
+  const { snapshot } = await readReplayEvidence(evidence);
+  const { input, baseMint, quoteMint } = evidence.payload;
   if (
     input.pool !== expected.pool ||
     snapshot.market.dex !== expected.venue ||
     input.minutes !== minutes ||
+    (close !== undefined && snapshot.end !== close) ||
     baseMint !== expected.base ||
     quoteMint !== quote
   ) {
@@ -69,17 +76,20 @@ async function frozenWindows(root: string) {
   const hour = (await publicHour.exists())
     ? publicHour
     : Bun.file(join(root, "apps/longtail/docs/example-replay.json"));
-  const day = Bun.file(join(root, "apps/longtail/public/pump-day.json"));
-  const xsolDay = Bun.file(join(root, "apps/longtail/public/xsol-day.json"));
+  const saved = (name: string) =>
+    Bun.file(join(root, "apps/longtail/public", name));
+  const pumpClose = Date.UTC(2026, 11, 14, 20);
   const publicBins = Bun.file(join(root, "docs/dlmm-replay.json"));
   const bins = (await publicBins.exists())
     ? publicBins
     : Bun.file(join(root, "apps/longtail/docs/dlmm-replay.json"));
   return Promise.all([
     readWindow(hour, 60, pump),
-    readWindow(day, 1440, pump),
+    readWindow(saved("pump-day.json"), 1440, pump, pumpClose),
     readWindow(bins, 15, dlmm),
-    readWindow(xsolDay, 1440, xsol),
+    readWindow(saved("xsol-day.json"), 1440, xsol),
+    readWindow(saved("pump-raydium.json"), 1440, raydium, pumpClose),
+    readWindow(saved("pump-meteora.json"), 1440, dlmm, pumpClose),
   ]);
 }
 

@@ -24,6 +24,7 @@ export type SimulationPoint = {
 };
 
 export type SimulationHistory = {
+  inverted?: boolean;
   start: number;
   end: number;
   baseDecimals: number;
@@ -365,6 +366,7 @@ function timeline(window: Window, rows: HistoryRows): SimulationHistory {
     points,
     estimatedPriceMinutes,
     carriedMinutes,
+    inverted: Boolean(rows.units.inverted),
     baseDecimals: rows.units.baseDecimals,
     quoteDecimals: rows.units.quoteDecimals,
     hourlyFeeMinutes: Math.max(0, (cut - start) / minute),

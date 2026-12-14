@@ -35,6 +35,7 @@ type Sampling = Pick<SimulationResult["helius"], "requested" | "status">;
 
 export type ReplayData = {
   history: Coverage & {
+    inverted?: boolean;
     start: number;
     end: number;
     points: SimulationPoint[];
@@ -117,6 +118,8 @@ export function decodeMinutes(snapshot: ReplaySnapshot): SimulationPoint[] {
   const minutes = (end - start) / minute;
   if (
     snapshot.version !== 1 ||
+    (snapshot.market.inverted !== undefined &&
+      typeof snapshot.market.inverted !== "boolean") ||
     !Number.isInteger(minutes) ||
     minutes < 1 ||
     minutes > maxMinutes ||

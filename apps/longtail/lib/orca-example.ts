@@ -10,7 +10,7 @@ export const orcaExample: ImportedPosition = {
   lower: 30_896,
   upper: 31_888,
   nativeRange: {
-    low: 0.000_041_227_879_250_761_37,
-    high: 0.000_045_527_190_855_518_164,
+    low: 0.000_041_227_879_250_746_89,
+    high: 0.000_045_527_190_855_502_666,
   },
 };

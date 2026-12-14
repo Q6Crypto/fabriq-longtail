@@ -27,14 +27,16 @@ From the repository root, run these checks without provider keys or network call
 bun run check-types
 bun run test
 bun run verify-replay apps/longtail/public/pump-day.json
+bun run verify-replay apps/longtail/public/pump-raydium.json
+bun run verify-replay apps/longtail/public/pump-meteora.json
 bun run verify-replay apps/longtail/public/xsol-day.json
 bun run verify-replay docs/example-replay.json
 bun run verify-replay docs/dlmm-replay.json
 ```
 
-To try the backend offline, run `bun run dev:replay`. Open [the local replay index](http://127.0.0.1:3042/v1/example) and choose a simulation URL. Change `capital` or the range in the query to rerun the shared pricing engine. [Health](http://127.0.0.1:3042/health) identifies this mode. It serves four captured windows across Orca, Raydium and Meteora. Discovery and live feeds use the hosted API.
+To try the backend offline, run `bun run dev:replay`. Open [the local replay index](http://127.0.0.1:3042/v1/example) and choose a simulation URL. Change `capital` or the range in the query to rerun the shared pricing engine. [Health](http://127.0.0.1:3042/health) identifies this mode. It serves six captured pool windows across Orca, Raydium and Meteora. Three cover exactly the same PUMP/SOL day. Discovery and live feeds use the hosted API.
 
-For an optional online check, run `bun run verify-ranges`. It checks both 24-hour replays against CoinGecko history through the hosted candles endpoint. It reproduces pre-entry sample digests, range choices, stress scenarios and volume calculations. A provider correction can change this check. The offline captures stay fixed.
+For an optional online check, run `bun run verify-ranges`. It checks the two primary 24-hour replays against CoinGecko history through the hosted candles endpoint. It reproduces pre-entry sample digests, range choices, stress scenarios and volume calculations. A provider correction can change this check. The offline captures stay fixed.
 
 ## One decision in three minutes
 
@@ -45,6 +47,8 @@ For an optional online check, run `bun run verify-ranges`. It checks both 24-hou
 The fixed window runs from 13 Dec at 20:00 UTC to 14 Dec 2026 at 20:00 UTC. It uses 100 historical pool snapshots. Of 1,440 minutes, 483 carried the last mark and 57 used reserve estimates. The saved example runs locally without consuming provider credits.
 
 ### Explore further
+
+- **[Did the venue matter?](https://longtail.fabriq.trade/example#venues)** Keep Aggressive at 37 bps. Raydium finished $1.13 ahead of holding, Orca was within $0.06 and Meteora fell $2.02 behind. All three lost money in USD. Change the deposit or the preset and all three update locally. These are selected pools for the same PUMP/SOL day. Each applies its own entry mark and native tick or bin rules to the Orca-derived CoinGecko bounds and compares with its own starting tokens. Each has 100 historical depth samples. On Meteora, 1,185 of the 1,440 minutes reused a prior price, so its time in range is especially uncertain.
 
 - Open the live setup above and run a simulation. Compare same-pair venues by drawdown, select **Before entry** to see historical activity or choose **CoinGecko** for an independent shortlist.
 - **Size by loss budget** defaults to the largest open-to-low drop in up to 180 completed UTC days before entry. We only count days with trades. For Balanced PUMP the worst drop was 23.84% on 4 Dec. With SOL unchanged and no earned fees, a $107.01 deposit would lose $25 including default costs. Compare the worst close-to-close loss over 30 days (15.20%), the recent peak-to-trough decline in closes (5.24%), or a custom scenario. With no daily data we use the recent decline. Actual losses can be larger.
@@ -105,6 +109,8 @@ A second [one-hour fixture](docs/example-replay.json) tests an economically marg
 **A thinner Raydium pool.** [The xSOL/SOL capture](apps/longtail/public/xsol-day.json) runs from 10 Dec 12:00 UTC to 11 Dec 12:00 UTC. Opening liquidity was about $10,491. Of 1,440 minute prices, 852 carried forward and 5 used reserve estimates. Fees were allocated from hourly totals. With $2.55 in costs, Balanced earned $12.54 in estimated fees against $19.76 in impermanent loss and finished down $92.18. Even giving LPs the full gross fee estimate and using the CoinGecko exit put it $7.41 behind holding. The [native-unit benchmark](apps/longtail/lib/orca-reference.test.ts) checks both venues using saved inputs. It cannot verify what a Raydium position actually collected.
 
 **Test fewer samples** repeats the same position using every other depth observation, then only opening depth. Other inputs stay fixed. On Balanced PUMP that gives $8.18 and $7.43 in fees. This tests sensitivity to observations we have. Unobserved changes could have larger effects. Verified zero and unavailable depth are excluded from this test.
+
+**Exact tick boundaries.** Native tick ranges include the lower tick and exclude the upper. When the chart shows the reciprocal price, the displayed upper price is included and the lower excluded. This applies to flat minute fees, CoinGecko candles and paper status. Moving intervals still use the fraction of log-price movement inside the range. The replay estimates the active tick from price, so it cannot distinguish the direction of an individual swap landing exactly on a tick.
 
 ## What we built from 1 December 2026
 

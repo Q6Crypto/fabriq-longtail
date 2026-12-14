@@ -30,6 +30,21 @@ const row = {
 };
 
 describe("Fabriq discovery snapshot", () => {
+  test("retains the native orientation for direct and reversed tick pools", () => {
+    const discovery = buildDiscovery(
+      [identity("a"), identity("b")],
+      [
+        { ...row, dex: 5, inverted: true },
+        { ...row, address: "pool2", dex: 7, inverted: false },
+      ]
+    );
+    expect(discovery.pools.find((p) => p.address === "pool")?.inverted).toBe(
+      true
+    );
+    expect(discovery.pools.find((p) => p.address === "pool2")?.inverted).toBe(
+      false
+    );
+  });
   test("keeps every pool beyond the Trending page limit and omits orphan mints", () => {
     const catalog = Array.from({ length: 520 }, (_, i) =>
       identity(`asset${i}`)

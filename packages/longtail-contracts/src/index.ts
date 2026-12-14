@@ -19,6 +19,8 @@ export type Token = {
   sparkline?: number[];
 };
 export type Pool = {
+  /** True when the displayed base is the pool's second native mint. */
+  inverted?: boolean;
   observedAt?: number;
   basePrice?: number | null;
   quotePrice?: number | null;

@@ -50,6 +50,7 @@ function fail(error: string, status: number) {
 
 function venueFor({ market }: MarketData, { history }: ReplayData) {
   return {
+    inverted: history.inverted ?? market.inverted,
     dex: market.dex,
     binStep: market.binStep,
     baseDecimals: history.baseDecimals,

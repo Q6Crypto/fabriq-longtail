@@ -5,6 +5,7 @@ import {
   supportsRanges,
   validRange,
 } from "@fabriq/longtail-contracts";
+import { tickPrice } from "@fabriq/longtail-contracts/position";
 import {
   address,
   getAddressDecoder,
@@ -62,8 +63,8 @@ function priceScale(pair: MarketData, state: Buffer) {
   }
   const scale = 10 ** (base.decimals - quote.decimals);
   return (lower: number, upper: number) => ({
-    low: scale * 1.0001 ** (forward ? lower : -upper),
-    high: scale * 1.0001 ** (forward ? upper : -lower),
+    low: tickPrice(forward ? lower : -upper, scale),
+    high: tickPrice(forward ? upper : -lower, scale),
   });
 }
 type ChainResponse = {

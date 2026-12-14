@@ -419,6 +419,66 @@
 .example-comparison {
   margin: 14px 0;
 }
+.saved-venues,
+#setup {
+  scroll-margin-top: 16px;
+}
+.saved-venues .entry-windows-heading a {
+  color: #b6caf7;
+  display: inline-block;
+  margin-top: 4px;
+}
+.saved-venues .entry-windows-heading a:hover {
+  text-decoration: underline;
+}
+.saved-venues .example-choices {
+  width: min(100%, 318px);
+  margin: 6px 0;
+}
+.saved-venues .entry-windows {
+  border: 0;
+  padding: 0;
+}
+.saved-venues .entry-windows ol {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.saved-venues .entry-windows dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+}
+.saved-venues .entry-windows dl > div:nth-child(-n + 2) dd {
+  font-size: 16px;
+}
+.saved-venues .entry-window-top b,
+.saved-venues .entry-window-top a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.saved-venues .entry-window-top b {
+  color: #eeeef2;
+  font-size: 13px;
+}
+.saved-venues .entry-window-top a {
+  color: #b6caf7;
+  font-size: 11px;
+  padding: 5px 0 5px 6px;
+}
+.saved-venues .entry-window-top a:hover {
+  color: white;
+}
+@container (width < 780px) {
+  .saved-venues .entry-windows ol {
+    grid-template-columns: 1fr;
+  }
+}
+@container (470px <= width < 780px) {
+  .saved-venues .entry-windows dl {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 .example-comparison .range-outcomes {
   border: 0;
   padding: 0;

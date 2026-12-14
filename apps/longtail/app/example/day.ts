@@ -1,12 +1,13 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
-import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
+import {
+  type ReplaySnapshot,
+  replay,
+  restoreReplay,
+} from "@fabriq/longtail-contracts/replay";
 import { dayBook } from "../../lib/day-book";
 import { profileOutcomes } from "../../lib/range-outcomes";
 import type { Profile } from "../../lib/range-recommendations";
-import {
-  matchingPreset,
-  verifyReplayEvidence,
-} from "../../lib/replay-evidence";
+import { matchingPreset, readReplayEvidence } from "../../lib/replay-evidence";
 import {
   type FormValues,
   parseSimulation,
@@ -17,6 +18,7 @@ import { xsolBook } from "../../lib/xsol-book";
 export const examples = {
   pump: {
     symbol: "PUMP",
+    base: "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
     venue: "Orca Whirlpool",
     dex: "orca_whirlpool",
     pool: "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW",
@@ -26,6 +28,7 @@ export const examples = {
   },
   xsol: {
     symbol: "xSOL",
+    base: "4sWNB8zGWHkh6UnmwiEtzNxL4XrN7uK9tosbESbJFfVs",
     venue: "Raydium CLMM",
     dex: "raydium_clmm",
     pool: "Gc7JmCgTDyE54ux1GnchJtgLMHyQfgcEMFqwiittVdXS",
@@ -35,6 +38,22 @@ export const examples = {
   },
 } as const;
 export type Example = keyof typeof examples;
+export const captures = {
+  ...examples,
+  raydium: {
+    file: "/pump-raydium.json",
+    venue: "Raydium CLMM",
+    pool: "45ssPkUQs1ssbeDqxD2mZrMdJYAXF7GyQyhS5xDXuWC5",
+    dex: "raydium_clmm",
+  },
+  meteora: {
+    file: "/pump-meteora.json",
+    venue: "Meteora DLMM",
+    pool: "HbjYfcWZBjCBYTJpZkLGxqArVmZVu3mQcRudb6Wg1sVh",
+    dex: "meteora_dlmm",
+  },
+} as const;
+export type Capture = keyof typeof captures;
 export type Day = {
   original: SimulationResult;
   snapshot: ReplaySnapshot;
@@ -85,16 +104,21 @@ export function readOrder(
 
 export async function checkExample(
   file: unknown,
-  example: Example = "pump"
+  capture: Capture = "pump"
 ): Promise<Day> {
-  const original = await verifyReplayEvidence(file);
-  const { snapshot } = (file as { payload: Pick<Day, "snapshot"> }).payload;
-  const day = { original, snapshot, example };
-  const { pool, book, dex } = examples[example];
+  const example = capture === "xsol" ? "xsol" : "pump";
+  const { original, snapshot, baseMint, quoteMint } =
+    await readReplayEvidence(file);
+  const day: Day = { original, snapshot, example };
+  const { pool, dex } = captures[capture];
+  const { book, base } = examples[example];
   const order = readOrder(day, initialSetup(example));
   if (
     typeof order === "string" ||
+    baseMint !== base ||
+    quoteMint !== "So11111111111111111111111111111111111111112" ||
     original.pool !== pool ||
+    original.minutes !== 1440 ||
     original.start !== book.asOf ||
     snapshot.market.dex !== dex ||
     original.capital !== order.capital ||
@@ -104,6 +128,27 @@ export async function checkExample(
     throw new Error("The saved replay does not match this example.");
   }
   return day;
+}
+
+export function compareDay(day: Day, source: SimulationResult) {
+  if (
+    day.example !== "pump" ||
+    source.pool !== examples.pump.pool ||
+    source.start !== day.original.start ||
+    source.end !== day.original.end ||
+    !source.range
+  ) {
+    throw new Error(
+      "Expected the same PUMP/SOL window and a bounded position."
+    );
+  }
+  const { capital, costUsd, range, minutes, end } = source;
+  const { market, data } = restoreReplay(day.snapshot);
+  return replay(
+    { pool: day.original.pool, capital, costUsd, range, minutes, end },
+    market,
+    data
+  );
 }
 
 export function recalculate(day: Day, settings: Settings) {

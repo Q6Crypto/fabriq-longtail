@@ -7,6 +7,7 @@ import {
   type SimulationResult,
   validRange,
 } from "@fabriq/longtail-contracts";
+import { legacyTickOrder } from "@fabriq/longtail-contracts/position";
 import {
   type ReplaySnapshot,
   replay,
@@ -124,6 +125,7 @@ function exportSnapshot(snapshot: ReplaySnapshot): ReplaySnapshot {
     end: snapshot.end,
     market: {
       dex: market.dex,
+      inverted: market.inverted,
       binStep: market.binStep,
       baseDecimals: market.baseDecimals,
       quoteDecimals: market.quoteDecimals,
@@ -320,7 +322,7 @@ function checkBalances({ input, result, snapshot }: Evidence["payload"]) {
   }
 }
 
-export async function verifyReplayEvidence(value: unknown) {
+export async function readReplayEvidence(value: unknown) {
   const file = value as Evidence;
   if (
     file?.payload?.format !== format ||
@@ -329,13 +331,35 @@ export async function verifyReplayEvidence(value: unknown) {
     throw new Error("Invalid replay format or SHA-256 mismatch.");
   }
   checkInputs(file.payload);
-  const { input, snapshot, result } = file.payload;
-  checkSnapshot(snapshot, input.minutes);
+  const { input, snapshot: stored, baseMint, quoteMint, result } = file.payload;
+  checkSnapshot(stored, input.minutes);
+  // Verify the original bytes before deriving missing orientation from
+  // the recorded mint pair. Never rewrite a user's saved export.
+  const { market: venue } = stored;
+  const inverted =
+    venue.inverted === undefined
+      ? legacyTickOrder(venue.dex, baseMint, quoteMint)
+      : venue.inverted;
+  const snapshot = { ...stored, market: { ...venue, inverted } };
   const { market, data } = restoreReplay(snapshot);
   const calculated = replay(input, market, data);
-  if (!matches(result, summarize(calculated))) {
+  // Old exports can select a different minute from an effectively flat
+  // chart bucket. Still require an exact timestamp match to one full run.
+  if (
+    !(
+      matches(result, summarize(calculated)) ||
+      matches(
+        result,
+        summarize(replay(input, market, data, { legacyPlot: true }))
+      )
+    )
+  ) {
     throw new Error("Recorded results differ from the offline calculation.");
   }
   checkBalances(file.payload);
-  return calculated;
+  return { original: calculated, snapshot, baseMint, quoteMint };
+}
+
+export async function verifyReplayEvidence(value: unknown) {
+  return (await readReplayEvidence(value)).original;
 }

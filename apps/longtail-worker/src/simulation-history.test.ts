@@ -179,7 +179,8 @@ test("reversed pools invert extrema and recover the real quote currency independ
     inverted: true,
     marks: [seed, { ...mark, lastPrice: [20, 3, 0.05], lo: 10, hi: 25 }],
   });
-  const { points } = await read();
+  const { points, inverted } = await read();
+  expect(inverted).toBe(true);
   expect(points[1]).toMatchObject({
     price: 50,
     low: 40,

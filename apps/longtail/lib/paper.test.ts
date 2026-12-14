@@ -192,6 +192,79 @@ test("LP marks include both USD legs, IL compares to holding the opening tokens,
   near(doubled.impermanentLoss, 0);
 });
 
+// WSOL sorts before PUMP by mint bytes. A Whirlpool uses [31,424, 31,984)
+// in native ticks, which reverses to (low, high] for a SOL-per-PUMP chart.
+function whirlpoolDraft(reversed: boolean) {
+  const sol = {
+    ...token("SOL"),
+    mint: "So11111111111111111111111111111111111111112",
+    decimals: 9,
+  };
+  const pump = {
+    ...token("PUMP"),
+    mint: "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+  };
+  const priceAt = (tick: number) => {
+    const native = 1000 * 1.0001 ** tick;
+    return reversed ? 1 / native : native;
+  };
+  const data = chart("orca_whirlpool");
+  data.baseToken = reversed ? pump : sol;
+  data.quoteToken = reversed ? sol : pump;
+  data.base = data.baseToken.mint;
+  data.market = {
+    ...data.market,
+    base: data.base,
+    quote: data.quoteToken.mint,
+    basePrice: priceAt(31_704),
+    quotePrice: 1,
+    binStep: 16,
+  };
+  const draft = paperDraft(data, {
+    pool: data.pool,
+    minutes: 1,
+    capital: 1000,
+    range: {
+      low: priceAt(reversed ? 31_984 : 31_424),
+      high: priceAt(reversed ? 31_424 : 31_984),
+    },
+  });
+  ok(typeof draft !== "string" && draft.range);
+  return { draft, bounds: draft.range };
+}
+
+for (const reversed of [false, true]) {
+  const pair = reversed ? "PUMP/SOL" : "SOL/PUMP";
+  test(`Whirlpool ${pair} paper status and fees honor both tick boundaries`, () => {
+    const { draft, bounds } = whirlpoolDraft(reversed);
+    const record = startPaper(draft, start, pair);
+    // Use the exact snapped endpoints so rounding cannot hide an off-by-one.
+    const checks = [
+      [bounds.low / 1.0001, false],
+      [bounds.low, !reversed],
+      [bounds.low * 1.0001, true],
+      [bounds.high / 1.0001, true],
+      [bounds.high, reversed],
+      [bounds.high * 1.0001, false],
+    ] as const;
+    for (const [price, active] of checks) {
+      const tick = { pool: record.pool, slot: 1, time: start + 1000, price };
+      const live = paperView(record, { tick }, tick.time);
+      equal(live.inRange, active, `Live status at ${price}`);
+      equal(live.fees > 0, active, `Provisional fees at ${price}`);
+      const settled = settlePaper(record, {
+        start,
+        end: start + minute,
+        rows: [[start, price, 1, price, price, 10, 9000, 1000]],
+      });
+      equal(settled.earned > 0, active, `Settled fees at ${price}`);
+      const mark = paperView(settled, {}, settled.through);
+      const closed = closePaper(settled, mark, settled.through);
+      equal(paperView(closed, {}, start + 2 * minute).inRange, active);
+    }
+  });
+}
+
 test("paper settlement distinguishes verified depth, empty depth and TVL fallback", () => {
   const record = startPaper(terms(), start, "id");
   const data = page(start, 1);

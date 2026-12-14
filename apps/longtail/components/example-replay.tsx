@@ -12,6 +12,8 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
+  type Capture,
+  captures,
   checkExample,
   type Day,
   type Example,
@@ -46,6 +48,7 @@ import { PnlChart } from "./pnl-chart";
 import { RangeEvidence } from "./range-evidence";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
 import { ReplayCoverage } from "./replay-coverage";
+import { type PeerCaptures, SavedVenues } from "./saved-venues";
 import { StressSizing } from "./stress-sizing";
 import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
@@ -147,6 +150,12 @@ function Readout({
             <ArrowUpRight aria-hidden size={12} />
           </a>
         )}
+        {example === "pump" && (
+          <a className="example-timing" href="#venues">
+            Compare Orca, Raydium and Meteora{" "}
+            <ArrowUpRight aria-hidden size={12} />
+          </a>
+        )}
       </p>
     </section>
   );
@@ -176,7 +185,11 @@ function Controls({
   const limit = swapLimit(result, Number(draft.overhead || 0));
   const trial = limit !== undefined ? Math.floor(limit) : undefined;
   return (
-    <section aria-label="Edit replay" className="panel example-controls">
+    <section
+      aria-label="Edit replay"
+      className="panel example-controls"
+      id="setup"
+    >
       <div className="between">
         <h2>Change the setup</h2>
         <button className="example-reset" onClick={reset} type="button">
@@ -347,7 +360,7 @@ function SnapshotNote({ original: r, example }: Day) {
   );
 }
 
-function Explorer({ day }: { day: Day }) {
+function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const { example } = day;
   const { book, symbol, venue } = examples[example];
   const defaults = initialSetup(example);
@@ -428,6 +441,15 @@ function Explorer({ day }: { day: Day }) {
           />
         </div>
       </div>
+      {example === "pump" && (
+        <SavedVenues
+          day={day}
+          peers={peers}
+          profile={profile}
+          result={result}
+          select={select}
+        />
+      )}
       <section
         aria-label="Compare pre-entry ranges"
         className="panel example-comparison"
@@ -467,14 +489,14 @@ function Explorer({ day }: { day: Day }) {
   );
 }
 
-function useExample(example: Example) {
+function useExample(example: Capture) {
   const [day, load] = useState<Day>();
   const [retry, request] = useState(0);
   const [error, fail] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     async function read() {
-      const response = await fetch(examples[example].file, {
+      const response = await fetch(captures[example].file, {
         signal: controller.signal,
         mode: "same-origin",
         cache: retry ? "reload" : "default",
@@ -508,6 +530,8 @@ export function ExampleReplay() {
   const [active, select] = useState<Example>("pump");
   const pump = useExample("pump");
   const xsol = useExample("xsol");
+  const raydium = useExample("raydium");
+  const meteora = useExample("meteora");
   const { day, error, repeat } = active === "pump" ? pump : xsol;
   useEffect(() => {
     function sync() {
@@ -564,7 +588,7 @@ export function ExampleReplay() {
           </fieldset>
         </div>
         {day ? (
-          <Explorer day={day} key={active} />
+          <Explorer day={day} key={active} peers={{ raydium, meteora }} />
         ) : (
           <div aria-live="polite" className="panel empty">
             {error ? (

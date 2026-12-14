@@ -22,7 +22,7 @@ import {
   recommendationCutoff,
   recommendRanges,
 } from "../lib/range-recommendations";
-import { matchingPreset, verifyReplayEvidence } from "../lib/replay-evidence";
+import { matchingPreset, readReplayEvidence } from "../lib/replay-evidence";
 import { checkWindow } from "../lib/replay-sources";
 import { volumeOpportunity } from "../lib/volume-replay";
 import { xsolBook, xsolInputHash, xsolVolume } from "../lib/xsol-book";
@@ -151,8 +151,7 @@ async function verifyDay(capture: Capture) {
       "utf8"
     )
   );
-  const original = await verifyReplayEvidence(file);
-  const snapshot: ReplaySnapshot = file.payload.snapshot;
+  const { original, snapshot } = await readReplayEvidence(file);
   strictEqual(original.start, book.asOf);
   strictEqual(original.minutes, 1440);
   strictEqual(original.pool, pool.address);

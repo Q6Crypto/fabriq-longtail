@@ -7,7 +7,9 @@ import type {
   Token,
 } from "@fabriq/longtail-contracts";
 import {
+  containsPrice,
   feeShare,
+  legacyTickOrder,
   openPosition,
   overlap,
   type Position,
@@ -18,6 +20,7 @@ export const minute = 60_000;
 export const startMinute = (time: number) => Math.floor(time / minute) * minute;
 type Mark = NonNullable<PaperHistory["latest"]>;
 type Terms = {
+  inverted?: boolean;
   pool: string;
   base: Token;
   quote: Token;
@@ -112,6 +115,7 @@ function positionFor(terms: Terms) {
   return openPosition({
     market: {
       dex,
+      inverted: terms.inverted ?? legacyTickOrder(dex, base.mint, quote.mint),
       binStep,
       baseDecimals: base.decimals ?? 0,
       quoteDecimals: quote.decimals ?? 0,
@@ -155,6 +159,7 @@ export function paperDraft(
     base: baseToken,
     quote: quoteToken,
     dex: market.dex,
+    inverted: market.inverted,
     binStep: market.binStep,
     capital: input.capital,
     costUsd: input.costUsd,
@@ -210,7 +215,8 @@ function accrue(
 ) {
   const [time, price, quoteUsd, low, high, fees, tvl, depth] = row;
   const elapsed = Math.min(1, (time + minute - openedAt) / minute);
-  const eligible = fees * overlap(position.bounds, low, high) * elapsed;
+  const eligible =
+    fees * overlap(position.bounds, low, high, position.inverted) * elapsed;
   const weight = feeShare(position, depth, { price, quoteUsd, tvl });
   const fraction = weight?.fraction ?? 0;
   return {
@@ -286,7 +292,7 @@ function valuation(
   const ratio = mark.price / mark.quoteUsd;
   const principal = value(position.amounts(ratio), ratio) * mark.quoteUsd;
   const hold = value(position.entry, ratio) * mark.quoteUsd;
-  const inRange = ratio >= position.bounds.low && ratio < position.bounds.high;
+  const inRange = containsPrice(position.bounds, ratio, position.inverted);
   // Never extrapolate through a long gap. The next indexed page replaces
   // this short estimate rather than adding it to the checkpoint.
   const elapsed = Math.max(0, now - Math.max(record.through, record.openedAt));

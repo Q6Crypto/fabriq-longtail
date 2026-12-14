@@ -116,6 +116,7 @@ test("range and deposit edits reuse history while default API responses stay sma
     start,
     end: points[2].time,
     points,
+    inverted: true,
     baseDecimals: 9,
     quoteDecimals: 6,
     feeResolutionMinutes: 1,
@@ -148,6 +149,7 @@ test("range and deposit edits reuse history while default API responses stay sma
   expect(response.status).toBe(200);
   const initial = await response.json();
   const { market, data } = restoreReplay(initial.snapshot);
+  expect(market.inverted).toBe(true);
   const input = {
     pool: address,
     minutes: 2,

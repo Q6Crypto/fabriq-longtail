@@ -9,6 +9,7 @@ import {
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import type { PoolChart } from "@fabriq/longtail-contracts";
+import { legacyTickOrder } from "@fabriq/longtail-contracts/position";
 import {
   captureReplay,
   type ReplaySnapshot,
@@ -204,15 +205,26 @@ test("portable replay verifies all balances offline and omits unrelated live dat
   deepEqual(verified.pnlSeries, props.result.pnlSeries);
 });
 
-test("Orca protocol rates survive capture, export and offline verification without changing earned fees", async () => {
+test("pre-orientation exports resolve byte order from mints only for known sorted tick venues", () => {
+  const xsol = "4sWNB8zGWHkh6UnmwiEtzNxL4XrN7uK9tosbESbJFfVs";
+  equal(legacyTickOrder("raydium_clmm", xsol, base), true);
+  equal(legacyTickOrder("orca_whirlpool", base, quote), false);
+  equal(legacyTickOrder("orca_whirlpool", quote, base), true);
+  equal(legacyTickOrder("orca_whirlpool", "1".repeat(32), base), false);
+  equal(legacyTickOrder("meteora_dlmm", quote, base), undefined);
+});
+test("Orca protocol rates and orientation survive capture, export and offline verification", async () => {
   const props = fixture();
   const { market, data } = restoreReplay(props.snapshot);
+  market.inverted = false;
   data.helius.samples[0].protocolFeeRate = 1300;
   data.helius.samples[1].protocolFeeRate = 0;
   const snapshot = captureReplay(market, data);
   const file = await createReplayEvidence({ ...props, snapshot });
   const parsed = JSON.parse(JSON.stringify(file));
   const restored = restoreReplay(parsed.payload.snapshot);
+  equal(restored.market.inverted, false);
+  equal(restored.data.history.inverted, false);
   deepEqual(
     restored.data.helius.samples.map((s) => s.protocolFeeRate),
     [1300, 0]

@@ -1,10 +1,12 @@
 import {
+  addressPattern,
   type PriceRange,
   type SimulationResult,
   supportsRanges,
 } from "./index";
 
 export type PositionMarket = {
+  inverted?: boolean;
   dex: string;
   binStep?: number;
   baseDecimals: number;
@@ -12,6 +14,8 @@ export type PositionMarket = {
 };
 type Balances = { base: number; quote: number };
 export type Position = {
+  /** Reversed tick interval only. DLMM uses its own bin edges. */
+  inverted?: boolean;
   model: SimulationResult["model"];
   entry: Balances;
   amounts: (price: number, binBaseFraction?: number) => Balances;
@@ -39,25 +43,53 @@ function priceScale(market: PositionMarket) {
   return 10 ** (market.baseDecimals - market.quoteDecimals);
 }
 
+const tickLog = Math.log1p(0.0001);
+const base58Padding = /^1+/;
+export function tickPrice(tick: number, scale: number) {
+  return scale * Math.exp(tickLog * tick);
+}
+
+// Pre-orientation paper positions and replay files still carry both mints.
+// Orca and Raydium order the 32 public-key bytes. Base58 sorts numerically
+// by significant digit count, then ASCII, after removing zero-byte padding.
+export function legacyTickOrder(dex: string, base: string, quote: string) {
+  if (
+    !(dex === "orca_whirlpool" || dex === "raydium_clmm") ||
+    base === quote ||
+    !addressPattern.test(base) ||
+    !addressPattern.test(quote)
+  ) {
+    return;
+  }
+  const a = base.replace(base58Padding, "");
+  const b = quote.replace(base58Padding, "");
+  return a.length === b.length ? a > b : a.length > b.length;
+}
+
 function snap(market: PositionMarket, range: PriceRange) {
   if (!market.binStep) {
     return range;
   }
-  const grid = gridPrice(
-    Math.log1p(0.0001) * market.binStep,
-    priceScale(market)
-  );
+  const spacing = market.binStep;
+  const scale = priceScale(market);
+  const grid = gridPrice(tickLog * spacing, scale);
   const lower = grid.index(range.low);
   const upper = grid.index(range.high);
-  const low = Math.floor(lower + 1e-9);
-  const high = Math.ceil(upper - 1e-9);
+  // A reciprocal or a USD round trip can move an exact tick by a few
+  // billionths of a tick. Bound the tolerance in ticks, not token units.
+  const slack = Math.max(1e-9, 1e-7 / spacing);
+  const low = Math.floor(lower + slack);
+  const high = Math.ceil(upper - slack);
   if (low >= high) {
     return {
       low: grid.at(Math.floor(lower)),
       high: grid.at(Math.max(Math.floor(lower) + 1, Math.ceil(upper))),
     };
   }
-  return { low: grid.at(low), high: grid.at(high) };
+  return {
+    low: tickPrice(low * spacing, scale),
+    high: tickPrice(high * spacing, scale),
+  };
 }
 
 type EntryArgs = {
@@ -135,6 +167,7 @@ export function openPosition(args: EntryArgs): Position {
   }
   return {
     model: range ? "concentrated" : "full",
+    inverted: range ? market.inverted : undefined,
     depth,
     amounts,
     entry: amounts(price),
@@ -165,11 +198,35 @@ export function feeShare(
   return null;
 }
 
+// Native CLMM ticks include the lower endpoint and exclude the upper.
+// Reciprocals reverse those endpoint rules. Use relative error only at a
+// known grid edge, leaving unsnapped and DLMM half-bin intervals unchanged.
+export function containsPrice(
+  bounds: PriceRange,
+  price: number,
+  inverted?: boolean
+) {
+  if (inverted !== undefined) {
+    if (Math.abs(price / bounds.low - 1) <= 1e-11) {
+      return !inverted;
+    }
+    if (Math.abs(price / bounds.high - 1) <= 1e-11) {
+      return inverted;
+    }
+  }
+  return price >= bounds.low && price < bounds.high;
+}
+
 // Uniform log-price traversal within a minute approximates partial crosses.
 // The entire minute is counted when a flat price is inside the position.
-export function overlap(bounds: PriceRange, low: number, high: number) {
+export function overlap(
+  bounds: PriceRange,
+  low: number,
+  high: number,
+  inverted?: boolean
+) {
   if (low === high) {
-    return Number(low >= bounds.low && low < bounds.high);
+    return Number(containsPrice(bounds, low, inverted));
   }
   const left = Math.max(low, bounds.low);
   const right = Math.min(high, bounds.high);

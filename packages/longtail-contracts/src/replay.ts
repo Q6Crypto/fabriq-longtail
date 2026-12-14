@@ -25,12 +25,12 @@ export type { PositionMarket } from "./position";
 export type { ReplayData, ReplaySnapshot } from "./snapshot";
 
 export function captureReplay(
-  { dex, binStep, baseDecimals, quoteDecimals }: PositionMarket,
+  { dex, binStep, baseDecimals, quoteDecimals, inverted }: PositionMarket,
   { history, helius }: ReplayData
 ): ReplaySnapshot {
   return {
     version: 1,
-    market: { dex, binStep, baseDecimals, quoteDecimals },
+    market: { dex, binStep, baseDecimals, quoteDecimals, inverted },
     start: history.start,
     end: history.end,
     estimatedPriceMinutes: history.estimatedPriceMinutes,
@@ -54,6 +54,7 @@ export function restoreReplay(snapshot: ReplaySnapshot): {
         start,
         end,
         points: decodeMinutes(snapshot),
+        inverted: market.inverted,
         baseDecimals: market.baseDecimals,
         quoteDecimals: market.quoteDecimals,
         estimatedPriceMinutes: snapshot.estimatedPriceMinutes,
@@ -104,7 +105,12 @@ function earnings(
     ) {
       cursor += 1;
     }
-    const fraction = overlap(position.bounds, point.low, point.high);
+    const fraction = overlap(
+      position.bounds,
+      point.low,
+      point.high,
+      position.inverted
+    );
     active += fraction * (point.time - previous.time);
     total += point.fees;
     const earned = point.fees * fraction;
@@ -140,11 +146,22 @@ function valuation(
   return { price, amounts, principal: value(amounts, price) * point.quoteUsd };
 }
 
+function appendExtremes(series: PnlPoint[], low: PnlPoint, high: PnlPoint) {
+  if (low === high) {
+    series.push(low);
+  } else if (low.time < high.time) {
+    series.push(low, high);
+  } else {
+    series.push(high, low);
+  }
+}
+
 // Minute marks are evenly spaced. Keep both endpoints and reduce only the
 // interior to at most 249 buckets of chronologically ordered low/high marks.
 function plotPoints(
   points: SimulationPoint[],
   capital: number,
+  legacyPlot: boolean,
   pnlAt: (index: number) => number
 ) {
   let peak = capital;
@@ -153,6 +170,9 @@ function plotPoints(
   const last = points.length - 1;
   const series: PnlPoint[] = [{ time: points[0].time, pnl: 0 }];
   const stride = points.length <= 500 ? 1 : Math.ceil((last - 1) / 249);
+  // Native bin arithmetic can differ by a few ULPs across runtimes. For
+  // chart selection only, retain the first low and last high of a flat run.
+  const tolerance = legacyPlot ? 0 : 64 * Number.EPSILON * capital;
   function mark(index: number) {
     const pnl = pnlAt(index);
     if (!Number.isFinite(pnl)) {
@@ -173,20 +193,14 @@ function plotPoints(
     let high = low;
     for (let i = first + 1; i < limit; i++) {
       const point = mark(i);
-      if (point.pnl < low.pnl) {
+      if (point.pnl < low.pnl - tolerance) {
         low = point;
       }
-      if (point.pnl >= high.pnl) {
+      if (point.pnl >= high.pnl - tolerance) {
         high = point;
       }
     }
-    if (low === high) {
-      series.push(low);
-    } else if (low.time < high.time) {
-      series.push(low, high);
-    } else {
-      series.push(high, low);
-    }
+    appendExtremes(series, low, high);
   }
   series.push(mark(last));
   return { pnlSeries: series, maxDrawdown, maxDrawdownUsd };
@@ -195,7 +209,8 @@ function plotPoints(
 export function replay(
   input: SimulationInput,
   market: PositionMarket,
-  { history, helius }: ReplayData
+  { history, helius }: ReplayData,
+  { legacyPlot = false }: { legacyPlot?: boolean } = {}
 ): SimulationResult {
   const { points, start, end } = history;
   const entry = points[0];
@@ -228,7 +243,7 @@ export function replay(
   }
   const finalValue = principal + fees - costs;
   const pnl = finalValue - input.capital;
-  const risk = plotPoints(points, input.capital, (index) => {
+  const risk = plotPoints(points, input.capital, legacyPlot, (index) => {
     if (index === points.length - 1) {
       return pnl;
     }
