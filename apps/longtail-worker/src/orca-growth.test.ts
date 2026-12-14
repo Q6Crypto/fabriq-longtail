@@ -171,7 +171,6 @@ function compare(
   near(capital, 884.360_422_994_444_1, 1e-8);
   let close = rows[0];
   let solUsd = rows[3];
-  let existing = 0;
   let additional = 0;
   for (let t = 1; t <= minutes; t++) {
     const i = t * 6;
@@ -189,7 +188,6 @@ function compare(
     ok(active >= units);
     // The indexed LP fee pool is already net of protocol fees. The observed
     // position is part of the depth. Only a new deposit adds more liquidity.
-    existing += (rows[i + 4] * units) / active;
     additional += (rows[i + 4] * units) / (active + units);
   }
   const { market, data } = restoreReplay({
@@ -204,8 +202,36 @@ function compare(
   equal(simulated.inRange, 1);
   near(simulated.fees, additional);
   near(additional, 0.386_851_189_799_307_55);
-  near(existing, 0.387_807_067_849_459_4);
-  return { existing, solUsd };
+  return solUsd;
+}
+
+function checkDepthSampling(
+  snapshot: ReplaySnapshot,
+  positionUnits: bigint,
+  accruedUsd: number
+) {
+  // Same position and indexed minute fees throughout. The minute beginning
+  // at t earns the fees in row t + 1, using the last available depth at t.
+  // A 15-minute cadence reads only minutes 0, 15 and 30. Entry only reads 0.
+  for (const [cadence, expectedUsd, signedErrorPercent] of [
+    [1, 0.387_807_067_849_459_4, 0.004_535_086_878_41],
+    [15, 0.385_440_454_705_372_86, -0.605_747_878_095_142],
+    [minutes, 0.378_801_656_065_002_2, -2.317_707_320_318_063],
+  ]) {
+    let estimate = 0;
+    for (let t = 0; t < minutes; t++) {
+      const sample = snapshot.samples[t - (t % cadence)];
+      ok(sample.slot <= t && t - sample.slot < cadence && sample.liquidity);
+      const depth = sample.liquidity * Math.sqrt(1e15);
+      const poolFees = snapshot.rows[(t + 1) * 6 + 4];
+      estimate += (poolFees * Number(positionUnits)) / depth;
+    }
+    near(estimate, expectedUsd);
+    // The index values fees when earned. Account growth is marked at exit.
+    // Absolute errors include that difference, so only the change between
+    // estimates isolates depth sampling for this one in-range interval.
+    near((estimate / accruedUsd - 1) * 100, signedErrorPercent);
+  }
 }
 
 test("Orca PUMP/SOL unchanged position reconciles 43 minutes of growth with observed active-depth fees", async () => {
@@ -247,13 +273,12 @@ test("Orca PUMP/SOL unchanged position reconciles 43 minutes of growth with obse
   // already present at open. This carries one additional micro-PUMP.
   const claims = end.claimable.map((amount, i) => amount - start.claimable[i]);
   deepEqual(claims, [3_053_342n, 89_753_396n]);
-  const { existing, solUsd } = compare(snapshot, start);
+  const solUsd = compare(snapshot, start);
   const asUsd = ([lamports, microPump]: bigint[]) =>
     (Number(lamports) / 1e9 +
       (Number(microPump) / 1e6) * (0.001 / end.root ** 2)) *
     solUsd;
   near(asUsd(earned), 0.387_789_481_259_578_9);
   near(asUsd(claims), 0.387_789_483_639_143_1);
-  // The model values fees when earned. Account growth is marked at exit.
-  ok(Math.abs(existing / asUsd(earned) - 1) < 0.000_05);
+  checkDepthSampling(snapshot, start.liquidity, asUsd(earned));
 });

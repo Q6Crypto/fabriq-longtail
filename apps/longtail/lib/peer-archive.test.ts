@@ -20,6 +20,45 @@ const archived = { ...shared, address: "archived", archived: true, tvl: null };
 const current = { ...shared, address: "current" };
 const cross = { ...shared, address: "cross", quote: "other" };
 const pair = { capital: 1000, range: { low: 95, high: 105 }, pairOnly: true };
+
+test("retry only reopens a failed transport and uses the latest LP setup", async () => {
+  const calls: string[] = [];
+  let next = Promise.withResolvers<PeerUpdate>();
+  const session = peerReplay(
+    { api: "", run: "test", pools: [shared, archived], start, end },
+    pair,
+    (update) => {
+      if (update.peers.size === 2) {
+        next.resolve(update);
+      }
+    },
+    (_window, pool) => {
+      calls.push(pool.address);
+      if (pool.address === archived.address && calls.length === 2) {
+        return Promise.resolve("retryable" as const);
+      }
+      return Promise.resolve(history);
+    }
+  );
+  try {
+    const first = await next.promise;
+    equal(first.peers.get(archived.address), "retryable");
+    next = Promise.withResolvers<PeerUpdate>();
+    session.update({ ...pair, capital: 2500 });
+    await next.promise;
+    deepEqual(calls, ["shared", "archived"]);
+    next = Promise.withResolvers<PeerUpdate>();
+    session.retry(shared.address);
+    session.retry(archived.address);
+    session.retry(archived.address);
+    const last = await next.promise;
+    equal(last.capital, 2500);
+    deepEqual(last.peers.get(archived.address), last.peers.get(shared.address));
+    deepEqual(calls, ["shared", "archived", "archived"]);
+  } finally {
+    session.dispose();
+  }
+});
 const history = restoreReplay({
   version: 1,
   market: { dex: shared.dex, baseDecimals: 9, quoteDecimals: 6 },

@@ -12,16 +12,30 @@ import {
 } from "../../longtail/lib/replay-evidence";
 
 // Deliberately independent of the worker entry point, database and RPC clients.
-const pool = "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW";
-const binPool = "HbjYfcWZBjCBYTJpZkLGxqArVmZVu3mQcRudb6Wg1sVh";
-const base = "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn";
+const pump = {
+  pair: "PUMP/SOL",
+  base: "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+  pool: "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW",
+  venue: "orca_whirlpool",
+};
+const dlmm = {
+  ...pump,
+  pool: "HbjYfcWZBjCBYTJpZkLGxqArVmZVu3mQcRudb6Wg1sVh",
+  venue: "meteora_dlmm",
+};
+const xsol = {
+  pair: "xSOL/SOL",
+  base: "4sWNB8zGWHkh6UnmwiEtzNxL4XrN7uK9tosbESbJFfVs",
+  pool: "Gc7JmCgTDyE54ux1GnchJtgLMHyQfgcEMFqwiittVdXS",
+  venue: "raydium_clmm",
+};
 const quote = "So11111111111111111111111111111111111111112";
 type Evidence = Awaited<ReturnType<typeof createReplayEvidence>>;
 
 async function readWindow(
   file: Bun.BunFile,
   minutes: number,
-  expectedPool = pool
+  expected: typeof pump
 ) {
   if (!(await file.exists()) || file.size > 2 * 1024 * 1024) {
     throw new Error("Missing or oversized replay file.");
@@ -30,14 +44,16 @@ async function readWindow(
   await verifyReplayEvidence(evidence);
   const { input, snapshot, baseMint, quoteMint } = evidence.payload;
   if (
-    input.pool !== expectedPool ||
+    input.pool !== expected.pool ||
+    snapshot.market.dex !== expected.venue ||
     input.minutes !== minutes ||
-    baseMint !== base ||
+    baseMint !== expected.base ||
     quoteMint !== quote
   ) {
-    throw new Error("Unexpected PUMP/SOL replay.");
+    throw new Error(`Unexpected ${expected.pair} replay.`);
   }
   return {
+    pair: expected.pair,
     input,
     snapshot,
     ...restoreReplay(snapshot),
@@ -54,14 +70,16 @@ async function frozenWindows(root: string) {
     ? publicHour
     : Bun.file(join(root, "apps/longtail/docs/example-replay.json"));
   const day = Bun.file(join(root, "apps/longtail/public/pump-day.json"));
+  const xsolDay = Bun.file(join(root, "apps/longtail/public/xsol-day.json"));
   const publicBins = Bun.file(join(root, "docs/dlmm-replay.json"));
   const bins = (await publicBins.exists())
     ? publicBins
     : Bun.file(join(root, "apps/longtail/docs/dlmm-replay.json"));
   return Promise.all([
-    readWindow(hour, 60),
-    readWindow(day, 1440),
-    readWindow(bins, 15, binPool),
+    readWindow(hour, 60, pump),
+    readWindow(day, 1440, pump),
+    readWindow(bins, 15, dlmm),
+    readWindow(xsolDay, 1440, xsol),
   ]);
 }
 
@@ -83,9 +101,9 @@ function simulate(params: URLSearchParams, windows: Window[]) {
       400
     );
   }
-  if (input.pool !== pool && input.pool !== binPool) {
+  if (!windows.some((row) => row.input.pool === input.pool)) {
     return json(
-      { error: "Only the saved PUMP/SOL pools are available offline." },
+      { error: "Only the pools listed at /v1/example are available offline." },
       404
     );
   }
@@ -137,11 +155,11 @@ export async function offlineHandler(root = join(import.meta.dir, "../../..")) {
     if (url.pathname === "/v1/example") {
       return json({
         mode: "offline",
-        pair: "PUMP/SOL",
         usage:
-          "Choose a replay URL. Edit capital, costUsd, low or high in USD. Append &replay=1 to include the historical input rows. Each duration has one fixed UTC close.",
+          "Choose a replay URL. Edit capital, costUsd, low or high in USD. Append &replay=1 to include the historical input rows. Each pool and duration has one fixed UTC close.",
         evidenceCaveat,
-        examples: windows.map(({ input, snapshot, sha256, path }) => ({
+        examples: windows.map(({ pair, input, snapshot, sha256, path }) => ({
+          pair,
           input,
           venue: snapshot.market.dex,
           startUtc: new Date(snapshot.start).toISOString(),
@@ -168,9 +186,11 @@ if (import.meta.main) {
     });
     const index = new URL("/v1/example", server.url);
     const { examples } = await handler(new Request(index)).json();
-    console.log(`Offline PUMP/SOL replay API · ${index.href}`);
+    console.log(`Offline replay API · ${index.href}`);
     for (const example of examples) {
-      console.log(`${example.input.minutes} min · ${example.url}`);
+      console.log(
+        `${example.pair} · ${example.venue} · ${example.input.minutes} min · ${example.url}`
+      );
     }
   } catch {
     console.error(

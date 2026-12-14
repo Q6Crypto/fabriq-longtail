@@ -1,7 +1,15 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
+import { ChevronDown } from "lucide-react";
 import { useState } from "react";
-import { feeRate, tone, usd, usdAmount } from "../lib/data";
+import {
+  feeRate,
+  holdingTone,
+  nearHold,
+  tone,
+  usd,
+  usdAmount,
+} from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Reference } from "../lib/replay-sources";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
@@ -12,6 +20,7 @@ type Props = {
   snapshot: ReplaySnapshot;
   exit?: Reference;
   opportunity: Opportunity;
+  observations?: { startSlot: number; endSlot: number };
 };
 
 function threshold(required: number) {
@@ -23,7 +32,65 @@ function threshold(required: number) {
   }
   return `${(Math.ceil(required * 1000) / 10).toFixed(1)}%`;
 }
-export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
+type PreviewProps = {
+  estimate: NonNullable<ReturnType<typeof volumeResult>>;
+  source: string;
+  capital: number;
+  percent: number;
+  tied: boolean;
+  reversed: boolean;
+  modeled: boolean;
+};
+function VolumePreview({
+  estimate,
+  source,
+  capital,
+  percent,
+  tied,
+  reversed,
+  modeled,
+}: PreviewProps) {
+  let caption = "See calculation";
+  if (tied) {
+    caption = "Near tie";
+  } else if (reversed) {
+    caption = "Verdict differs";
+  }
+  return (
+    <summary aria-live="polite" className="volume-preview">
+      <span className="volume-origin">
+        <b>{source} check</b>
+        <span>
+          {estimate.independentExit ? "Volume + exit" : "Volume only"} ·{" "}
+          {percent}% LP share{modeled === true && " assumed"}
+        </span>
+      </span>
+      <span>
+        LP fees<b>{usdAmount(estimate.fees)}</b>
+      </span>
+      <span>
+        Net P&amp;L<b className={tone(estimate.net)}>{money(estimate.net)}</b>
+      </span>
+      <span>
+        Vs. holding
+        <b className={holdingTone(estimate.vsHold, capital)}>
+          {money(estimate.vsHold)}
+        </b>
+      </span>
+      <span className="volume-toggle">
+        {caption}
+        <ChevronDown aria-hidden size={14} />
+      </span>
+    </summary>
+  );
+}
+export function VolumeReplay({
+  result,
+  snapshot,
+  opportunity,
+  exit,
+  observations,
+}: Props) {
   const [custom, change] = useState<number>();
   const percent = custom ?? opportunity.lpPercent ?? 100;
   const estimate = volumeResult(result, snapshot, opportunity, {
@@ -35,114 +102,156 @@ export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
   }
   const { source, volume, rate, interval, traded, total, omittedMinutes } =
     opportunity;
-  const reversed = (result.finalValue - result.holdValue) * estimate.vsHold < 0;
+  const indexed = result.finalValue - result.holdValue;
+  const reversed = indexed * estimate.vsHold < 0;
   const observed = opportunity.lpPercent;
+  const tied = nearHold(estimate.vsHold, result.capital);
   return (
-    <section aria-label={`${source} volume scenario`} className="volume-replay">
-      <div className="volume-head">
-        <h3>{source} volume scenario</h3>
-        <span>
-          {usd(volume, true)} traded · {feeRate(rate)} fee tier
-        </span>
-      </div>
-      <p>
-        What share of gross fees would LPs need to keep to match holding?
-        {omittedMinutes > 0 &&
-          ` Excludes fees from ${omittedMinutes} minutes in partial candles.`}
-      </p>
-      <div className="volume-scenario">
-        <label>
-          Share kept by LPs <strong>{percent}%</strong>
-          <input
-            aria-label="Share of gross fees kept by LPs"
-            aria-valuetext={`${percent} percent`}
-            max={100}
-            min={0}
-            onChange={(event) => change(event.currentTarget.valueAsNumber)}
-            step={
-              observed !== undefined && !Number.isInteger(observed) ? 0.01 : 1
-            }
-            type="range"
-            value={percent}
-          />
-        </label>
-        <div aria-live="polite" className="volume-result">
+    <details aria-label={`${source} volume scenario`} className="volume-replay">
+      <VolumePreview
+        capital={result.capital}
+        estimate={estimate}
+        modeled={percent !== observed || observations !== undefined}
+        percent={percent}
+        reversed={reversed === true && !nearHold(indexed, result.capital)}
+        source={source}
+        tied={tied}
+      />
+      <div className="volume-body">
+        <div className="volume-head">
+          <h3>{source} volume scenario</h3>
           <span>
-            Your fees<b>{money(estimate.fees)}</b>
-          </span>
-          <span>
-            Net P&amp;L
-            <b className={tone(estimate.net)}>{money(estimate.net)}</b>
-          </span>
-          <span>
-            Vs. holding
-            <b className={tone(estimate.vsHold)}>{money(estimate.vsHold)}</b>
+            {usd(volume, true)} traded · {feeRate(rate)} fee tier
           </span>
         </div>
+        <p>
+          What share of gross fees would LPs need to keep to match holding?
+          {omittedMinutes > 0 &&
+            ` Excludes fees from ${omittedMinutes} minutes in partial candles.`}
+        </p>
+        <div className="volume-scenario">
+          <label>
+            Share kept by LPs <strong>{percent}%</strong>
+            <input
+              aria-label="Share of gross fees kept by LPs"
+              aria-valuetext={`${percent} percent`}
+              max={100}
+              min={0}
+              onChange={(event) => change(event.currentTarget.valueAsNumber)}
+              step={
+                observed !== undefined && !Number.isInteger(observed) ? 0.01 : 1
+              }
+              type="range"
+              value={percent}
+            />
+          </label>
+        </div>
+        <RetentionNote
+          fees={estimate.fees}
+          indexed={result.fees}
+          observations={observations}
+          observed={observed}
+          percent={percent}
+          reset={() => change(undefined)}
+        />
+        <div className="volume-effects">
+          <div>
+            <span>Change fees only</span>
+            <b className={holdingTone(estimate.feesOnly, result.capital)}>
+              {money(estimate.feesOnly)} vs. holding
+            </b>
+            <span>Break-even share · {threshold(estimate.feesRequired)}</span>
+          </div>
+          {estimate.independentExit === true && (
+            <div>
+              <span>Also use {source}’s exit price</span>
+              <b className={holdingTone(estimate.vsHold, result.capital)}>
+                {money(estimate.vsHold)} vs. holding
+              </b>
+              <span>Break-even share · {threshold(estimate.required)}</span>
+            </div>
+          )}
+        </div>
+        {tied === true && (
+          <p className="sim-warning">
+            Near tie · This estimate is within 1 bp of holding.
+          </p>
+        )}
+        {reversed === true && (
+          <p className="sim-warning">
+            {estimate.feesOnly * estimate.vsHold < 0
+              ? "The exit price changes the sign of the margin."
+              : "The fee assumption changes the sign of the margin."}{" "}
+            {estimate.independentExit === true &&
+              `The price change contributes ${money(estimate.priceEffect)} vs. holding.`}
+          </p>
+        )}
+        <details>
+          <summary>How this estimate differs from indexed fees</summary>
+          <p>
+            We use {traded} traded candles across {total} complete {interval}{" "}
+            intervals. Each candle’s USD volume earns the current fee tier,
+            weighted by overlap with the range at the opening quote price and
+            your share of the last sampled active liquidity. We assume uniform
+            movement in log price. The slider sets the portion available to LPs
+            before your individual share. 100% excludes any protocol cut.
+          </p>
+          <p>
+            {estimate.independentExit
+              ? `The ${source} closing price revalues both sets of exit tokens.`
+              : "No traded closing mark was available, so the replay exit price stays fixed."}{" "}
+            Token quantities, quote prices and round-trip costs stay fixed.{" "}
+            {omittedMinutes > 0 &&
+              `Partial edge intervals exclude ${omittedMinutes} minutes of fees.`}
+          </p>
+        </details>
       </div>
+    </details>
+  );
+}
+
+function RetentionNote({
+  observations,
+  observed,
+  percent,
+  fees,
+  indexed,
+  reset,
+}: {
+  observations?: Props["observations"];
+  observed?: number;
+  percent: number;
+  fees: number;
+  indexed: number;
+  reset: () => void;
+}) {
+  return (
+    <>
+      {" "}
       <p className="volume-match">
         {observed === undefined ? (
           "Protocol share unknown. 100% assumes no protocol cut."
         ) : (
           <>
             Orca samples · <b>{observed}% to LPs</b>{" "}
-            {custom !== undefined && custom !== observed && (
-              <button onClick={() => change(undefined)} type="button">
+            {percent !== observed && (
+              <button onClick={reset} type="button">
                 Restore {observed}%
               </button>
             )}{" "}
             ·
           </>
         )}{" "}
-        Your fees at {percent}% · {usdAmount(estimate.fees)} modeled vs.{" "}
-        {usdAmount(result.fees)} indexed estimate.
+        Your fees at {percent}% · {usdAmount(fees)} modeled vs.{" "}
+        {usdAmount(indexed)} indexed estimate.
       </p>
-      <div className="volume-effects">
-        <div>
-          <span>Change fees only</span>
-          <b className={tone(estimate.feesOnly)}>
-            {money(estimate.feesOnly)} vs. holding
-          </b>
-          <span>Break-even share · {threshold(estimate.feesRequired)}</span>
-        </div>
-        {estimate.independentExit === true && (
-          <div>
-            <span>Also use {source}’s exit price</span>
-            <b className={tone(estimate.vsHold)}>
-              {money(estimate.vsHold)} vs. holding
-            </b>
-            <span>Break-even share · {threshold(estimate.required)}</span>
-          </div>
-        )}
-      </div>
-      {reversed === true && (
-        <p className="sim-warning">
-          {estimate.feesOnly * estimate.vsHold < 0
-            ? "The exit price flips the result."
-            : "The fee assumption flips the result."}{" "}
-          {estimate.independentExit === true &&
-            `The price change contributes ${money(estimate.priceEffect)} vs. holding.`}
+      {observations !== undefined && (
+        <p>
+          Orca recorded {observed}% for LPs at slots {observations.startSlot}{" "}
+          and {observations.endSlot}, covering the final 43 minutes. We assume
+          the same split for the full day unless you change it.
         </p>
       )}
-      <details>
-        <summary>How this estimate differs from indexed fees</summary>
-        <p>
-          We use {traded} traded candles across {total} complete {interval}{" "}
-          intervals. Each candle’s USD volume earns the current fee tier,
-          weighted by overlap with the range at the opening quote price and your
-          share of the last sampled active liquidity. We assume uniform movement
-          in log price. The slider sets the portion available to LPs before your
-          individual share. 100% excludes any protocol cut.
-        </p>
-        <p>
-          {estimate.independentExit
-            ? `The ${source} closing price revalues both sets of exit tokens.`
-            : "No traded closing mark was available, so the replay exit price stays fixed."}{" "}
-          Token quantities, quote prices and round-trip costs stay fixed.{" "}
-          {omittedMinutes > 0 &&
-            `Partial edge intervals exclude ${omittedMinutes} minutes of fees.`}
-        </p>
-      </details>
-    </section>
+    </>
   );
 }

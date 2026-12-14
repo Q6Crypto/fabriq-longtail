@@ -15,7 +15,7 @@ export type Profile = (typeof profiles)[number];
 const minimumBars = 12;
 type Band = { low: string; high: string; width: number };
 export type Recommendations = {
-  stress?: { worst: number; drops: number[] };
+  stress?: { intraday: number[]; worstDay: number; closes?: number[] };
   closeDrawdown: number;
   interval: ChartInterval;
   windowMinutes: number;
@@ -26,8 +26,10 @@ export type Recommendations = {
   source: PoolCandles["source"];
 };
 
-// 31 complete daily closes yield 30 non-overlapping one-day returns.
-// A missing trade must never become a zero-loss observation.
+export const stressDays = 180;
+
+// Open precedes the low, unlike a high that might occur after it. Each
+// completed, traded UTC day stands alone, so a gap never implies zero loss.
 export function dailyStress(
   page: PoolCandles,
   market: { address: string; base: string },
@@ -43,14 +45,21 @@ export function dailyStress(
   }
   const cutoff = recommendationCutoff(entry, "1d");
   const day = intervalMs["1d"];
-  const bars = tradedBars(page.bars, cutoff, day, 31 * day);
-  if (bars.length !== 31 || page.fetchedAt < cutoff) {
+  const bars = tradedBars(page.bars, cutoff, day, stressDays * day);
+  if (!(bars.length && page.fetchedAt >= cutoff)) {
     return;
   }
-  const drops = bars
-    .slice(1)
-    .map((bar, index) => Math.max(0, 1 - bar.close / bars[index].close));
-  return { worst: Math.max(...drops), drops };
+  const intraday = bars.map((bar) => 1 - bar.low / bar.open);
+  const worstDay = bars[intraday.indexOf(Math.max(...intraday))].time;
+  // Only offer the 30-day close comparison with 31 consecutive closes.
+  const recent = bars.filter((bar) => bar.time >= cutoff - 31 * day);
+  const closes =
+    recent.length === 31
+      ? recent
+          .slice(1)
+          .map((bar, i) => Math.max(0, 1 - bar.close / recent[i].close))
+      : undefined;
+  return { intraday: intraday.sort((a, b) => b - a), worstDay, closes };
 }
 
 // Keep the entire observation window in one page, with enough closes for

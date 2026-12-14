@@ -37,6 +37,54 @@
   color: #ffc180;
   white-space: normal;
 }
+.depth-test {
+  font-size: inherit;
+  color: #b1c8f9;
+  padding: 4px 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.depth-test:hover {
+  color: white;
+}
+.depth-sensitivity {
+  width: 100%;
+  background: #19191f;
+  border-radius: 8px;
+  margin: 4px 0;
+  padding: 12px;
+  container-type: inline-size;
+}
+.depth-sensitivity dl {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 0 0 8px;
+}
+.depth-sensitivity dt {
+  font-weight: 600;
+  color: white;
+}
+.depth-sensitivity dd {
+  margin: 0;
+}
+.depth-sensitivity p {
+  font-size: inherit;
+  line-height: 1.5;
+}
+@container (width < 390px) {
+  .depth-sensitivity dl {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+  .depth-sensitivity dl div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .depth-sensitivity dt {
+    grid-column: 1 / -1;
+  }
+}
 @media (max-width: 470px) {
   .replay-coverage {
     font-size: 11px;

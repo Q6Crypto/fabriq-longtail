@@ -4,7 +4,9 @@ import type { Discovery, Pool, Token } from "@fabriq/longtail-contracts";
 import {
   type Filter,
   feeRate,
+  holdingTone,
   marketIndex,
+  nearHold,
   poolSpacing,
   rangePercent,
   rowsFor,
@@ -12,6 +14,15 @@ import {
   usd,
   usdAmount,
 } from "./data";
+
+test("LP comparisons report a near tie up to one basis point in either direction", () => {
+  equal(nearHold(1000.1 - 1000, 1000), true);
+  equal(holdingTone(-0.1, 1000), "");
+  equal(holdingTone(0.06, 1000), "");
+  equal(holdingTone(-0.09, 1000), "");
+  equal(holdingTone(-0.09, 100), "loss");
+  equal(holdingTone(0.100_01, 1000), "gain");
+});
 
 test("amounts round to cents independently of token price precision", () => {
   equal(usdAmount(0.512_68), "$0.51");

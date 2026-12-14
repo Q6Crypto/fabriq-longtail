@@ -2,7 +2,14 @@ import type { PoolChart, SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { Clock3, Database } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { pct, rangePercent, time, tone, usdAmount } from "../lib/data";
+import {
+  nearHold,
+  pct,
+  rangePercent,
+  time,
+  tone,
+  usdAmount,
+} from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
 import type { FormValues } from "../lib/simulation";
@@ -20,11 +27,22 @@ import { VenueLink } from "./venue-link";
 function amount(n: number) {
   return n.toLocaleString("en-US", { maximumSignificantDigits: 7 });
 }
-function Delta({ value, label }: { value: number; label: string }) {
+function Delta({
+  value,
+  label,
+  tied,
+}: {
+  value: number;
+  label: string;
+  tied?: boolean;
+}) {
   return (
     <div>
-      <small>{label}</small>
-      <strong className={tone(value)}>{money(value)}</strong>
+      <small>
+        {label}
+        {tied === true && " · Near tie"}
+      </small>
+      <strong className={tied ? "" : tone(value)}>{money(value)}</strong>
     </div>
   );
 }
@@ -208,13 +226,20 @@ export function ReplayResults({
         <Delta label="Holding P&L" value={r.holdValue - r.capital} />
         <Delta label="Impermanent loss" value={r.impermanentLoss} />
         <Delta label="LP fees earned" value={r.fees} />
-        <Delta label="LP vs. holding" value={r.finalValue - r.holdValue} />
+        <Delta
+          label="LP vs. holding"
+          tied={nearHold(r.finalValue - r.holdValue, r.capital)}
+          value={r.finalValue - r.holdValue}
+        />
         <div>
           <small>Time in range</small>
           <strong>{rangePercent(r.inRange)}</strong>
         </div>
       </div>
       <ReplayCoverage result={r} snapshot={snapshot} />
+      {!(hidden || updating) && (
+        <ReplaySources data={data} result={r} snapshot={snapshot} />
+      )}
       {Number.isFinite(r.maxDrawdown) && (
         <ReplayRisk
           baseSymbol={data.baseToken.symbol}
@@ -272,9 +297,6 @@ export function ReplayResults({
         result={r}
         snapshot={snapshot}
       />
-      {!(hidden || updating) && (
-        <ReplaySources data={data} result={r} snapshot={snapshot} />
-      )}
     </section>
   );
 }

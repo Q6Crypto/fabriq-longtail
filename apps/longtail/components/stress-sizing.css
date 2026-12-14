@@ -83,8 +83,16 @@
 }
 .stress-shortcuts button {
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   text-wrap: balance;
   font-size: 11px;
+}
+.stress-shortcuts button b {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+  font-weight: 590;
 }
 .stress-drop p {
   margin: 8px 0 12px;

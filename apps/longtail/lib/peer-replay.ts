@@ -11,9 +11,10 @@ import {
 } from "@fabriq/longtail-contracts/replay";
 
 type History = ReturnType<typeof restoreReplay>;
+type Unavailable = "insufficient" | "retryable" | "expired";
 export type PeerOutcome =
   | PeerResult
-  | "insufficient"
+  | Unavailable
   | "range-required"
   | "missing-bin-step"
   | null;
@@ -35,46 +36,65 @@ export type PositionEdit = {
 export type PeerUpdate = PositionEdit & {
   peers: Map<string, PeerOutcome>;
 };
-export type ComparisonMessage = PositionEdit & { window?: ComparisonWindow };
+export type ComparisonMessage =
+  | (PositionEdit & { window?: ComparisonWindow })
+  | { retry: string };
 
 async function readPeer(
   window: ComparisonWindow,
   pool: RankedPool,
   signal: AbortSignal
-): Promise<History | "insufficient"> {
+): Promise<History | Unavailable> {
   const query = new URLSearchParams({ run: window.run, pool: pool.address });
   const url = `${window.api}/v1/comparison?${query}`;
+  const response = await fetchPeer(url, signal);
+  if (typeof response === "string") {
+    return response;
+  }
+  if (response.status === 422) {
+    return "insufficient";
+  }
+  if (!response.ok) {
+    throw new Error("Invalid pool history.");
+  }
+  const row: { pool: string; snapshot: ReplaySnapshot } = await response.json();
+  const { snapshot } = row;
+  if (
+    row.pool !== pool.address ||
+    snapshot.start !== window.start ||
+    snapshot.end !== window.end ||
+    snapshot.market.dex !== pool.dex
+  ) {
+    throw new Error("Invalid pool history.");
+  }
+  return restoreReplay(snapshot);
+}
+async function fetchPeer(
+  url: string,
+  signal: AbortSignal
+): Promise<Response | Unavailable> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const response = await fetch(url, {
       cache: "no-store",
       signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
-    });
+    }).catch(() => null);
+    if (!response || response.status >= 500) {
+      return "retryable";
+    }
+    if (response.status === 404 || response.status === 410) {
+      return "expired";
+    }
     if (response.status === 429) {
+      if (attempt === 4) {
+        return "retryable";
+      }
       await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
       continue;
     }
-    if (response.status === 422) {
-      return "insufficient";
-    }
-    if (!response.ok) {
-      break;
-    }
-    const row: { pool: string; snapshot: ReplaySnapshot } =
-      await response.json();
-    const { snapshot } = row;
-    if (
-      row.pool !== pool.address ||
-      snapshot.start !== window.start ||
-      snapshot.end !== window.end ||
-      snapshot.market.dex !== pool.dex
-    ) {
-      break;
-    }
-    return restoreReplay(snapshot);
+    return response;
   }
-  throw new Error("Pool history unavailable for this comparison.");
+  return "retryable";
 }
-
 export function pricePeer(
   pool: string,
   history: History,
@@ -101,6 +121,7 @@ export function pricePeer(
     );
     return {
       fees: result.fees,
+      poolFees: result.poolFees,
       pnl: result.pnl,
       maxDrawdown: result.maxDrawdown,
       holdValue: result.holdValue,
@@ -153,7 +174,7 @@ export function peerReplay(
     if (signal.aborted) {
       return;
     }
-    if (history === null || history === "insufficient") {
+    if (history === null || typeof history === "string") {
       results.set(pool.address, history);
     } else {
       histories.set(pool.address, history);
@@ -199,6 +220,15 @@ export function peerReplay(
     }
   });
   return {
+    retry(address: string) {
+      if (signal.aborted || results.get(address) !== "retryable") {
+        return;
+      }
+      started.delete(address);
+      results.delete(address);
+      loadVisible();
+      send();
+    },
     update(edit: PositionEdit) {
       const changed =
         latest.pairOnly !== edit.pairOnly ||

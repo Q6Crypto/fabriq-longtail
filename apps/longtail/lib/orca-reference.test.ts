@@ -2,28 +2,33 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
-// Independent PUMP/SOL fixture benchmark. Orca's native order is WSOL (mint
-// prefix 0x069b), PUMP (0x0c45), the inverse of the displayed price. The
-// exported marks are floats, so we reconstruct Q64.64, not original bytes.
+// Both pools put WSOL (mint prefix 0x069b, 9 decimals) first, then PUMP
+// (0x0c45) on Orca or xSOL (0x3983) on Raydium, both with 6 decimals.
+// Native price is microtokens per lamport, the inverse of the displayed
+// SOL per token after decimal scaling. The exported marks are floats,
+// so we reconstruct Q64.64, not original bytes.
 // Reference: https://github.com/orca-so/whirlpools/tree/main/rust-sdk/core/src/math
 // tick.rs (initializable ticks) and token.rs (try_get_amount_delta_a/b).
 const q = 2n ** 64n;
-const sqrtPrice = (solPerPump: number) =>
-  BigInt(Math.round(Math.sqrt(0.001 / solPerPump) * Number(q)));
+const sqrtPrice = (solPerToken: number) =>
+  BigInt(Math.round(Math.sqrt(0.001 / solPerToken) * Number(q)));
 const solPrice = (p: bigint) => (0.001 * Number(q * q)) / Number(p * p);
 
-// Walk the grid at Q128 precision. A 16-tick step multiplies the square
-// root by (10001/10000)^8. USD per PUMP decreases as native ticks rise.
-function bracket(usd: number, solUsd: number) {
+// Walk the grid at Q128 precision. The square root multiplier is
+// (10001/10000)^8 for 16 ticks and (10001/10000)^30 for 60 ticks.
+function bracket(usd: number, solUsd: number, step: 16 | 60 = 16) {
+  const exponent = BigInt(step / 2);
+  const numerator = 10_001n ** exponent;
+  const denominator = 10_000n ** exponent;
   let x = q * q;
-  for (let tick = 0; tick < 443_636; tick += 16) {
-    const next = (x * 10_001n ** 8n) / 10_000n ** 8n;
+  for (let tick = 0; tick < 443_636; tick += step) {
+    const next = (x * numerator) / denominator;
     if (solPrice(next / q) * solUsd <= usd) {
       return { tick, lower: x / q, upper: next / q };
     }
     x = next;
   }
-  throw new Error("Expected positive PUMP/SOL ticks.");
+  throw new Error("Expected positive native ticks.");
 }
 
 function position(
@@ -38,7 +43,7 @@ function position(
       deposit ? (n + d - 1n) / d : n / d;
     return {
       lamports: divide(units * (upper - bounded) * q, upper * bounded),
-      microPump: divide(units * (bounded - lower), q),
+      microTokens: divide(units * (bounded - lower), q),
     };
   }
   // Find the maximum integer liquidity affordable after rounding both
@@ -47,8 +52,8 @@ function position(
   let limit = 2n ** 128n;
   while (limit - liquidity > 1n) {
     const mid = (liquidity + limit) / 2n;
-    const { lamports, microPump } = inventory(mid, initial, true);
-    if ((budget - lamports) * initial * initial >= microPump * q * q) {
+    const { lamports, microTokens } = inventory(mid, initial, true);
+    if ((budget - lamports) * initial * initial >= microTokens * q * q) {
       liquidity = mid;
     } else {
       limit = mid;
@@ -128,15 +133,15 @@ test("Orca PUMP/SOL native inventory and opening-depth fees reconcile the saved 
     const mark = (tokens: typeof exit) =>
       solUsd *
       (Number(tokens.lamports) / 1e9 +
-        (Number(tokens.microPump) / 1e6) * end.price);
+        (Number(tokens.microTokens) / 1e6) * end.price);
     const value =
       mark(exit) + Number(fees) / 1e12 - (i === 60 ? input.costUsd : 0);
     near(value - input.capital, result.pnlSeries[i].pnl);
     if (i === 60) {
       // Continuous replay balances can differ by a few native units.
-      near(Number(lp.entry.microPump), result.entry.base * 1e6, 20);
+      near(Number(lp.entry.microTokens), result.entry.base * 1e6, 20);
       near(Number(lp.entry.lamports), result.entry.quote * 1e9, 2);
-      near(Number(exit.microPump), result.exit.base * 1e6, 20);
+      near(Number(exit.microTokens), result.exit.base * 1e6, 20);
       near(Number(exit.lamports), result.exit.quote * 1e9, 2);
       near(mark(lp.entry), result.holdValue);
       near(mark(exit) - mark(lp.entry), result.impermanentLoss);
@@ -158,7 +163,7 @@ function limitPrice(p: bigint, lower: bigint, upper: bigint) {
   return p > upper ? upper : p;
 }
 
-// Native Q64 sqrt prices go the other way to the displayed PUMP price.
+// Native Q64 sqrt prices go the other way to the displayed token price.
 // Measure eligible log distance using clipped endpoints on this axis.
 function eligible(a: bigint, b: bigint, lower: bigint, upper: bigint) {
   if (a === b) {
@@ -178,22 +183,55 @@ function accrue(fee: number, portion: number, prior: Depth, units: bigint) {
   return (BigInt(Math.round(fee * portion * 1e12)) * units) / (depth + units);
 }
 
-test("independent native-unit replay of all 1440 minutes reconciles partial crossings and drawdown", () => {
-  const path = new URL("../public/pump-day.json", import.meta.url);
-  const { input, result, snapshot } = JSON.parse(
+function checkDay(expected: {
+  file: string;
+  dex: string;
+  step: 16 | 60;
+  pool: string;
+  base: string;
+  ticks: [number, number];
+  liquidity: bigint;
+}) {
+  const path = new URL(expected.file, import.meta.url);
+  const { input, result, snapshot, baseMint, quoteMint } = JSON.parse(
     readFileSync(path, "utf8")
   ).payload;
+  equal(input.pool, expected.pool);
+  equal(baseMint, expected.base);
+  equal(quoteMint, "So11111111111111111111111111111111111111112");
+  deepEqual(snapshot.market, {
+    dex: expected.dex,
+    binStep: expected.step,
+    baseDecimals: 6,
+    quoteDecimals: 9,
+  });
   const rows: number[] = snapshot.rows;
   const points: Depth[] = snapshot.samples;
+  equal(rows.length, 1441 * 6);
+  equal(points.length, 100);
   const prices = new Map(points.map((sample) => [sample.slot, sample.price]));
-  const { lower } = bracket(input.range.high, rows[3]);
-  const { upper } = bracket(input.range.low, rows[3]);
+  const { lower, tick: first } = bracket(
+    input.range.high,
+    rows[3],
+    expected.step
+  );
+  const { upper, tick: last } = bracket(
+    input.range.low,
+    rows[3],
+    expected.step
+  );
+  deepEqual([first, last + expected.step], expected.ticks);
+  near(solPrice(lower) * rows[3], result.effectiveRange.high, 1e-15);
+  near(solPrice(upper) * rows[3], result.effectiveRange.low, 1e-15);
   const lp = position(
     lower,
     upper,
     sqrtPrice(points[0].price),
     BigInt(Math.floor((input.capital * 1e9) / rows[3]))
   );
+  equal(lp.liquidity, expected.liquidity);
+  near(Number(lp.entry.microTokens), result.entry.base * 1e6, 20);
+  near(Number(lp.entry.lamports), result.entry.quote * 1e9, 2);
   let price = rows[0];
   let sol = rows[3];
   let earned = 0n;
@@ -219,16 +257,27 @@ test("independent native-unit replay of all 1440 minutes reconciles partial cros
     ok(prior);
     earned += accrue(rows[i + 4], portion, prior, lp.liquidity);
     const mark = prices.get(t) ?? price;
-    const { lamports, microPump } = lp.withdraw(sqrtPrice(mark));
+    const { lamports, microTokens } = lp.withdraw(sqrtPrice(mark));
     const principal =
-      (Number(lamports) / 1e9 + (mark * Number(microPump)) / 1e6) * sol;
+      (Number(lamports) / 1e9 + (mark * Number(microTokens)) / 1e6) * sol;
     total =
       principal + Number(earned) / 1e12 - (t === 1440 ? input.costUsd : 0);
     peak = Math.max(total, peak);
     worst = Math.max(worst, 1 - total / peak);
     values.push(total - input.capital);
+    if (t === 1440) {
+      near(Number(microTokens), result.exit.base * 1e6, 20);
+      near(Number(lamports), result.exit.quote * 1e9, 2);
+      const held =
+        (Number(lp.entry.lamports) / 1e9 +
+          (mark * Number(lp.entry.microTokens)) / 1e6) *
+        sol;
+      near(held, result.holdValue);
+      near(principal - held, result.impermanentLoss);
+      near(total - held, result.versusHolding);
+      near(total - input.capital, result.pnl);
+    }
   }
-  ok(partial > 0);
   near(timeInRange / 1440, result.inRange, 1e-9);
   near(worst, result.maxDrawdown, 1e-9);
   near(Number(earned) / 1e12, result.fees, 1e-8);
@@ -236,4 +285,32 @@ test("independent native-unit replay of all 1440 minutes reconciles partial cros
   for (const point of result.pnlSeries) {
     near(values[(point.time - snapshot.start) / 60_000], point.pnl);
   }
+  return { partial, timeInRange };
+}
+
+test("Orca PUMP/SOL native-unit replay of all 1440 minutes reconciles partial crossings and drawdown", () => {
+  const { partial } = checkDay({
+    file: "../public/pump-day.json",
+    dex: "orca_whirlpool",
+    step: 16,
+    pool: "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW",
+    base: "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+    ticks: [31_424, 31_984],
+    liquidity: 3_029_244_608_356n,
+  });
+  ok(partial > 0);
+});
+
+test("Raydium CLMM xSOL/SOL native-unit replay reconciles all 1440 minutes on the 60-tick grid", () => {
+  const { partial, timeInRange } = checkDay({
+    file: "../public/xsol-day.json",
+    dex: "raydium_clmm",
+    step: 60,
+    pool: "Gc7JmCgTDyE54ux1GnchJtgLMHyQfgcEMFqwiittVdXS",
+    base: "4sWNB8zGWHkh6UnmwiEtzNxL4XrN7uK9tosbESbJFfVs",
+    ticks: [17_460, 19_440],
+    liquidity: 433_509_781_114n,
+  });
+  equal(partial, 0);
+  equal(timeInRange, 1440);
 });

@@ -51,6 +51,14 @@ export function tone(n: number | null) {
   }
   return n > 0 ? "gain" : "loss";
 }
+
+/** One basis point of the deposit, allowing for cancellation of two USD balances. */
+export function nearHold(delta: number, capital: number) {
+  return Math.abs(delta) <= capital * (0.0001 + 8 * Number.EPSILON);
+}
+export function holdingTone(delta: number, capital: number) {
+  return nearHold(delta, capital) ? "" : tone(delta);
+}
 export const pct = (value: number | null) =>
   value === null ? "—" : `${sign(value) + value.toFixed(2)}%`;
 export const time = (ms: number) =>

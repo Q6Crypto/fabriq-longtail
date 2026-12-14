@@ -7,6 +7,7 @@ import {
   checkExample,
   defaults,
   exampleFields,
+  initialSetup,
   readOrder,
   recalculate,
 } from "./day";
@@ -45,4 +46,24 @@ test("a changed minute fails verification before the example can render", async 
   const file = fixture();
   file.payload.snapshot.rows[10] += 1;
   await rejects(checkExample(file));
+});
+
+test("Raydium is an independent thin-pool example with a negative margin even in range all day", async () => {
+  const raw = JSON.parse(
+    readFileSync(new URL("../../public/xsol-day.json", import.meta.url), "utf8")
+  );
+  await rejects(checkExample(raw));
+  await rejects(checkExample(fixture(), "xsol"));
+  const day = await checkExample(raw, "xsol");
+  const setup = initialSetup("xsol");
+  const { Balanced: result } = recalculate(day, setup);
+  equal(result.inRange, 1);
+  equal(result.fees.toFixed(2), "12.54");
+  equal(result.pnl.toFixed(2), "-92.18");
+  equal((result.finalValue - result.holdValue).toFixed(2), "-9.77");
+  equal(result.coverage.hourlyFeeMinutes, 1440);
+  equal(((100 * result.fees) / result.poolFees).toFixed(1), "27.0");
+  const smaller = recalculate(day, { ...setup, capital: "100" }).Balanced;
+  equal(smaller.fees.toFixed(2), "1.66");
+  ok(smaller.fees * 10 > result.fees);
 });

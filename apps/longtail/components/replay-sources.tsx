@@ -313,7 +313,7 @@ export function ReplaySources(props: Props) {
           ))}
           <WindowSummary audit={audit} />
           {Boolean(mark?.flips) && (
-            <span className="sim-warning">Holding verdict changes</span>
+            <span className="sim-warning">Margin changes sign</span>
           )}
           <span className="audit-slots">Solana slots</span>
           <ChevronDown aria-hidden size={15} />

@@ -49,6 +49,10 @@ function startComparison(
     fallback();
   }
   return {
+    retry(address: string) {
+      worker?.postMessage({ retry: address });
+      local?.retry(address);
+    },
     update(edit: PositionEdit) {
       latest = edit;
       worker?.postMessage(edit);
@@ -187,5 +191,8 @@ export function useComparison(
       providerPools,
     });
   }, [pairOnly, providerPools, result]);
-  return table ?? { result, peers: pending };
+  return {
+    ...(table ?? { result, peers: pending }),
+    retry: (address: string) => active.current?.retry(address),
+  };
 }

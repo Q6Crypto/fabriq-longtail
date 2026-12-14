@@ -5,7 +5,7 @@ import { useState } from "react";
 import { tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { edgeScenario, stressSize } from "../lib/range-outcomes";
-import type { Recommendations } from "../lib/range-recommendations";
+import { type Recommendations, stressDays } from "../lib/range-recommendations";
 import { duration, type FormValues, roundTripCost } from "../lib/simulation";
 import { type DropChoice, stressDrop } from "../lib/stress-drop";
 import "./stress-sizing.css";
@@ -24,6 +24,28 @@ function shift(percent: number) {
   return `${percent > 0 ? "+" : "−"}${Math.abs(percent)}%`;
 }
 
+function dropSource(
+  { active, worstDay }: ReturnType<typeof stressDrop>,
+  book: Recommendations
+) {
+  if (active === "intraday" && worstDay !== undefined) {
+    const date = new Date(worstDay).toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+    return `Worst drop from open to low in the prior ${stressDays} days, on ${date} UTC.`;
+  }
+  if (active === "worst") {
+    return "Worst drop between consecutive UTC closes over the prior 30 days.";
+  }
+  if (active === "observed") {
+    return `Largest decline from an earlier ${book.source} close over the ${duration(book.windowMinutes)} before entry.`;
+  }
+  return;
+}
+
 function DropControls({
   drop,
   book,
@@ -37,7 +59,8 @@ function DropControls({
   select: (choice: DropChoice) => void;
   custom: boolean;
 }) {
-  const { value, input, frequency, daily, worst } = drop;
+  const { value, input, frequency, intraday, worst, active } = drop;
+  const description = dropSource(drop, book);
   return (
     <div className="stress-drop">
       <label>
@@ -54,37 +77,48 @@ function DropControls({
         />
       </label>
       <div className="stress-shortcuts">
-        <button
-          aria-pressed={!(worst || custom)}
-          onClick={() => select("observed")}
-          type="button"
-        >
-          Observed · {(book.closeDrawdown * 100).toFixed(2)}%
-        </button>
-        {daily !== undefined && (
+        {intraday !== undefined && (
           <button
-            aria-pressed={worst}
+            aria-pressed={active === "intraday"}
+            onClick={() => select("intraday")}
+            type="button"
+          >
+            Daily low <b>{(intraday * 100).toFixed(2)}%</b>
+          </button>
+        )}
+        {worst !== undefined && (
+          <button
+            aria-pressed={active === "worst"}
             onClick={() => select("worst")}
             type="button"
           >
-            Worst 24h · {(daily.worst * 100).toFixed(2)}%
+            Daily close <b>{(worst * 100).toFixed(2)}%</b>
           </button>
         )}
+        <button
+          aria-pressed={active === "observed"}
+          onClick={() => select("observed")}
+          type="button"
+        >
+          Recent <b>{(book.closeDrawdown * 100).toFixed(2)}%</b>
+        </button>
       </div>
       {value === undefined && (
         <output className="sim-warning">Enter a drop from 0.1% to 99%.</output>
       )}
-      <p>
-        Observed uses the largest drop from a prior {book.source} close in the
-        pre-entry window ({duration(book.windowMinutes)}).
-      </p>
+      {description !== undefined && <p>{description}</p>}
       {frequency !== undefined && (
         <p className="stress-frequency">
           <b>
-            {frequency.matches} of {frequency.total} prior days
+            {frequency.matches} of {frequency.total} traded{" "}
+            {frequency.total === 1 ? "day" : "days"}
           </b>{" "}
-          {value === 0 ? "fell" : "fell at least this much"} from close to close
-          on CoinGecko.
+          {value === 0 ? "fell" : "fell at least this much"} from{" "}
+          {active === "worst" ? "close to close" : "open to low"} on CoinGecko
+          {active !== "worst" &&
+            active !== "intraday" &&
+            ` in the prior ${stressDays} days`}
+          .
         </p>
       )}
     </div>
@@ -207,7 +241,7 @@ export function StressSizing({
   initialBudget?: string;
 }) {
   const [move, setMove] = useState(0);
-  const [choice, select] = useState<DropChoice>("observed");
+  const [choice, select] = useState<DropChoice>("intraday");
   const drop = stressDrop(choice, book);
   if (!result.range || book.asOf > result.start) {
     return null;
@@ -235,8 +269,9 @@ export function StressSizing({
           )}
         </span>
         <span className="stress-context">
-          No fees earned ·{" "}
-          {result.costUsd ? "Costs included" : "Costs set to zero"}
+          {drop.active === "intraday" &&
+            `Worst of ${drop.frequency?.total ?? stressDays} days · `}
+          No LP fees · {result.costUsd ? "After costs" : "Zero costs"}
         </span>
       </summary>
       <DropControls

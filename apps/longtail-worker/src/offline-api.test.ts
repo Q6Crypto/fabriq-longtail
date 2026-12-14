@@ -10,19 +10,34 @@ const base = "http://127.0.0.1:3042";
 const handler = await offlineHandler();
 const request = (path: string, init?: RequestInit) =>
   handler(new Request(new URL(path, base), init));
-type Example = { input: SimulationInput; url: string; sha256: string };
+type Example = {
+  pair: string;
+  venue: string;
+  input: SimulationInput;
+  url: string;
+  sha256: string;
+};
 const { examples }: { examples: Example[] } =
   await request("/v1/example").json();
 
-test("the offline server binds to loopback and all issued URLs reproduce the checked-in PUMP/SOL histories", async () => {
+test("the offline server binds to loopback and all issued URLs reproduce the recorded markets", async () => {
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: handler });
   try {
     const health = await fetch(new URL("/health", server.url));
     expect(await health.json()).toMatchObject({ mode: "offline", ready: true });
     const index = await fetch(new URL("/v1/example", server.url));
     const listing: { examples: Example[] } = await index.json();
-    expect(listing.examples.map((row) => row.input.minutes)).toEqual([
-      60, 1440, 15,
+    expect(
+      listing.examples.map(({ pair, venue, input }) => [
+        pair,
+        venue,
+        input.minutes,
+      ])
+    ).toEqual([
+      ["PUMP/SOL", "orca_whirlpool", 60],
+      ["PUMP/SOL", "orca_whirlpool", 1440],
+      ["PUMP/SOL", "meteora_dlmm", 15],
+      ["xSOL/SOL", "raydium_clmm", 1440],
     ]);
     for (const { url, input, sha256 } of listing.examples) {
       expect(new URL(url).origin).toBe(server.url.origin);
@@ -40,6 +55,25 @@ test("the offline server binds to loopback and all issued URLs reproduce the che
     }
   } finally {
     await server.stop(true);
+  }
+});
+
+test("each 24-hour pool defaults to its own UTC close and rejects the other day's close", async () => {
+  const [pump, xsol] = examples.filter(({ input }) => input.minutes === 1440);
+  expect(xsol.sha256).toBe(
+    "c489039dec45124833b1e250803bf8dcabff25f06ef52c175f4446d0914e76f1"
+  );
+  for (const [target, other] of [
+    [pump, xsol],
+    [xsol, pump],
+  ]) {
+    const query = (end?: number) =>
+      request(`/v1/simulation?${simulationQuery({ ...target.input, end })}`);
+    const result = await query().json();
+    expect(result.pool).toBe(target.input.pool);
+    expect(result.end).toBe(target.input.end);
+    expect(result.evidenceSha256).toBe(target.sha256);
+    expect(query(other.input.end).status).toBe(422);
   }
 });
 

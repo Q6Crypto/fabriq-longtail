@@ -76,6 +76,7 @@
 }
 .peer-source a,
 .peer-source button,
+.peer-status button,
 .peer-empty button {
   color: #ff995d;
   font-weight: 540;
@@ -83,7 +84,16 @@
 .peer-source svg {
   vertical-align: -2px;
 }
-.peer-source button {
+.peer-status button {
+  position: relative;
+}
+.peer-capacity {
+  display: block;
+  margin: -8px 22px 14px;
+  line-height: 1.5;
+}
+.peer-source button,
+.peer-status button {
   margin-left: 8px;
 }
 .peer-source a:hover,
@@ -279,6 +289,9 @@
 @container (width < 880px) {
   .peer-heading {
     padding: 14px;
+  }
+  .peer-capacity {
+    margin-inline: 14px;
   }
   .peer-title {
     gap: 10px;

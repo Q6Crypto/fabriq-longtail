@@ -1,7 +1,14 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { useMemo } from "react";
-import { rangePercent, shortUtcTime, time, tone, usdAmount } from "../lib/data";
+import {
+  nearHold,
+  rangePercent,
+  shortUtcTime,
+  time,
+  tone,
+  usdAmount,
+} from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { duration } from "../lib/simulation";
 import { type Subperiod, subperiods } from "../lib/subperiods";
@@ -12,7 +19,7 @@ function comparison(row: Subperiod) {
   if (row.coverage.missingFeesUsd > 0) {
     return "Partial fees";
   }
-  if (Math.abs(delta / row.capital) * 10_000 <= 1) {
+  if (nearHold(delta, row.capital)) {
     return "Near tie";
   }
   return delta > 0 ? "Ahead" : "Behind";
@@ -72,7 +79,7 @@ function EntryCard({ row, symbols }: { row: Subperiod; symbols: Symbols }) {
   );
 }
 
-function WindowVerdict({ rows }: { rows: Subperiod[] }) {
+export function WindowVerdict({ rows }: { rows: Subperiod[] }) {
   const states = rows.map(comparison);
   const wins = states.filter((status) => status === "Ahead").length;
   const close = states.filter((status) => status === "Near tie").length;

@@ -30,6 +30,7 @@ const result: PeerResult & { pool: string; capital: number } = {
   pnl: 4,
   maxDrawdown: 0.022,
   fees: 10,
+  poolFees: 500,
   impermanentLoss: -2,
   holdValue: 996,
   inRange: 0.7,

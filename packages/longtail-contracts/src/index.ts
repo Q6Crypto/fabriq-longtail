@@ -286,6 +286,7 @@ export type PeerResult = Pick<
   | "maxDrawdown"
   | "impermanentLoss"
   | "fees"
+  | "poolFees"
   | "inRange"
   | "holdValue"
   | "effectiveRange"

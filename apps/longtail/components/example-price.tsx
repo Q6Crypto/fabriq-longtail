@@ -32,7 +32,7 @@ function PriceTimes({ start, end }: Pick<ReplaySnapshot, "start" | "end">) {
   );
 }
 
-// The snapshot's prices are already SOL per PUMP. Keep the same time and
+// The snapshot's prices are already SOL per base token. Keep the same time and
 // price axes across all three choices so only the active region changes.
 function priceLine(snapshot: ReplaySnapshot, low: number, high: number) {
   const { points } = restoreReplay(snapshot).data.history;
@@ -50,10 +50,12 @@ function priceLine(snapshot: ReplaySnapshot, low: number, high: number) {
 }
 
 export function ExamplePrice({
+  symbol,
   snapshot,
   result,
   widest,
 }: {
+  symbol: string;
   snapshot: ReplaySnapshot;
   result: SimulationResult;
   widest: SimulationResult;
@@ -75,13 +77,13 @@ export function ExamplePrice({
   return (
     <div className="example-native">
       <div className="example-price-head">
-        <h3>SOL per PUMP</h3>
+        <h3>SOL per {symbol}</h3>
         <span>In range</span>
         <span>Out of range</span>
       </div>
       <div className="example-strip">
         <svg
-          aria-label={`Minute prices from entry to close. In range ${rangePercent(result.inRange)} of the time, between ${low.toFixed(8)} and ${high.toFixed(8)} SOL per PUMP.`}
+          aria-label={`Minute prices from entry to close. In range ${rangePercent(result.inRange)} of the time, between ${low.toFixed(8)} and ${high.toFixed(8)} SOL per ${symbol}.`}
           preserveAspectRatio="none"
           role="img"
           viewBox="0 0 100 100"

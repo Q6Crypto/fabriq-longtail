@@ -20,6 +20,7 @@ import {
 } from "../lib/paper-display";
 import { type PaperBook, usePaper } from "../lib/use-paper";
 import { Brand, Mark } from "./common";
+import { PaperAlerts } from "./paper-alerts";
 import "./portfolio.css";
 
 function price(n: number) {
@@ -323,6 +324,9 @@ function Positions({
         <h2>
           {title} <span>{positions.length}</span>
         </h2>
+        {!(local || history) && positions.some((p) => p.nativeRange) && (
+          <PaperAlerts positions={positions} />
+        )}
         {Boolean(local) && (
           <Link className="text-link" href="/portfolio">
             Portfolio <ArrowRight size={14} />

@@ -14,20 +14,33 @@ import { useEffect, useMemo, useState } from "react";
 import {
   checkExample,
   type Day,
-  defaults,
+  type Example,
   exampleFields,
+  examples,
+  initialSetup,
   readOrder,
   recalculate,
   type Settings,
+  swapLimit,
 } from "../app/example/day";
-import { rangePercent, shortUtcTime, tone, usd, usdAmount } from "../lib/data";
-import { dayBook } from "../lib/day-book";
+import {
+  holdingTone,
+  nearHold,
+  rangePercent,
+  shortUtcTime,
+  tone,
+  usd,
+  usdAmount,
+} from "../lib/data";
+import { dayRetention } from "../lib/day-retention";
 import { dayVolume } from "../lib/day-volume";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { setupPath } from "../lib/shared-setup";
+import { subperiods } from "../lib/subperiods";
+import { xsolVolume } from "../lib/xsol-book";
 import { Brand, Venue } from "./common";
-import { EntryWindows } from "./entry-windows";
+import { EntryWindows, WindowVerdict } from "./entry-windows";
 import { ExamplePrice } from "./example-price";
 import { PnlChart } from "./pnl-chart";
 import { RangeEvidence } from "./range-evidence";
@@ -37,9 +50,10 @@ import { StressSizing } from "./stress-sizing";
 import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
-const filePath = "/pump-day.json";
-
 function Readout({
+  example,
+  revision,
+  profile,
   result,
   snapshot,
   widest,
@@ -47,18 +61,31 @@ function Readout({
   result: SimulationResult;
   snapshot: Day["snapshot"];
   widest: SimulationResult;
+  revision: number;
+  profile: Profile;
+  example: Example;
 }) {
+  const volume = example === "pump" ? dayVolume : xsolVolume;
+  const observations = example === "pump" ? dayRetention : undefined;
   const delta = result.finalValue - result.holdValue;
   const held = result.holdValue - result.capital;
+  const tied = nearHold(delta, result.capital);
+  const periods = useMemo(
+    () => subperiods(snapshot, result),
+    [snapshot, result]
+  );
   return (
     <section aria-label="Replay results" className="panel example-chart">
       <div aria-live="polite" className="example-metrics">
         <div>
-          Net P&amp;L
+          Fabriq net P&amp;L
           <strong className={tone(result.pnl)}>{money(result.pnl)}</strong>
         </div>
         <div>
-          Vs. holding<strong className={tone(delta)}>{money(delta)}</strong>
+          Vs. holding{tied === true && " · Near tie"}
+          <strong className={holdingTone(delta, result.capital)}>
+            {money(delta)}
+          </strong>
         </div>
         <div>
           LP fees<strong>{money(result.fees)}</strong>
@@ -70,27 +97,63 @@ function Readout({
           In range<strong>{rangePercent(result.inRange)}</strong>
         </div>
       </div>
+      <VolumeReplay
+        exit={{
+          source: "CoinGecko",
+          status: "Traded",
+          close: volume.exitClose,
+        }}
+        key={revision}
+        observations={observations}
+        opportunity={{
+          grossBySample: volume.bands[profile],
+          lpPercent: observations?.lpPercent,
+          rate: volume.rate,
+          interval: "5m",
+          source: "CoinGecko",
+          traded: volume.traded,
+          total: volume.total,
+          volume: volume.volume,
+          omittedMinutes: 0,
+        }}
+        result={result}
+        snapshot={snapshot}
+      />
       <ReplayCoverage result={result} snapshot={snapshot} />
-      <ExamplePrice result={result} snapshot={snapshot} widest={widest} />
+      <ExamplePrice
+        result={result}
+        snapshot={snapshot}
+        symbol={examples[example].symbol}
+        widest={widest}
+      />
       <PnlChart points={result.pnlSeries} />
       <p className="example-story">
         Holding the same tokens {held < 0 ? "lost" : "gained"}{" "}
-        <b>{usdAmount(Math.abs(held))}</b>. After fees and costs, the LP
-        finished{" "}
-        {Math.abs(delta) < 1e-9 ? (
-          "level with holding"
+        <b>{usdAmount(Math.abs(held))}</b>.{" "}
+        {tied ? (
+          <b>Near tie after costs · within 1 bp of holding</b>
         ) : (
-          <b className={tone(delta)}>
-            {usdAmount(Math.abs(delta))} {delta > 0 ? "ahead" : "behind"}
-          </b>
+          <>
+            After costs the LP finished{" "}
+            <b className={tone(delta)}>
+              {usdAmount(Math.abs(delta))} {delta > 0 ? "ahead" : "behind"}
+            </b>
+          </>
         )}
         .
+        {periods.length > 0 && (
+          <a className="example-timing" href="#entry-windows">
+            Six-hour entries · <WindowVerdict rows={periods} />{" "}
+            <ArrowUpRight aria-hidden size={12} />
+          </a>
+        )}
       </p>
     </section>
   );
 }
 
 type CaseProps = {
+  snapshot: Day["snapshot"];
   result: SimulationResult;
   profile: Profile;
   select: (profile: Profile) => void;
@@ -101,6 +164,7 @@ type CaseProps = {
 };
 
 function Controls({
+  snapshot,
   result,
   profile,
   select,
@@ -109,6 +173,8 @@ function Controls({
   reset,
   error,
 }: CaseProps) {
+  const limit = swapLimit(result, Number(draft.overhead || 0));
+  const trial = limit !== undefined ? Math.floor(limit) : undefined;
   return (
     <section aria-label="Edit replay" className="panel example-controls">
       <div className="between">
@@ -175,10 +241,43 @@ function Controls({
           />
         </label>
       </div>
+      {!error && trial !== undefined && limit !== undefined && (
+        <div className="example-trial">
+          <small>
+            Swap break-even <b>{limit.toFixed(1)} bps</b>
+          </small>
+          <button
+            disabled={trial === Number(draft.swapBps)}
+            onClick={() => edit({ swapBps: String(trial) })}
+            type="button"
+          >
+            {trial === Number(draft.swapBps) ? "Testing" : "Test"} {trial} bps
+          </button>
+        </div>
+      )}
       <small className="example-rate">
-        One basis point (bp) is 0.01% of your deposit. Include both entry and
-        exit costs.
+        1 bp is 0.01% of your deposit. Swap costs cover both trades.
       </small>
+      {snapshot.hourlyFeeMinutes > 0 && (
+        <div className="example-liquidity">
+          <b>{usdAmount(snapshot.rows[5])} in pool at entry</b>
+          <span>
+            Fees use hourly totals. A larger deposit can earn less per dollar.
+          </span>
+          <div>
+            {["100", "1000", "2500"].map((capital) => (
+              <button
+                aria-pressed={draft.capital === capital}
+                key={capital}
+                onClick={() => edit({ capital })}
+                type="button"
+              >
+                {usd(Number(capital))}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {error ? (
         <p className="example-error" role="alert">
           {error} Showing the last valid setup.
@@ -192,7 +291,8 @@ function Controls({
   );
 }
 
-function SnapshotNote({ original: r }: Day) {
+function SnapshotNote({ original: r, example }: Day) {
+  const { book, file } = examples[example];
   return (
     <footer className="example-sources">
       <div>
@@ -208,29 +308,39 @@ function SnapshotNote({ original: r }: Day) {
           >
             Powered by CoinGecko API
           </a>{" "}
-          · {dayBook.count} traded {dayBook.interval} candles before entry
-          informed the ranges. Fabriq supplied minute prices and fees. Helius
-          supplied {r.helius.samples} historical pool snapshots.
+          · {book.count} traded {book.interval} candles before entry informed
+          the ranges. Fabriq supplied minute prices and fees. Helius supplied{" "}
+          {r.helius.samples} historical pool snapshots.
         </p>
         <p>
           The checksum and replay confirm arithmetic consistency. They cannot
           authenticate the data sources.
         </p>
-        <p>
-          <a
-            href="https://github.com/Q6Crypto/fabriq-longtail/blob/main/apps/longtail-worker/src/orca-growth.test.ts"
-            rel="noreferrer"
-            target="_blank"
-          >
-            Check the model against Orca
-          </a>{" "}
-          · One existing position, 19:17–20:00 UTC on 14 Dec. On-chain fee
-          growth was worth $0.38779 at exit. The minute model estimated
-          $0.38781. This fixed check covers one in-range position, separate from
-          your simulated deposit.
-        </p>
+        {example === "pump" ? (
+          <p>
+            <a
+              href="https://github.com/Q6Crypto/fabriq-longtail/blob/main/apps/longtail-worker/src/orca-growth.test.ts"
+              rel="noreferrer"
+              target="_blank"
+            >
+              Check the model against Orca
+            </a>{" "}
+            · One existing position, 19:17–20:00 UTC on 14 Dec. On-chain fee
+            growth was worth $0.38779 at exit. The minute model estimated
+            $0.38781. Sampling depth every 15 minutes gave $0.38544. This fixed
+            check covers one in-range position, separate from your simulated
+            deposit.
+          </p>
+        ) : (
+          <p>
+            The xSOL pool had about $10,491 in liquidity at entry. The replay
+            allocates hourly indexed fees across minutes. The CoinGecko check
+            starts with gross fees because this capture does not establish the
+            protocol cut.
+          </p>
+        )}
       </div>
-      <a className="outline" download href={filePath}>
+      <a className="outline" download href={file}>
         <Download aria-hidden size={14} /> Original JSON
       </a>
     </footer>
@@ -238,13 +348,16 @@ function SnapshotNote({ original: r }: Day) {
 }
 
 function Explorer({ day }: { day: Day }) {
+  const { example } = day;
+  const { book, symbol, venue } = examples[example];
+  const defaults = initialSetup(example);
   const [profile, select] = useState<Profile>("Balanced");
   const [draft, setDraft] = useState(defaults);
   const [active, setActive] = useState(defaults);
   const [revision, restart] = useState(0);
   const outcomes = useMemo(() => recalculate(day, active), [day, active]);
   const result = outcomes[profile];
-  const fields = exampleFields(active, profile);
+  const fields = exampleFields(active, profile, example);
   const order = readOrder(day, draft);
   const error = typeof order === "string" ? order : undefined;
   function edit(patch: Partial<Settings>) {
@@ -266,10 +379,8 @@ function Explorer({ day }: { day: Day }) {
       <div className="example-head">
         <div>
           <div className="example-pair">
-            <h1>PUMP / SOL</h1>
-            <span>
-              <Venue name={day.snapshot.market.dex} /> Orca Whirlpool
-            </span>
+            <h1>{symbol} / SOL</h1>
+            <span>{venue}</span>
           </div>
           <p>
             {shortUtcTime(result.start)} → {shortUtcTime(result.end)} UTC ·{" "}
@@ -286,37 +397,43 @@ function Explorer({ day }: { day: Day }) {
       </div>
       <div className="example-workspace">
         <Readout
+          example={example}
+          profile={profile}
           result={result}
+          revision={revision}
           snapshot={day.snapshot}
           widest={outcomes.Conservative}
         />
-        <StressSizing
-          baseSymbol="PUMP"
-          book={dayBook}
-          fields={exampleFields(draft, profile)}
-          initialBudget="25"
-          key={revision}
-          quoteSymbol="SOL"
-          resize={(capital) => edit({ capital })}
-          result={result}
-          snapshot={day.snapshot}
-        />
-        <Controls
-          draft={draft}
-          edit={edit}
-          error={error}
-          profile={profile}
-          reset={reset}
-          result={result}
-          select={select}
-        />
+        <div className="example-sidebar">
+          <StressSizing
+            baseSymbol={symbol}
+            book={book}
+            fields={exampleFields(draft, profile, example)}
+            initialBudget="25"
+            key={revision}
+            quoteSymbol="SOL"
+            resize={(capital) => edit({ capital })}
+            result={result}
+            snapshot={day.snapshot}
+          />
+          <Controls
+            draft={draft}
+            edit={edit}
+            error={error}
+            profile={profile}
+            reset={reset}
+            result={result}
+            select={select}
+            snapshot={day.snapshot}
+          />
+        </div>
       </div>
       <section
         aria-label="Compare pre-entry ranges"
         className="panel example-comparison"
       >
         <RangeOutcomes
-          book={dayBook}
+          book={book}
           choose={select}
           result={result}
           snapshot={day.snapshot}
@@ -327,37 +444,18 @@ function Explorer({ day }: { day: Day }) {
           <b>{usdAmount(tight.fees)}</b> in fees compared with{" "}
           <b>{usdAmount(middle.fees)}</b> for Balanced.
         </p>
-        <RangeEvidence />
-        <VolumeReplay
-          exit={{
-            source: "CoinGecko",
-            status: "Traded",
-            close: dayVolume.exitClose,
-          }}
-          key={revision}
-          opportunity={{
-            grossBySample: dayVolume.bands[profile],
-            lpPercent: 87,
-            rate: dayVolume.rate,
-            interval: "5m",
-            source: "CoinGecko",
-            traded: dayVolume.traded,
-            total: dayVolume.total,
-            volume: dayVolume.volume,
-            omittedMinutes: 0,
-          }}
-          result={result}
-          snapshot={day.snapshot}
-        />
-        <EntryWindows
-          baseSymbol="PUMP"
-          quoteSymbol="SOL"
-          result={result}
-          snapshot={day.snapshot}
-        />
+        {example === "pump" && <RangeEvidence />}
+        <div id="entry-windows">
+          <EntryWindows
+            baseSymbol={symbol}
+            quoteSymbol="SOL"
+            result={result}
+            snapshot={day.snapshot}
+          />
+        </div>
       </section>
       <ReplayRisk
-        book={dayBook}
+        book={book}
         fields={fields}
         resize={(capital) => edit({ capital })}
         result={result}
@@ -369,14 +467,14 @@ function Explorer({ day }: { day: Day }) {
   );
 }
 
-export function ExampleReplay() {
+function useExample(example: Example) {
   const [day, load] = useState<Day>();
   const [retry, request] = useState(0);
   const [error, fail] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     async function read() {
-      const response = await fetch(filePath, {
+      const response = await fetch(examples[example].file, {
         signal: controller.signal,
         mode: "same-origin",
         cache: retry ? "reload" : "default",
@@ -384,7 +482,7 @@ export function ExampleReplay() {
       if (!response.ok) {
         throw new Error("Snapshot unavailable");
       }
-      const verified = await checkExample(await response.json());
+      const verified = await checkExample(await response.json(), example);
       if (!controller.signal.aborted) {
         load(verified);
       }
@@ -395,7 +493,42 @@ export function ExampleReplay() {
       }
     });
     return () => controller.abort();
-  }, [retry]);
+  }, [retry, example]);
+  return {
+    day,
+    error,
+    repeat: () => {
+      fail(false);
+      request((value) => value + 1);
+    },
+  };
+}
+
+export function ExampleReplay() {
+  const [active, select] = useState<Example>("pump");
+  const pump = useExample("pump");
+  const xsol = useExample("xsol");
+  const { day, error, repeat } = active === "pump" ? pump : xsol;
+  useEffect(() => {
+    function sync() {
+      select(
+        new URL(window.location.href).searchParams.get("pool") === "xsol"
+          ? "xsol"
+          : "pump"
+      );
+    }
+    sync();
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+  function choose(example: Example) {
+    if (example === active) {
+      return;
+    }
+    const path = example === "xsol" ? "/example?pool=xsol" : "/example";
+    window.history.pushState(null, "", path);
+    select(example);
+  }
   return (
     <>
       <header>
@@ -410,10 +543,28 @@ export function ExampleReplay() {
       </header>
       <main className="wrap example-page">
         <div className="example-frozen">
-          <Snowflake aria-hidden size={15} /> Frozen snapshot · Offline replay
+          <span>
+            <Snowflake aria-hidden size={15} /> Offline replay
+          </span>
+          <fieldset aria-label="Saved market">
+            <button
+              aria-pressed={active === "pump"}
+              onClick={() => choose("pump")}
+              type="button"
+            >
+              <Venue name={examples.pump.dex} /> Orca · PUMP
+            </button>
+            <button
+              aria-pressed={active === "xsol"}
+              onClick={() => choose("xsol")}
+              type="button"
+            >
+              <Venue name={examples.xsol.dex} /> Raydium · xSOL
+            </button>
+          </fieldset>
         </div>
         {day ? (
-          <Explorer day={day} />
+          <Explorer day={day} key={active} />
         ) : (
           <div aria-live="polite" className="panel empty">
             {error ? (
@@ -423,14 +574,7 @@ export function ExampleReplay() {
                   We couldn’t load and verify the saved prices, fees and
                   results.
                 </p>
-                <button
-                  className="outline"
-                  onClick={() => {
-                    fail(false);
-                    request((value) => value + 1);
-                  }}
-                  type="button"
-                >
+                <button className="outline" onClick={repeat} type="button">
                   Try again
                 </button>
               </>

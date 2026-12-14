@@ -21,6 +21,7 @@ import {
 import {
   dex,
   feeRate,
+  holdingTone,
   pct,
   poolSpacing,
   rangePercent,
@@ -30,6 +31,7 @@ import {
   tone,
   usd,
 } from "../lib/data";
+import { feeShareWarningPercent, largeFeeShare } from "../lib/fee-capacity";
 import type { PeerOutcome } from "../lib/peer-replay";
 import { money } from "../lib/pnl-plot";
 import { duration, snapshotSummary } from "../lib/simulation";
@@ -188,10 +190,9 @@ function PoolName({
   );
 }
 
-function FeeNote({
-  coverage,
-  helius,
-}: Pick<PeerResult, "coverage" | "helius">) {
+function FeeNote({ outcome }: { outcome: PeerResult }) {
+  const { coverage, helius } = outcome;
+  const feeShare = largeFeeShare(outcome);
   const { label, depth } = snapshotSummary(helius);
   const detail = depth ?? `Historical accounts ${helius.status}`;
   return (
@@ -214,11 +215,21 @@ function FeeNote({
       {coverage.tvlFeeShare > 0 && (
         <small className="sim-warning">TVL estimate</small>
       )}
+      {feeShare !== undefined && (
+        <small
+          className="sim-warning"
+          title="Your share of the pool’s recorded LP fees over this replay"
+        >
+          {feeShare} of fees
+        </small>
+      )}
     </>
   );
 }
 
 const unavailableReasons: Record<Extract<PeerOutcome, string>, string> = {
+  retryable: "Temporarily unavailable",
+  expired: "Comparison expired · Refresh simulation",
   insufficient: "Insufficient history",
   "range-required": "Requires a price range",
   "missing-bin-step": "Missing bin step",
@@ -227,9 +238,11 @@ const unavailableReasons: Record<Extract<PeerOutcome, string>, string> = {
 function PoolReturns({
   capital,
   outcome,
+  retry,
 }: {
   capital: number;
   outcome?: PeerOutcome;
+  retry: () => void;
 }) {
   if (!outcome || typeof outcome === "string") {
     const unavailable = outcome
@@ -241,6 +254,11 @@ function PoolReturns({
         <td className="peer-skip" />
         <td className="peer-status" colSpan={5}>
           {status}
+          {outcome === "retryable" && (
+            <button onClick={retry} type="button">
+              Retry pool
+            </button>
+          )}
         </td>
       </>
     );
@@ -250,7 +268,7 @@ function PoolReturns({
     <>
       <td data-label="LP fees">
         <span className={tone(outcome.fees)}>{money(outcome.fees)}</span>
-        <FeeNote coverage={outcome.coverage} helius={outcome.helius} />
+        <FeeNote outcome={outcome} />
       </td>
       <td className={tone(outcome.impermanentLoss)} data-label="IL">
         {money(outcome.impermanentLoss)}
@@ -267,7 +285,10 @@ function PoolReturns({
           ? `${(100 * outcome.maxDrawdown).toFixed(2)}%`
           : "—"}
       </td>
-      <td className={`peer-hold ${tone(vsHold)}`} data-label="Vs. holding">
+      <td
+        className={`peer-hold ${holdingTone(vsHold, capital)}`}
+        data-label="Vs. holding"
+      >
         {money(vsHold)}
       </td>
       <td className={`peer-net ${tone(outcome.pnl)}`} data-label="Net P&L">
@@ -594,7 +615,7 @@ export function PoolComparison({
 }: Props) {
   const view = useScope(comparison, data, { sort, sortBy });
   const { pools, title, sortControls, listing } = view;
-  const { result, peers } = useComparison(
+  const { result, peers, retry } = useComparison(
     comparison,
     initial,
     latest,
@@ -605,6 +626,9 @@ export function PoolComparison({
     : pools;
   const base = data.baseToken.symbol;
   const ranked = pools.some((pool) => pool.address === result.pool);
+  const highShare =
+    largeFeeShare(result) !== undefined ||
+    pools.some((pool) => largeFeeShare(peers.get(pool.address)));
   const ranks = new Map(
     listing?.pools.map((pool) => [pool.address, pool.providerRank])
   );
@@ -630,7 +654,11 @@ export function PoolComparison({
         <td className="peer-tvl" data-label="Liquidity">
           {usd(pool.tvl, true)}
         </td>
-        <PoolReturns capital={result.capital} outcome={outcome} />
+        <PoolReturns
+          capital={result.capital}
+          outcome={outcome}
+          retry={() => retry(pool.address)}
+        />
       </tr>
     );
   }
@@ -655,6 +683,13 @@ export function PoolComparison({
         <ProviderStatus provider={view.provider} />
       ) : (
         <>
+          {Boolean(highShare) && (
+            <small className="peer-capacity sim-warning">
+              Highlighted shares reach at least {feeShareWarningPercent}% of the
+              pool’s recorded LP fees during the replay. The estimate assumes
+              your deposit leaves trading volume unchanged.
+            </small>
+          )}
           {pools.length > 1 && <MobileSort {...sortControls} />}
           <table aria-label={title}>
             <SortHeaders {...sortControls} />

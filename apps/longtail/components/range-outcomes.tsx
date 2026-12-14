@@ -1,7 +1,13 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { useMemo } from "react";
-import { rangePercent, tone, usdAmount } from "../lib/data";
+import {
+  holdingTone,
+  nearHold,
+  rangePercent,
+  tone,
+  usdAmount,
+} from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { edgeScenario, profileOutcomes } from "../lib/range-outcomes";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
@@ -47,7 +53,9 @@ export function ReplayRisk({
         </div>
         <div>
           Vs. hold at half fees
-          <strong className={tone(stress)}>{money(stress)}</strong>
+          <strong className={holdingTone(stress, r.capital)}>
+            {money(stress)}
+          </strong>
         </div>
         <div>
           Round-trip costs
@@ -58,8 +66,8 @@ export function ReplayRisk({
       </div>
       <div className="risk-line">
         <span>
-          {Math.abs(vsHold) < 1e-9 ? (
-            "LP matched holding"
+          {nearHold(vsHold, r.capital) ? (
+            "Near tie with holding"
           ) : (
             <>
               {vsHold > 0 ? "LP beat holding by " : "Holding beat LP by "}
@@ -81,7 +89,7 @@ export function ReplayRisk({
         )}
       </div>
       <div className="risk-note">
-        {marginBps <= 1 && (
+        {nearHold(vsHold, r.capital) && (
           <strong className="sim-warning">
             Within 1 bp of holding · {marginBps.toFixed(2)} bps separates the
             two.{" "}
@@ -172,8 +180,12 @@ export function RangeOutcomes({
             <span data-label="Drawdown">
               {(row.maxDrawdown * 100).toFixed(2)}%
             </span>
-            <span className={tone(delta)} data-label="Vs. holding">
+            <span
+              className={holdingTone(delta, row.capital)}
+              data-label="Vs. holding"
+            >
               {money(delta)}
+              {nearHold(delta, row.capital) && <small>Near tie</small>}
             </span>
             <span className={tone(row.pnl)} data-label="Net P&L">
               {money(row.pnl)}

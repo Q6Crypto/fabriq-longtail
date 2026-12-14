@@ -39,7 +39,7 @@ function page(bars: Candle[]): PoolCandles {
 
 const hour = Array.from({ length: 12 }, (_, i) => candle(i + 1));
 
-test("30-day stress needs 31 traded closes and excludes the UTC day containing entry", () => {
+test("an intraday gap removes that traded day and suppresses nonconsecutive closing returns", () => {
   const midnight = recommendationCutoff(cutoff, "1d");
   const bars = Array.from({ length: 32 }, (_, i) =>
     candle(0, {
@@ -51,11 +51,53 @@ test("30-day stress needs 31 traded closes and excludes the UTC day containing e
   bars[14].close = 0.75;
   const history: PoolCandles = { ...page(bars), interval: "1d" };
   const stress = dailyStress(history, pool, cutoff);
-  equal(stress?.drops.length, 30);
-  equal(stress?.worst, 0.25);
-  equal(stress?.drops.filter((n) => n > 0).length, 1);
+  equal(stress?.closes?.length, 30);
+  equal(stress?.closes?.filter((n) => n > 0).length, 1);
+  equal(stress?.closes?.[13], 0.25);
+  equal(stress?.intraday.length, 31);
   bars[4].volume = 0;
-  equal(dailyStress(history, pool, cutoff), undefined);
+  equal(dailyStress(history, pool, cutoff)?.intraday.length, 30);
+  equal(dailyStress(history, pool, cutoff)?.closes, undefined);
+});
+
+test("daily lows use only complete traded CoinGecko UTC days in the 180 days before entry", () => {
+  const midnight = recommendationCutoff(cutoff, "1d");
+  const day = (ago: number, low: number) =>
+    candle(0, {
+      time: midnight - ago * 86_400_000,
+      open: 2,
+      low,
+      close: 2,
+      high: 4,
+    });
+  const bars = [
+    day(181, 0.01),
+    day(180, 1.5),
+    day(0, 0.1),
+    day(1, 1),
+    day(1, 1),
+    { ...day(5, 0.01), volume: 0 },
+    day(8, 0),
+    day(0.5, 0.1),
+    day(6, 2),
+  ];
+  const history: PoolCandles = { ...page(bars), interval: "1d" };
+  const stress = dailyStress(history, pool, cutoff);
+  deepEqual(stress?.intraday, [0.5, 0.25, 0]);
+  equal(stress?.worstDay, midnight - 86_400_000);
+  equal(stress?.closes, undefined);
+  equal(
+    dailyStress({ ...history, fetchedAt: midnight - 1 }, pool, cutoff),
+    undefined
+  );
+  equal(
+    dailyStress({ ...history, base: "different" }, pool, cutoff),
+    undefined
+  );
+  equal(
+    dailyStress({ ...history, bars: [day(0, 0.01)] }, pool, cutoff),
+    undefined
+  );
 });
 
 test("stress decline compares closes with earlier peaks, not later highs or intrabar wicks", () => {

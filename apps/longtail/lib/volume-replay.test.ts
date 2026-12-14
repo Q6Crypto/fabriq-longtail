@@ -7,8 +7,15 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
-import { checkExample, defaults, recalculate } from "../app/example/day";
+import {
+  checkExample,
+  defaults,
+  recalculate,
+  swapLimit,
+} from "../app/example/day";
+import { nearHold } from "./data";
 import { rangeRanks } from "./day-book";
+import { dayRetention } from "./day-retention";
 import { dayVolume } from "./day-volume";
 import { checkWindow } from "./replay-sources";
 import {
@@ -134,9 +141,13 @@ test("traded candle ranks, quote-aware volume and a holding reversal reproduce o
       [21, 258],
     ]
   );
-  const testRange = (name: "Aggressive" | "Balanced", retention: number) =>
+  const testRange = (
+    name: "Aggressive" | "Balanced",
+    retention: number,
+    cases = profiles
+  ) =>
     volumeResult(
-      profiles[name],
+      cases[name],
       day.snapshot,
       {
         ...dayVolume,
@@ -156,6 +167,22 @@ test("traded candle ranks, quote-aware volume and a holding reversal reproduce o
     );
   const wide = testRange("Balanced", 1);
   equal(testRange("Balanced", 0.87)?.fees.toFixed(2), "8.10");
+  const limit = swapLimit(profiles.Aggressive, 0.05);
+  ok(limit !== undefined);
+  equal(Math.floor(limit), 37);
+  equal(swapLimit(profiles.Aggressive, 100), undefined);
+  const expensive = recalculate(day, {
+    ...defaults,
+    swapBps: String(Math.floor(limit)),
+  });
+  const cg = testRange("Aggressive", dayRetention.lpPercent / 100, expensive);
+  ok(cg);
+  const { capital, finalValue, holdValue } = expensive.Aggressive;
+  equal((finalValue - holdValue).toFixed(2), "0.06");
+  equal(cg.feesOnly.toFixed(2), "0.19");
+  equal(cg.vsHold.toFixed(2), "-0.09");
+  equal(nearHold(cg.vsHold, capital), true);
+  equal(nearHold(finalValue - holdValue, capital), true);
   const tight = testRange("Aggressive", 0.5);
   ok(wide && tight && tight.independentExit);
   equal(wide.fees.toFixed(2), "9.31");
