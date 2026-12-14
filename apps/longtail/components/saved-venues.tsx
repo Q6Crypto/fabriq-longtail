@@ -1,7 +1,15 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
-import { Download } from "lucide-react";
-import { useEffect, useMemo } from "react";
-import { captures, compareDay, type Day } from "../app/example/day";
+import { useEffect, useMemo, useState } from "react";
+import {
+  captures,
+  compareDay,
+  comparisonClose,
+  type Day,
+  type ExitMode,
+  exportDay,
+  priceOptions,
+  type Settings,
+} from "../app/example/day";
 import {
   count,
   holdingTone,
@@ -11,26 +19,33 @@ import {
   usd,
   usdAmount,
 } from "../lib/data";
+import { atSharedClose, type SharedClose } from "../lib/exit-valuation";
 import { largeFeeShare } from "../lib/fee-capacity";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { Venue } from "./common";
+import { ReplayDownload } from "./replay-download";
 
 type Peer = { day?: Day; error: boolean; repeat: () => void };
 export type PeerCaptures = Record<"raydium" | "meteora", Peer>;
+type Setup = { sharedClose?: SharedClose; settings: Settings };
 
 function VenueCard({
   name,
   day,
   result,
-}: {
+  sharedClose,
+  settings,
+}: Setup & {
   name: "pump" | keyof PeerCaptures;
   day: Day;
   result: SimulationResult;
 }) {
-  const { venue, file, dex } = captures[name];
-  const delta = result.finalValue - result.holdValue;
+  const { venue, dex } = captures[name];
+  const valuation = sharedClose ? atSharedClose(result, sharedClose) : result;
+  const delta = valuation.finalValue - valuation.holdValue;
   const share = largeFeeShare(result);
+  const carried = result.coverage.carriedMinutes ?? 0;
   const range = result.effectiveRange;
   return (
     <li>
@@ -38,9 +53,10 @@ function VenueCard({
         <b>
           <Venue name={dex} /> {venue}
         </b>
-        <a aria-label={`Download ${venue} replay`} download href={file}>
-          JSON <Download aria-hidden size={12} />
-        </a>
+        <ReplayDownload
+          venue={venue}
+          {...exportDay(day, result, settings, sharedClose)}
+        />
       </div>
       <dl>
         <div>
@@ -52,7 +68,7 @@ function VenueCard({
         </div>
         <div>
           <dt>Net P&amp;L</dt>
-          <dd className={tone(result.pnl)}>{money(result.pnl)}</dd>
+          <dd className={tone(valuation.pnl)}>{money(valuation.pnl)}</dd>
         </div>
         <div>
           <dt>LP fees</dt>
@@ -60,7 +76,7 @@ function VenueCard({
         </div>
         <div>
           <dt>Impermanent loss</dt>
-          <dd>{money(result.impermanentLoss)}</dd>
+          <dd>{money(valuation.impermanentLoss)}</dd>
         </div>
         <div>
           <dt>In range</dt>
@@ -71,10 +87,21 @@ function VenueCard({
           <dd>{usd(day.snapshot.rows[5] || null, true)}</dd>
         </div>
       </dl>
+      {sharedClose !== undefined && (
+        <p>
+          Net change from pool close ·{" "}
+          <b>{money(valuation.pnl - result.pnl)}</b>
+        </p>
+      )}
       <p>
-        {result.helius.depthSamples} samples ·{" "}
-        {count(result.coverage.carriedMinutes ?? 0)} carried minutes
+        {result.helius.depthSamples} samples · {count(carried)} carried minutes
       </p>
+      {carried > result.minutes / 2 && (
+        <span className="entry-one-sided">
+          {((100 * carried) / result.minutes).toFixed(1)}% of prices carried
+          forward · Lower confidence
+        </span>
+      )}
       {range !== null && (
         <p>
           Effective {usd(range.low)} – {usd(range.high)}
@@ -93,7 +120,8 @@ function PeerCard({
   name,
   peer,
   result,
-}: {
+  ...setup
+}: Setup & {
   name: keyof PeerCaptures;
   peer: Peer;
   result: SimulationResult;
@@ -101,7 +129,7 @@ function PeerCard({
   const { day, error, repeat } = peer;
   const row = useMemo(() => day && compareDay(day, result), [day, result]);
   if (row && day) {
-    return <VenueCard day={day} name={name} result={row} />;
+    return <VenueCard day={day} name={name} result={row} {...setup} />;
   }
   return (
     <li>
@@ -126,13 +154,18 @@ export function SavedVenues({
   profile,
   result,
   select,
+  settings,
 }: {
   day: Day;
   peers: PeerCaptures;
   profile: Profile;
   result: SimulationResult;
   select: (value: Profile) => void;
+  settings: Settings;
 }) {
+  const [mode, changeMode] = useState<ExitMode>("Each pool");
+  const sharedClose = comparisonClose(result, mode);
+  const setup = { sharedClose, settings };
   useEffect(() => {
     // The page can load before this verified snapshot is available.
     if (window.location.hash === "#venues") {
@@ -171,14 +204,46 @@ export function SavedVenues({
             ))}
           </fieldset>
         </div>
-        <p>
-          Three PUMP/SOL pools over the same 24 hours. Each snaps the same
-          pre-entry CoinGecko range to its own ticks or bins.
-        </p>
+        <div className="venue-exit">
+          <label htmlFor="venue-exit-prices">
+            <span>Exit prices</span>
+            <select
+              id="venue-exit-prices"
+              onChange={(e) => changeMode(priceOptions[e.target.selectedIndex])}
+              value={mode}
+            >
+              {priceOptions.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          </label>
+          {sharedClose ? (
+            <p>
+              {mode} PUMP {usd(sharedClose.baseUsd)} · Orca SOL{" "}
+              {usd(sharedClose.quoteUsd)}. Only the LP and held tokens are
+              repriced. Fees stay fixed.
+            </p>
+          ) : (
+            <p>
+              Same day and requested CoinGecko range. Each pool uses its own
+              ticks or bins and closing prices.
+            </p>
+          )}
+        </div>
         <ol>
-          <VenueCard day={day} name="pump" result={result} />
-          <PeerCard name="raydium" peer={peers.raydium} result={result} />
-          <PeerCard name="meteora" peer={peers.meteora} result={result} />
+          <VenueCard day={day} name="pump" result={result} {...setup} />
+          <PeerCard
+            name="raydium"
+            peer={peers.raydium}
+            result={result}
+            {...setup}
+          />
+          <PeerCard
+            name="meteora"
+            peer={peers.meteora}
+            result={result}
+            {...setup}
+          />
         </ol>
         <p>
           Each pool is measured against holding its opening tokens. Carried

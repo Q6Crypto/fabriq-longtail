@@ -13,6 +13,7 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
+import { atSharedClose, type SharedClose } from "./exit-valuation";
 import {
   profiles,
   type Recommendations,
@@ -25,7 +26,12 @@ export const evidenceCaveat =
   "The checksum detects accidental changes. Anyone can edit and rehash this unsigned file. Replaying the math cannot authenticate the original market data.";
 
 export type ReplayExport = {
-  data: PoolChart;
+  data: Pick<PoolChart, "pool" | "source"> & {
+    market: Pick<PoolChart["market"], "address" | "base" | "quote" | "dex">;
+  };
+  rangePool?: string;
+  costs?: { fixedUsd: number; swapBps: number };
+  sharedClose?: SharedClose;
   result: SimulationResult;
   snapshot: ReplaySnapshot;
   book?: Recommendations;
@@ -149,7 +155,15 @@ function exportSnapshot(snapshot: ReplaySnapshot): ReplaySnapshot {
   };
 }
 
-function record({ data, result, snapshot, book }: ReplayExport) {
+function record({
+  data,
+  result,
+  snapshot,
+  book,
+  rangePool,
+  costs,
+  sharedClose,
+}: ReplayExport) {
   if (
     data.pool !== result.pool ||
     data.market.address !== result.pool ||
@@ -171,17 +185,25 @@ function record({ data, result, snapshot, book }: ReplayExport) {
       range: bounds(result.range),
       minutes: result.minutes,
       end: result.end,
+      costs: costs && { fixedUsd: costs.fixedUsd, swapBps: costs.swapBps },
     },
     sources: {
       candles: data.source,
+      rangePool,
       minuteMarksAndFees: "Fabriq",
       historicalAccounts: "Helius",
     },
     preset: matchingPreset(result, book),
     result: summarize(result),
+    sharedExit: sharedClose && atSharedClose(result, sharedClose),
     snapshot: exportSnapshot(snapshot),
     notes: [
       "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
+      ...(sharedClose
+        ? [
+            "The selected venue card uses sharedExit. The result field preserves this pool’s own closing prices. Both valuations use the same balances, fees and costs.",
+          ]
+        : []),
       "Rows contain six numbers per minute including the opening mark. Price, low, high, quote USD, pool LP fees USD and TVL USD. Zero prices repeat the last close, zero extremes use the close and zero TVL means unknown.",
       "Sample slot is the zero-based minute index. chainSlot and updatedSlot, when available, are Solana slots.",
       "This is a historical estimate. Depth is sampled, partial range crossings are approximated, and TVL may stand in for missing depth. Preset metadata summarizes earlier candles and is not independently verified.",
@@ -204,6 +226,22 @@ export async function createReplayEvidence(props: ReplayExport) {
 }
 
 type Evidence = Awaited<ReturnType<typeof createReplayEvidence>>;
+
+function checkCosts({ input }: Evidence["payload"]) {
+  if (input.costs === undefined) {
+    return;
+  }
+  const { fixedUsd, swapBps } = input.costs;
+  if (
+    !(
+      [fixedUsd, swapBps].every(
+        (value) => Number.isFinite(value) && value >= 0
+      ) && close(input.costUsd, fixedUsd + input.capital * (swapBps / 10_000))
+    )
+  ) {
+    throw new Error("Round-trip costs do not match the saved setup.");
+  }
+}
 
 function checkInputs({
   baseMint,
@@ -331,6 +369,7 @@ export async function readReplayEvidence(value: unknown) {
     throw new Error("Invalid replay format or SHA-256 mismatch.");
   }
   checkInputs(file.payload);
+  checkCosts(file.payload);
   const { input, snapshot: stored, baseMint, quoteMint, result } = file.payload;
   checkSnapshot(stored, input.minutes);
   // Verify the original bytes before deriving missing orientation from
@@ -357,7 +396,15 @@ export async function readReplayEvidence(value: unknown) {
     throw new Error("Recorded results differ from the offline calculation.");
   }
   checkBalances(file.payload);
-  return { original: calculated, snapshot, baseMint, quoteMint };
+  const shared = file.payload.sharedExit;
+  const sharedExit =
+    shared === undefined ? undefined : atSharedClose(calculated, shared.mark);
+  if (!matches(shared, sharedExit)) {
+    throw new Error(
+      "Shared exit prices do not reconcile with the saved position."
+    );
+  }
+  return { original: calculated, snapshot, baseMint, quoteMint, sharedExit };
 }
 
 export async function verifyReplayEvidence(value: unknown) {

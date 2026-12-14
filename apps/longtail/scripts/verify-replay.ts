@@ -1,5 +1,5 @@
 import { readFile, stat } from "node:fs/promises";
-import { evidenceCaveat, verifyReplayEvidence } from "../lib/replay-evidence";
+import { evidenceCaveat, readReplayEvidence } from "../lib/replay-evidence";
 
 async function verify(path: string) {
   const info = await stat(path);
@@ -7,7 +7,8 @@ async function verify(path: string) {
     throw new Error("Expected a replay JSON file of at most 16 MiB.");
   }
   const file: unknown = JSON.parse(await readFile(path, "utf8"));
-  const result = await verifyReplayEvidence(file);
+  const { original: result, sharedExit } = await readReplayEvidence(file);
+  const displayed = sharedExit ?? result;
   const usd = (n: number) =>
     n.toLocaleString("en-US", { style: "currency", currency: "USD" });
   console.log(
@@ -15,8 +16,14 @@ async function verify(path: string) {
       "Checksum, replay results and token balances verified offline.",
       result.pool,
       `${new Date(result.start).toISOString()} to ${new Date(result.end).toISOString()}`,
-      `LP fees ${usd(result.fees)} · IL ${usd(result.impermanentLoss)} · Costs ${usd(result.costUsd ?? 0)}`,
-      `Net P&L ${usd(result.pnl)} · LP vs. holding ${usd(result.finalValue - result.holdValue)}`,
+      `Deposit ${usd(result.capital)} · ${sharedExit ? `Shared exit prices (${sharedExit.mark.baseSource} base, Fabriq quote)` : "Pool exit prices"}`,
+      `LP fees ${usd(result.fees)} · IL ${usd(displayed.impermanentLoss)} · Costs ${usd(result.costUsd ?? 0)}`,
+      `Net P&L ${usd(displayed.pnl)} · LP vs. holding ${usd(displayed.finalValue - displayed.holdValue)}`,
+      ...(sharedExit
+        ? [
+            `At pool prices · Net P&L ${usd(result.pnl)} · LP vs. holding ${usd(result.finalValue - result.holdValue)}`,
+          ]
+        : []),
       evidenceCaveat,
     ].join("\n")
   );

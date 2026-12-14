@@ -19,6 +19,7 @@ import {
   type Example,
   exampleFields,
   examples,
+  exportDay,
   initialSetup,
   readOrder,
   recalculate,
@@ -50,6 +51,7 @@ import { PnlChart } from "./pnl-chart";
 import { RangeEvidence } from "./range-evidence";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
 import { ReplayCoverage } from "./replay-coverage";
+import { ReplayDownload } from "./replay-download";
 import { type PeerCaptures, SavedVenues } from "./saved-venues";
 import { StressSizing } from "./stress-sizing";
 import { SwapCheck } from "./swap-check";
@@ -330,7 +332,16 @@ function Controls({
   );
 }
 
-function SnapshotNote({ original: r, example }: Day) {
+function SnapshotNote({
+  day,
+  result,
+  settings,
+}: {
+  day: Day;
+  result: SimulationResult;
+  settings: Settings;
+}) {
+  const { original: r, example } = day;
   const { book, file } = examples[example];
   return (
     <footer className="example-sources">
@@ -379,9 +390,12 @@ function SnapshotNote({ original: r, example }: Day) {
           </p>
         )}
       </div>
-      <a className="outline" download href={file}>
-        <Download aria-hidden size={14} /> Original JSON
-      </a>
+      <div className="example-files">
+        <ReplayDownload {...exportDay(day, result, settings)} />
+        <a className="outline" download href={file}>
+          <Download aria-hidden size={14} /> Original JSON
+        </a>
+      </div>
     </footer>
   );
 }
@@ -477,10 +491,12 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       {example === "pump" && (
         <SavedVenues
           day={day}
+          key={revision}
           peers={peers}
           profile={profile}
           result={result}
           select={select}
+          settings={active}
         />
       )}
       <section
@@ -517,7 +533,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         showSizing={false}
         snapshot={day.snapshot}
       />
-      <SnapshotNote {...day} />
+      <SnapshotNote day={day} result={result} settings={active} />
     </>
   );
 }

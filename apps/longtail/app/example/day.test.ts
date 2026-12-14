@@ -1,14 +1,21 @@
 import { deepEqual, equal, ok, rejects, throws } from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { dayBook } from "../../lib/day-book";
+import {
+  createReplayEvidence,
+  readReplayEvidence,
+} from "../../lib/replay-evidence";
 import { readSetup, setupPath } from "../../lib/shared-setup";
 import {
   captures,
   checkExample,
   compareDay,
+  comparisonClose,
   defaults,
   exampleFields,
+  exportDay,
   initialSetup,
   readOrder,
   recalculate,
@@ -84,6 +91,101 @@ test("same-window venue comparison follows the primary range, costs and capital"
       compareDay(peer, { ...balanced, start: balanced.start + 60_000 })
     );
   }
+});
+
+function loadPeer(name: "raydium" | "meteora") {
+  const raw = readFileSync(
+    new URL(`../../public${captures[name].file}`, import.meta.url),
+    "utf8"
+  );
+  return checkExample(JSON.parse(raw), name);
+}
+
+test("edited venue downloads verify the selected setup and both reference prices offline", async () => {
+  const day = await checkExample(fixture());
+  const setup = { capital: "1000", overhead: "0.05", swapBps: "37" };
+  const orca = recalculate(day, setup).Aggressive;
+  const selected = [day, await loadPeer("raydium"), await loadPeer("meteora")];
+  for (const [index, peer] of selected.entries()) {
+    const r = index === 0 ? orca : compareDay(peer, orca);
+    for (const mode of ["Each pool", "Orca", "CoinGecko"] as const) {
+      const shared = comparisonClose(orca, mode);
+      const file = await createReplayEvidence(
+        exportDay(peer, r, setup, shared)
+      );
+      const { original, sharedExit } = await readReplayEvidence(
+        JSON.parse(JSON.stringify(file))
+      );
+      equal(file.payload.preset?.matchingProfile, "Aggressive");
+      equal(file.payload.sources.rangePool, orca.pool);
+      equal(file.payload.input.costs?.fixedUsd, 0.05);
+      equal(file.payload.input.costs?.swapBps, 37);
+      equal(original.costUsd, 3.75);
+      equal(original.pool, peer.original.pool);
+      deepEqual(original.range, r.range);
+      equal(original.fees, r.fees);
+      equal(
+        (original.finalValue - original.holdValue).toFixed(2),
+        ["0.06", "1.13", "-2.02"][index]
+      );
+      if (mode === "Each pool") {
+        equal(sharedExit, undefined);
+        continue;
+      }
+      ok(sharedExit);
+      const expected =
+        mode === "Orca"
+          ? ["0.06", "1.09", "-2.13"]
+          : ["-0.23", "0.82", "-2.37"];
+      equal(sharedExit.versusHolding.toFixed(2), expected[index]);
+      equal(sharedExit.mark.quoteUsd, orca.exitQuoteUsd);
+      equal(
+        sharedExit.pnl.toFixed(2),
+        (mode === "Orca"
+          ? ["-17.07", "-16.25", "-20.11"]
+          : ["-17.59", "-16.77", "-20.57"])[index]
+      );
+    }
+  }
+});
+
+test("a shared close changes valuation only and detects inconsistent saved costs or outcomes", async () => {
+  const day = await checkExample(fixture());
+  const peer = await loadPeer("raydium");
+  const setup = { capital: "2500", overhead: "0.25", swapBps: "21" };
+  const source = recalculate(day, setup).Conservative;
+  const row = compareDay(peer, source);
+  const shared = comparisonClose(source, "CoinGecko");
+  ok(shared);
+  const props = exportDay(peer, row, setup, shared);
+  const file = await createReplayEvidence(props);
+  const { original, sharedExit } = await readReplayEvidence(file);
+  ok(sharedExit);
+  equal(original.capital, 2500);
+  equal(original.costUsd, 5.5);
+  deepEqual(original.exit, row.exit);
+  equal(
+    sharedExit.holdValue,
+    row.entry.base * shared.baseUsd + row.entry.quote * shared.quoteUsd
+  );
+  const replay = async () => {
+    file.sha256 = createHash("sha256")
+      .update(JSON.stringify(file.payload))
+      .digest("hex");
+    await readReplayEvidence(file);
+  };
+  ok(file.payload.sharedExit && file.payload.input.costs);
+  file.payload.sharedExit.pnl += 1;
+  await rejects(replay);
+  file.payload.sharedExit.pnl = sharedExit.pnl;
+  file.payload.input.costs.fixedUsd = 1;
+  await rejects(replay);
+  await rejects(
+    createReplayEvidence({
+      ...props,
+      sharedClose: { ...shared, end: source.end + 60_000 },
+    })
+  );
 });
 
 test("a changed minute fails verification before the example can render", async () => {

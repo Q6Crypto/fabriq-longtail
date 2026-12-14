@@ -6,9 +6,14 @@ import {
 } from "../lib/replay-evidence";
 import "./replay-download.css";
 
-export function ReplayDownload(props: ReplayExport) {
+export function ReplayDownload({
+  venue,
+  ...props
+}: ReplayExport & { venue?: string }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const action = venue === undefined ? "Download replay" : "JSON";
+  const label = busy ? "Preparing…" : action;
   async function save() {
     setBusy(true);
     setFailed(false);
@@ -20,7 +25,7 @@ export function ReplayDownload(props: ReplayExport) {
       });
       const url = URL.createObjectURL(blob);
       link.href = url;
-      link.download = `longtail-${props.result.pool.slice(0, 8)}-${props.result.end}.json`;
+      link.download = `longtail-${props.result.pool.slice(0, 8)}-${props.result.end}-${file.sha256.slice(0, 8)}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
@@ -32,13 +37,16 @@ export function ReplayDownload(props: ReplayExport) {
   return (
     <div className="replay-download">
       <button
+        aria-label={
+          venue === undefined ? undefined : `Download ${venue} replay`
+        }
         disabled={busy}
         onClick={save}
         title="Save the inputs, sampled account data and results as JSON for offline verification"
         type="button"
       >
         <Download aria-hidden size={14} />
-        {busy ? "Preparing replay…" : "Download replay"}
+        {label}
       </button>
       {Boolean(failed) && (
         <small role="alert">

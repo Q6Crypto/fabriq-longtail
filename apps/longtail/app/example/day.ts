@@ -5,9 +5,15 @@ import {
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
 import { dayBook } from "../../lib/day-book";
+import { dayVolume } from "../../lib/day-volume";
+import type { SharedClose } from "../../lib/exit-valuation";
 import { profileOutcomes } from "../../lib/range-outcomes";
 import type { Profile } from "../../lib/range-recommendations";
-import { matchingPreset, readReplayEvidence } from "../../lib/replay-evidence";
+import {
+  matchingPreset,
+  type ReplayExport,
+  readReplayEvidence,
+} from "../../lib/replay-evidence";
 import {
   type FormValues,
   parseSimulation,
@@ -15,6 +21,7 @@ import {
 } from "../../lib/simulation";
 import { xsolBook } from "../../lib/xsol-book";
 
+const sol = "So11111111111111111111111111111111111111112";
 export const examples = {
   pump: {
     symbol: "PUMP",
@@ -116,7 +123,7 @@ export async function checkExample(
   if (
     typeof order === "string" ||
     baseMint !== base ||
-    quoteMint !== "So11111111111111111111111111111111111111112" ||
+    quoteMint !== sol ||
     original.pool !== pool ||
     original.minutes !== 1440 ||
     original.start !== book.asOf ||
@@ -128,6 +135,63 @@ export async function checkExample(
     throw new Error("The saved replay does not match this example.");
   }
   return day;
+}
+
+export const priceOptions = ["Each pool", "Orca", "CoinGecko"] as const;
+export type ExitMode = (typeof priceOptions)[number];
+export function comparisonClose(
+  orca: SimulationResult,
+  mode: ExitMode
+): SharedClose | undefined {
+  if (mode === "Each pool") {
+    return;
+  }
+  if (
+    orca.pool !== examples.pump.pool ||
+    orca.start !== dayBook.asOf ||
+    orca.minutes !== 1440
+  ) {
+    throw new Error("Expected the saved PUMP/SOL window.");
+  }
+  const gecko = mode === "CoinGecko";
+  return {
+    pool: orca.pool,
+    end: orca.end,
+    baseSource: gecko ? "CoinGecko" : "Fabriq",
+    baseUsd: gecko ? dayVolume.exitClose : orca.exitPrice,
+    quoteUsd: orca.exitQuoteUsd,
+  };
+}
+
+export function exportDay(
+  day: Day,
+  result: SimulationResult,
+  settings: Settings,
+  sharedClose?: SharedClose
+): ReplayExport {
+  const { base, book, pool } = examples[day.example];
+  const { snapshot, original } = day;
+  return {
+    data: {
+      source: book.source,
+      pool: original.pool,
+      market: {
+        address: original.pool,
+        base,
+        quote: sol,
+        dex: snapshot.market.dex,
+      },
+    },
+    rangePool: pool,
+    costs: {
+      fixedUsd: Number(settings.overhead || 0),
+      swapBps: Number(settings.swapBps || 0),
+    },
+    book,
+    sharedClose,
+    snapshot,
+    result,
+  };
 }
 
 export function compareDay(day: Day, source: SimulationResult) {
