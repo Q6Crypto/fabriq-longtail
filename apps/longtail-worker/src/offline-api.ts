@@ -1,10 +1,12 @@
-import { join } from "node:path";
+import { stat } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import {
   addressPattern,
   simulationInput,
   simulationQuery,
 } from "@fabriq/longtail-contracts";
 import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
+import { atSharedClose } from "../../longtail/lib/exit-valuation";
 import {
   type createReplayEvidence,
   evidenceCaveat,
@@ -36,19 +38,58 @@ const xsol = {
 };
 const quote = "So11111111111111111111111111111111111111112";
 type Evidence = Awaited<ReturnType<typeof createReplayEvidence>>;
+const dexName = /^[a-z0-9_]{1,64}$/;
+const checksum = /^[a-f0-9]{64}$/;
+
+async function readCapture(path: string) {
+  const info = await stat(path);
+  if (!info.isFile() || info.size > 16 * 1024 * 1024) {
+    throw new Error("Missing or oversized replay file.");
+  }
+  const evidence: Evidence = await Bun.file(path).json();
+  const { snapshot, baseMint, quoteMint, sharedExit } =
+    await readReplayEvidence(evidence);
+  const query = new URLSearchParams(simulationQuery(evidence.payload.input));
+  const input = simulationInput(query);
+  const dex = snapshot.market.dex;
+  if (
+    !input ||
+    evidence.payload.network !== "solana-mainnet-beta" ||
+    typeof dex !== "string" ||
+    !dexName.test(dex)
+  ) {
+    throw new Error("Unsupported replay.");
+  }
+  // Only accept a path at startup. A URL selects an already verified capture
+  // by checksum, even when multiple setups share the same pool and window.
+  query.set("capture", evidence.sha256);
+  const split = evidence.payload.input.costs;
+  const costs = split && { fixedUsd: split.fixedUsd, swapBps: split.swapBps };
+  if (costs) {
+    query.delete("costUsd");
+  }
+  return {
+    pair: `${baseMint}/${quoteMint}`,
+    baseMint,
+    quoteMint,
+    input,
+    costs,
+    sharedClose: sharedExit?.mark,
+    snapshot,
+    ...restoreReplay(snapshot),
+    sha256: evidence.sha256,
+    path: `/v1/simulation?${query}`,
+  };
+}
 
 async function readWindow(
-  file: Bun.BunFile,
+  file: string,
   minutes: number,
   expected: typeof pump,
   close?: number
 ) {
-  if (!(await file.exists()) || file.size > 2 * 1024 * 1024) {
-    throw new Error("Missing or oversized replay file.");
-  }
-  const evidence: Evidence = await file.json();
-  const { snapshot } = await readReplayEvidence(evidence);
-  const { input, baseMint, quoteMint } = evidence.payload;
+  const capture = await readCapture(file);
+  const { input, snapshot, baseMint, quoteMint } = capture;
   if (
     input.pool !== expected.pool ||
     snapshot.market.dex !== expected.venue ||
@@ -59,34 +100,24 @@ async function readWindow(
   ) {
     throw new Error(`Unexpected ${expected.pair} replay.`);
   }
-  return {
-    pair: expected.pair,
-    input,
-    snapshot,
-    ...restoreReplay(snapshot),
-    sha256: evidence.sha256,
-    path: `/v1/simulation?${simulationQuery(input)}`,
-  };
+  return { ...capture, pair: expected.pair };
 }
 type Window = Awaited<ReturnType<typeof readWindow>>;
 
 async function frozenWindows(root: string) {
   // The public export moves docs to the repository root.
-  const publicHour = Bun.file(join(root, "docs/example-replay.json"));
-  const hour = (await publicHour.exists())
-    ? publicHour
-    : Bun.file(join(root, "apps/longtail/docs/example-replay.json"));
-  const saved = (name: string) =>
-    Bun.file(join(root, "apps/longtail/public", name));
+  const doc = async (name: string) => {
+    const path = join(root, "docs", name);
+    return (await Bun.file(path).exists())
+      ? path
+      : join(root, "apps/longtail/docs", name);
+  };
+  const saved = (name: string) => join(root, "apps/longtail/public", name);
   const pumpClose = Date.UTC(2026, 11, 14, 20);
-  const publicBins = Bun.file(join(root, "docs/dlmm-replay.json"));
-  const bins = (await publicBins.exists())
-    ? publicBins
-    : Bun.file(join(root, "apps/longtail/docs/dlmm-replay.json"));
   return Promise.all([
-    readWindow(hour, 60, pump),
+    readWindow(await doc("example-replay.json"), 60, pump),
     readWindow(saved("pump-day.json"), 1440, pump, pumpClose),
-    readWindow(bins, 15, dlmm),
+    readWindow(await doc("dlmm-replay.json"), 15, dlmm),
     readWindow(saved("xsol-day.json"), 1440, xsol),
     readWindow(saved("pump-raydium.json"), 1440, raydium, pumpClose),
     readWindow(saved("pump-meteora.json"), 1440, dlmm, pumpClose),
@@ -102,9 +133,11 @@ function json(body: unknown, status = 200) {
 
 function simulate(params: URLSearchParams, windows: Window[]) {
   const input = simulationInput(params);
+  const id = params.get("capture");
   if (
     !(input && addressPattern.test(input.pool)) ||
-    params.getAll("pool").length !== 1
+    params.getAll("pool").length !== 1 ||
+    (id !== null && (!checksum.test(id) || params.getAll("capture").length > 1))
   ) {
     return json(
       { error: "Invalid simulation parameters. See /v1/example." },
@@ -117,12 +150,20 @@ function simulate(params: URLSearchParams, windows: Window[]) {
       404
     );
   }
-  const selected = windows.find(
-    ({ snapshot, input: captured }) =>
+  const matches = windows.filter(
+    ({ snapshot, input: captured, sha256 }) =>
+      (id === null || id === sha256) &&
       captured.pool === input.pool &&
       snapshot.end - snapshot.start === input.minutes * 60_000 &&
       (input.end === undefined || input.end === snapshot.end)
   );
+  if (matches.length > 1) {
+    return json(
+      { error: "Multiple replays match. Use a capture URL from /v1/example." },
+      409
+    );
+  }
+  const [selected] = matches;
   if (!selected || params.get("compare") === "1") {
     return json(
       {
@@ -132,21 +173,56 @@ function simulate(params: URLSearchParams, windows: Window[]) {
       422
     );
   }
+  return reprice(input, selected, params.get("replay") === "1");
+}
+
+function reprice(input: Window["input"], selected: Window, detailed: boolean) {
+  const costs = input.costUsd === undefined ? selected.costs : undefined;
+  if (costs) {
+    input.costUsd = costs.fixedUsd + input.capital * (costs.swapBps / 10_000);
+    if (input.costUsd > input.capital) {
+      return json({ error: "Saved costs exceed the deposit." }, 400);
+    }
+  }
   try {
     const result = replay(input, selected.market, selected.data);
     return json({
       ...result,
       mode: "offline",
+      costs,
+      sharedExit:
+        selected.sharedClose && atSharedClose(result, selected.sharedClose),
       evidenceSha256: selected.sha256,
-      snapshot: params.get("replay") === "1" ? selected.snapshot : undefined,
+      snapshot: detailed ? selected.snapshot : undefined,
     });
   } catch {
     return json({ error: "The requested position cannot be replayed." }, 422);
   }
 }
 
-export async function offlineHandler(root = join(import.meta.dir, "../../..")) {
-  const windows = await frozenWindows(root);
+type Options = { files?: string[]; filesOnly?: boolean };
+
+async function readWindows(root: string, { files = [], filesOnly }: Options) {
+  const windows: Window[] = filesOnly ? [] : await frozenWindows(root);
+  const seen = new Set(windows.map((row) => row.sha256));
+  for (const path of files) {
+    const capture = await readCapture(resolve(path));
+    if (!seen.has(capture.sha256)) {
+      windows.push(capture);
+      seen.add(capture.sha256);
+    }
+  }
+  if (!windows.length) {
+    throw new Error("Supply at least one replay file.");
+  }
+  return windows;
+}
+
+export async function offlineHandler(
+  root = join(import.meta.dir, "../../.."),
+  options: Options = {}
+) {
+  const windows = await readWindows(root, options);
   return (request: Request) => {
     const url = new URL(request.url);
     const origin = request.headers.get("origin");
@@ -166,17 +242,33 @@ export async function offlineHandler(root = join(import.meta.dir, "../../..")) {
       return json({
         mode: "offline",
         usage:
-          "Choose a replay URL. Edit capital, costUsd, low or high in USD. Append &replay=1 to include the historical input rows. Each pool and duration has one fixed UTC close.",
+          "Choose a capture URL. Edit capital or supported USD bounds. With split costs, only the bps portion scales with the deposit. Supply costUsd to override the total. Shared closing prices appear under sharedExit. Append &replay=1 for historical input rows.",
         evidenceCaveat,
-        examples: windows.map(({ pair, input, snapshot, sha256, path }) => ({
-          pair,
-          input,
-          venue: snapshot.market.dex,
-          startUtc: new Date(snapshot.start).toISOString(),
-          endUtc: new Date(snapshot.end).toISOString(),
-          sha256,
-          url: new URL(path, url.origin).href,
-        })),
+        examples: windows.map(
+          ({
+            pair,
+            baseMint,
+            quoteMint,
+            input,
+            costs,
+            sharedClose,
+            snapshot,
+            sha256,
+            path,
+          }) => ({
+            pair,
+            baseMint,
+            quoteMint,
+            input,
+            costs,
+            sharedClose,
+            venue: snapshot.market.dex,
+            startUtc: new Date(snapshot.start).toISOString(),
+            endUtc: new Date(snapshot.end).toISOString(),
+            sha256,
+            url: new URL(path, url.origin).href,
+          })
+        ),
       });
     }
     if (url.pathname === "/v1/simulation") {
@@ -188,7 +280,12 @@ export async function offlineHandler(root = join(import.meta.dir, "../../..")) {
 
 if (import.meta.main) {
   try {
-    const handler = await offlineHandler();
+    const args = process.argv.slice(2);
+    const files = args.filter((arg) => arg !== "--files-only" && arg !== "--");
+    const handler = await offlineHandler(undefined, {
+      files,
+      filesOnly: args.includes("--files-only"),
+    });
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 3042,
@@ -204,7 +301,7 @@ if (import.meta.main) {
     }
   } catch {
     console.error(
-      "Could not start the offline API. Check the verified replay files and port 3042."
+      "Could not start the offline API. Check replay JSON files and port 3042. Usage: bun run dev:replay [--files-only] [file.json ...]"
     );
     process.exitCode = 1;
   }

@@ -16,6 +16,7 @@ import { type Opportunity, volumeResult } from "../lib/volume-replay";
 import "./volume-replay.css";
 
 type Props = {
+  selection?: { percent?: number; set: (next?: number) => void };
   result: SimulationResult;
   snapshot: ReplaySnapshot;
   exit?: Reference;
@@ -84,15 +85,22 @@ function VolumePreview({
     </summary>
   );
 }
+function useRetention(selection: Props["selection"], observed?: number) {
+  const [local, set] = useState<number>();
+  return {
+    percent: selection?.percent ?? local ?? observed ?? 100,
+    change: selection?.set ?? set,
+  };
+}
 export function VolumeReplay({
+  selection,
   result,
   snapshot,
   opportunity,
   exit,
   observations,
 }: Props) {
-  const [custom, change] = useState<number>();
-  const percent = custom ?? opportunity.lpPercent ?? 100;
+  const { percent, change } = useRetention(selection, opportunity.lpPercent);
   const estimate = volumeResult(result, snapshot, opportunity, {
     retention: percent / 100,
     exit,

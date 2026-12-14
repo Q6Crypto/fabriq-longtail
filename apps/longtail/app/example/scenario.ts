@@ -1,0 +1,127 @@
+import { type Profile, profiles } from "../../lib/range-recommendations";
+import type { DropChoice } from "../../lib/stress-drop";
+import {
+  type Day,
+  type Example,
+  type ExitMode,
+  initialSetup,
+  priceOptions,
+  readOrder,
+  type Settings,
+} from "./day";
+
+export type Scenario = {
+  profile: Profile;
+  settings: Settings;
+  mode: ExitMode;
+  retention?: number;
+  budget: string;
+  move: number;
+  choice: DropChoice;
+};
+export type ScenarioControl = {
+  value: Scenario;
+  change: (patch: Partial<Scenario>) => void;
+};
+export function freshScenario(example: Example): Scenario {
+  return {
+    profile: "Balanced",
+    settings: initialSetup(example),
+    mode: "Each pool",
+    budget: "25",
+    move: 0,
+    choice: "intraday",
+  };
+}
+function amount(params: URLSearchParams, key: string, fallback: string) {
+  const raw = params.get(key);
+  if (raw === null) {
+    return fallback;
+  }
+  if (
+    !raw.trim() ||
+    raw.length > 32 ||
+    !Number.isFinite(Number(raw)) ||
+    Number(raw) < 0
+  ) {
+    return "";
+  }
+  return String(Number(raw));
+}
+function readDrop(drop: string | null): DropChoice {
+  if (drop === "tail" || drop === "worst" || drop === "observed") {
+    return drop;
+  }
+  const n = Number(drop);
+  if (n >= 0.1 && n <= 99) {
+    return { custom: String(n) };
+  }
+  return "intraday";
+}
+
+export function restoredScenario(day: Day, search: string): Scenario {
+  const params = new URLSearchParams(search);
+  const initial = freshScenario(day.example);
+  const settings = {
+    capital: amount(params, "capital", initial.settings.capital),
+    overhead: amount(params, "fixed", "0.05"),
+    swapBps: amount(params, "bps", initial.settings.swapBps ?? "0"),
+  };
+  if (
+    !(settings.overhead && settings.swapBps) ||
+    typeof readOrder(day, settings) === "string"
+  ) {
+    return initial;
+  }
+  const retention = Number(params.get("share") ?? -1);
+  const move = Number(params.get("quote"));
+  const budget = amount(params, "budget", "25");
+  const mode = priceOptions.find((name) => name === params.get("exit"));
+  return {
+    settings,
+    profile:
+      profiles.find((name) => name === params.get("range")) ?? "Balanced",
+    mode: day.example === "pump" && mode ? mode : "Each pool",
+    retention:
+      Number.isInteger(retention) && retention >= 0 && retention <= 100
+        ? retention
+        : undefined,
+    move: Math.abs(move) === 10 ? move : 0,
+    budget: Number(budget) > 0 ? budget : "25",
+    choice: readDrop(params.get("drop")),
+  };
+}
+
+// Only publish the editable hypothetical setup. Market prices, fee totals
+// and on-chain inputs always come from the checked local capture.
+export function scenarioSearch(example: Example, scenario: Scenario) {
+  const params = new URLSearchParams();
+  const { profile, settings, mode, retention, move, choice, budget } = scenario;
+  const initial = initialSetup(example);
+  const set = (
+    key: string,
+    value: string | number | undefined,
+    standard: string | number | undefined
+  ) => {
+    if (value !== undefined && String(value) !== String(standard)) {
+      params.set(key, String(value));
+    }
+  };
+  set("pool", example, "pump");
+  set("range", profile, "Balanced");
+  set("capital", Number(settings.capital), initial.capital);
+  set("fixed", Number(settings.overhead || 0), initial.overhead);
+  set("bps", Number(settings.swapBps || 0), initial.swapBps);
+  set("exit", mode, "Each pool");
+  set("share", retention, undefined);
+  set("quote", move, 0);
+  if (Number(budget) > 0 && Number.isFinite(Number(budget))) {
+    set("budget", Number(budget), 25);
+  }
+  if (typeof choice === "string") {
+    set("drop", choice, "intraday");
+  } else if (Number(choice.custom) >= 0.1 && Number(choice.custom) <= 99) {
+    set("drop", Number(choice.custom), undefined);
+  }
+  return params.size ? `?${params}` : "";
+}

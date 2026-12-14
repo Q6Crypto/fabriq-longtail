@@ -114,6 +114,9 @@ export function EntryWindows({
   }
   const skipped = result.minutes - rows.length * rows[0].minutes;
   const fallback = rows.some((row) => row.coverage.tvlFeeShare > 0);
+  const beforeCosts = rows.filter(
+    (r) => r.finalValue + (r.costUsd ?? 0) - r.holdValue > r.capital / 10_000
+  ).length;
   return (
     <section aria-label="Entry timing" className="entry-windows">
       <div className="entry-windows-heading">
@@ -126,6 +129,14 @@ export function EntryWindows({
         Each runs for {duration(rows[0].minutes)} with{" "}
         {usdAmount(result.capital)} and {usdAmount(result.costUsd ?? 0)} in
         round-trip costs.
+        {Boolean(result.costUsd) &&
+          rows.every((r) => r.coverage.missingFeesUsd === 0) && (
+            <>
+              {" "}
+              Before those costs, LP beat holding by more than 1 bp in{" "}
+              {beforeCosts} of {rows.length} windows.
+            </>
+          )}
       </p>
       <ol>
         {rows.map((row) => (

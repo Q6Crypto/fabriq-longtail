@@ -1,6 +1,11 @@
 import type { Recommendations } from "./range-recommendations";
 
-export type DropChoice = "observed" | "worst" | "intraday" | { custom: string };
+export type DropChoice =
+  | "observed"
+  | "worst"
+  | "intraday"
+  | "tail"
+  | { custom: string };
 
 function frequency(observations: number[] | undefined, threshold: number) {
   if (!observations?.length) {
@@ -24,7 +29,10 @@ export function stressDrop(
   const intraday = daily?.intraday[0];
   const worst = daily?.closes?.length ? Math.max(...daily.closes) : undefined;
   const custom = typeof choice === "object";
-  const presets = { intraday, worst, observed: closeDrawdown };
+  // Larger base drops cannot reduce LP losses with a fixed quote shock.
+  // Daily shocks are sorted largest first. Keep the exact observed move.
+  const tail = daily?.intraday[Math.floor(daily.intraday.length / 20)];
+  const presets = { intraday, worst, observed: closeDrawdown, tail };
   const preset = custom || presets[choice] === undefined ? "observed" : choice;
   const loss = presets[preset] ?? closeDrawdown;
   const input = custom ? choice.custom : (loss * 100).toFixed(2);

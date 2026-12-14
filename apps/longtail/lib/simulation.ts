@@ -122,6 +122,14 @@ export type FormValues = {
   capital: string;
   overhead?: string;
   swapBps?: string;
+  // Only present after a user applies a depth-based estimate.
+  swapOrigin?: {
+    capital: number;
+    low?: number;
+    high?: number;
+    start: number;
+    end: number;
+  };
 };
 export function roundTripCost(form: FormValues) {
   const overhead = Number(form.overhead || 0);

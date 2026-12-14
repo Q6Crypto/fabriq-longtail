@@ -13,7 +13,7 @@ import {
 import { money } from "../lib/pnl-plot";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
 import type { FormValues } from "../lib/simulation";
-import { duration, snapshotSummary } from "../lib/simulation";
+import { duration, roundTripCost, snapshotSummary } from "../lib/simulation";
 import { EntryWindows } from "./entry-windows";
 import { PnlChart } from "./pnl-chart";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
@@ -175,7 +175,9 @@ export function ReplayResults({
   book?: Recommendations;
   fields: FormValues;
   resize: (capital: string) => void;
-  edit: (patch: Partial<Pick<FormValues, "capital" | "swapBps">>) => void;
+  edit: (
+    patch: Partial<Pick<FormValues, "capital" | "swapBps" | "swapOrigin">>
+  ) => void;
   choose: (name: Profile) => void;
   snapshot?: ReplaySnapshot;
   data: PoolChart;
@@ -184,6 +186,14 @@ export function ReplayResults({
   updating: boolean;
 }) {
   const section = useRef<HTMLElement>(null);
+  const costs =
+    Number(fields.capital) === r.capital &&
+    roundTripCost(fields) === (r.costUsd ?? 0)
+      ? {
+          fixedUsd: Number(fields.overhead || 0),
+          swapBps: Number(fields.swapBps || 0),
+        }
+      : undefined;
   useEffect(() => {
     const panel = section.current;
     panel?.scrollIntoView({
@@ -209,6 +219,7 @@ export function ReplayResults({
           {snapshot !== undefined && !updating && (
             <ReplayDownload
               book={book}
+              costs={costs}
               data={data}
               result={r}
               snapshot={snapshot}

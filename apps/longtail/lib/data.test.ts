@@ -9,6 +9,7 @@ import {
   nearHold,
   poolSpacing,
   rangePercent,
+  reserveCoverage,
   rowsFor,
   tabs,
   usd,
@@ -111,6 +112,23 @@ const snapshot: Discovery = {
   source: "Test",
 };
 const index = marketIndex(snapshot);
+test("only wholly skewed token rows replace the name, and a filtered view recalculates coverage", () => {
+  const flagged = {
+    ...pool,
+    address: "skewed",
+    dex: "orca_whirlpool",
+    quoteOnlyUsd: 1,
+    tvl: 10_000_000,
+  };
+  const markets = marketIndex({ ...snapshot, pools: [pool, flagged] });
+  const [mixed] = rowsFor(markets, filter);
+  deepEqual(reserveCoverage(mixed.pools), { excluded: 1, allExcluded: false });
+  equal(mixed.tvl, 44);
+  const [only] = rowsFor(markets, { ...filter, venue: flagged.dex });
+  deepEqual(reserveCoverage(only.pools), { excluded: 1, allExcluded: true });
+  equal(only.tvl, null);
+  deepEqual(reserveCoverage([pool]), { excluded: 0, allExcluded: false });
+});
 const pumpMint = "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn";
 const pumpPool = "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW";
 const similarMint = `P${pumpMint.slice(1)}`;

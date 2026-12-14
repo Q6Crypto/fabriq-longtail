@@ -118,9 +118,20 @@ export type Filter = {
 };
 function sum(pools: Pool[], field: "volume" | "fees" | "tvl") {
   const values = pools
-    .map((p) => p[field])
+    .map((p) =>
+      field === "tvl" && p.quoteOnlyUsd !== undefined ? null : p[field]
+    )
     .filter((v): v is number => v !== null);
   return values.length ? values.reduce((a, b) => a + b, 0) : null;
+}
+export function reserveCoverage(pools: Pool[]) {
+  const excluded = pools.filter(
+    (pool) => pool.quoteOnlyUsd !== undefined
+  ).length;
+  return {
+    excluded,
+    allExcluded: excluded > 0 && excluded === pools.length,
+  };
 }
 export function marketIndex(data: Discovery) {
   const tokens = new Map(data.tokens.map((t) => [t.mint, t]));

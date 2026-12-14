@@ -1,9 +1,16 @@
 import { expect, test } from "bun:test";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   type SimulationInput,
   simulationQuery,
 } from "@fabriq/longtail-contracts";
-import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
+import {
+  type ReplaySnapshot,
+  replay,
+  restoreReplay,
+} from "@fabriq/longtail-contracts/replay";
+import { createReplayEvidence } from "../../longtail/lib/replay-evidence";
 import { offlineHandler } from "./offline-api";
 
 const base = "http://127.0.0.1:3042";
@@ -12,6 +19,8 @@ const request = (path: string, init?: RequestInit) =>
   handler(new Request(new URL(path, base), init));
 type Example = {
   pair: string;
+  baseMint: string;
+  quoteMint: string;
   venue: string;
   input: SimulationInput;
   url: string;
@@ -152,4 +161,152 @@ test("unsupported windows, bad inputs, external hosts and writes fail locally", 
     request(url, { headers: { Origin: "https://example.org" } }).status
   ).toBe(403);
   expect(request("/v1/candles").status).toBe(404);
+});
+
+async function editedFile(full = false) {
+  const { input, baseMint, quoteMint, url } = examples[0];
+  const { snapshot }: { snapshot: ReplaySnapshot } = await request(
+    `${url}&replay=1`
+  ).json();
+  const pool = full ? "A".repeat(44) : input.pool;
+  if (full) {
+    snapshot.market = {
+      dex: "raydium_cpmm",
+      baseDecimals: 6,
+      quoteDecimals: 9,
+    };
+    snapshot.samples = [];
+    snapshot.status = "unavailable";
+  } else {
+    // Simulate a legacy export that omitted its native tick orientation.
+    snapshot.market.inverted = undefined;
+  }
+  const { market, data } = restoreReplay(snapshot);
+  const result = replay(
+    {
+      ...input,
+      pool,
+      costUsd: 3.75,
+      range: full ? null : input.range,
+    },
+    market,
+    data
+  );
+  return createReplayEvidence({
+    result,
+    snapshot,
+    data: {
+      pool,
+      source: "CoinGecko",
+      market: {
+        address: pool,
+        dex: market.dex,
+        base: baseMint,
+        quote: quoteMint,
+      },
+    },
+    costs: { fixedUsd: 0.05, swapBps: 37 },
+    sharedClose: {
+      pool: input.pool,
+      end: snapshot.end,
+      baseSource: "CoinGecko",
+      baseUsd: result.exitPrice * 1.05,
+      quoteUsd: result.exitQuoteUsd,
+    },
+  });
+}
+
+async function withFile(data: unknown, run: (path: string) => Promise<void>) {
+  const path = join(tmpdir(), `Longtail test ${crypto.randomUUID()}.json`);
+  await Bun.write(path, JSON.stringify(data));
+  try {
+    await run(path);
+  } finally {
+    await Bun.file(path).delete();
+  }
+}
+
+test("an imported edit and its bundled original stay distinct and identical files deduplicate", async () => {
+  const edit = await editedFile();
+  await withFile(edit, async (path) => {
+    const api = await offlineHandler(undefined, { files: [path, path] });
+    const index = await api(new Request(`${base}/v1/example`)).json();
+    expect(index.examples).toHaveLength(examples.length + 1);
+    expect(JSON.stringify(index)).not.toContain("Longtail test");
+    const added = index.examples.at(-1);
+    expect(added.sha256).toBe(edit.sha256);
+    expect(added.costs).toEqual(edit.payload.input.costs);
+    expect(added.sharedClose).toEqual(edit.payload.sharedExit?.mark);
+    const url = new URL(added.url);
+    const result = await api(new Request(`${url}&replay=1`)).json();
+    expect(result.costUsd).toBe(3.75);
+    expect(result.snapshot.market.inverted).toBe(true);
+    expect(result.sharedExit).toEqual(edit.payload.sharedExit);
+    const first = await api(new Request(index.examples[0].url)).json();
+    expect(first.costUsd).toBe(0.55);
+    expect(first.sharedExit).toBeUndefined();
+    expect(api(new Request(`${url}&capture=${edit.sha256}`)).status).toBe(400);
+    url.searchParams.set("capture", examples[2].sha256);
+    expect(api(new Request(url)).status).toBe(422);
+    url.searchParams.delete("capture");
+    expect(api(new Request(url)).status).toBe(409);
+  });
+});
+
+test("files-only mode runs an arbitrary full-range pool, reprices shared marks and scales split costs", async () => {
+  const full = await editedFile(true);
+  await withFile(full, async (path) => {
+    const api = await offlineHandler("no fixture directory", {
+      filesOnly: true,
+      files: [path],
+    });
+    const index = await api(new Request(`${base}/v1/example`)).json();
+    expect(index.examples).toHaveLength(1);
+    expect(api(new Request(examples[0].url)).status).toBe(404);
+    const url = new URL(index.examples[0].url);
+    expect(api(new Request(`${url}&low=1&high=2`)).status).toBe(422);
+    url.searchParams.set("capital", "0.02");
+    expect(api(new Request(url)).status).toBe(400);
+    url.searchParams.set("capital", "2000");
+    const result = await api(new Request(url)).json();
+    expect(result.pool).toBe(full.payload.input.pool);
+    expect(result.model).toBe("full");
+    expect(result.effectiveRange).toBeNull();
+    expect(result.costUsd).toBeCloseTo(7.45, 10);
+    const mark = result.sharedExit.mark;
+    expect(result.sharedExit.pnl).toBeCloseTo(
+      result.exit.base * mark.baseUsd +
+        result.exit.quote * mark.quoteUsd +
+        result.fees -
+        7.45 -
+        2000,
+      10
+    );
+    url.searchParams.set("costUsd", "1");
+    const override = await api(new Request(url)).json();
+    expect(override.costs).toBeUndefined();
+    expect(override.sharedExit.pnl - result.sharedExit.pnl).toBeCloseTo(
+      6.45,
+      10
+    );
+    expect(override.pnl - result.pnl).toBeCloseTo(6.45, 10);
+  });
+});
+
+test("startup rejects empty selections, checksum failures and rehashed invalid results", async () => {
+  await expect(
+    offlineHandler(undefined, { filesOnly: true })
+  ).rejects.toThrow();
+  const file = await editedFile();
+  file.payload.result.pnl += 10;
+  async function invalid(path: string) {
+    await expect(
+      offlineHandler(undefined, { filesOnly: true, files: [path] })
+    ).rejects.toThrow();
+  }
+  await withFile(file, invalid);
+  file.sha256 = new Bun.CryptoHasher("sha256")
+    .update(JSON.stringify(file.payload))
+    .digest("hex");
+  await withFile(file, invalid);
 });

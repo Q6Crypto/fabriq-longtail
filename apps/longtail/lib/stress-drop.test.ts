@@ -9,6 +9,9 @@ test("CoinGecko stress presets retain full precision and count independent daily
   equal(intraday.active, "intraday");
   equal(intraday.value, dayBook.stress?.intraday[0]);
   equal(intraday.worstDay, Date.UTC(2026, 11, 4));
+  const tail = stressDrop("tail", dayBook);
+  equal(tail.input, "12.35");
+  equal(tail.value, dayBook.stress?.intraday[9]);
   deepEqual(intraday.frequency, { total: 180, matches: 1 });
   const observed = stressDrop("observed", dayBook);
   equal(observed.input, "5.24");

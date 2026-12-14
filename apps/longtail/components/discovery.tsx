@@ -32,6 +32,7 @@ import {
   pct,
   poolSpacing,
   type Row,
+  reserveCoverage,
   rowsFor,
   type Sort,
   tabs,
@@ -121,6 +122,7 @@ function PoolList({
   const choices: DiscoveryChoice[] = showRanks
     ? matches
     : pools.map((pool) => ({ pool }));
+  const { excluded } = reserveCoverage(choices.map(({ pool }) => pool));
   return (
     <div className="pool-list">
       <div className="pool-label">
@@ -148,10 +150,13 @@ function PoolList({
         matches={matches.length}
         ranked={showRanks}
       />
-      {choices.some(({ pool }) => pool.quoteOnlyUsd !== undefined) && (
+      {excluded > 0 && (
         <p className="reserve-note">
-          Quote reserves are under 1% of the reported value in flagged pools. We
-          show only that side and exclude those totals from liquidity rankings.
+          {choices.length === 1
+            ? "This pool is excluded"
+            : `${excluded} of ${choices.length} pools excluded`}{" "}
+          from liquidity totals. We show only the quote side when it accounts
+          for less than 1% of reported liquidity.
         </p>
       )}
       <div className="choices" key={`${currentQuote}:${showRanks}`}>
@@ -239,7 +244,11 @@ function TokenRow({
   favorite: Props["favorite"];
 }) {
   const t = row.token;
-  const imbalanced = row.pools.some((pool) => pool.quoteOnlyUsd !== undefined);
+  const { allExcluded, excluded } = reserveCoverage(row.pools);
+  const liquidityHint =
+    excluded > 0
+      ? `Liquidity excludes ${excluded} of ${row.size} pools with imbalanced reserves`
+      : undefined;
   const venues = [...new Set(row.pools.map((p) => p.dex.split("_")[0]))];
   return (
     <div className={`token-row row-grid ${chosen ? "expanded" : ""}`}>
@@ -258,14 +267,10 @@ function TokenRow({
           <Mark token={t} />
           <span>
             <strong>{t.symbol}</strong>
-            {imbalanced ? (
+            {allExcluded ? (
               <small className="reserve-alert">
-                <span>
-                  {row.tvl === null
-                    ? "Imbalanced reserves"
-                    : "Partial liquidity"}
-                </span>
-                <span>{row.tvl === null ? "Skewed" : "Partial"}</span>
+                <span>Imbalanced reserves</span>
+                <span>Skewed</span>
               </small>
             ) : (
               <small>{t.name}</small>
@@ -291,7 +296,9 @@ function TokenRow({
         </span>
         {row.size}
       </div>
-      <div className="liquidity">{usd(row.tvl, true)}</div>
+      <div className="liquidity" title={liquidityHint}>
+        {usd(row.tvl, true)}
+      </div>
       <div className="volume">{usd(row.volume, true)}</div>
       <div className="fees">{usd(row.fees, true)}</div>
       <button

@@ -79,7 +79,10 @@ export function swapLimit(result: SimulationResult, fixed: number) {
   }
   return (available / result.capital) * 10_000;
 }
-export type Settings = Pick<FormValues, "capital" | "overhead" | "swapBps">;
+export type Settings = Pick<
+  FormValues,
+  "capital" | "overhead" | "swapBps" | "swapOrigin"
+>;
 export const defaults: Settings = {
   capital: "1000",
   overhead: "0.05",

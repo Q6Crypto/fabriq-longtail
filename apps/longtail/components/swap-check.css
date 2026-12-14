@@ -25,6 +25,10 @@
 .swap-check b {
   color: #eeeef2;
 }
+.swap-check output {
+  display: block;
+  margin-bottom: 6px;
+}
 .swap-check .swap-limited b {
   color: #ffc180;
 }

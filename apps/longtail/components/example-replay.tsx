@@ -27,6 +27,13 @@ import {
   swapLimit,
 } from "../app/example/day";
 import {
+  freshScenario,
+  restoredScenario,
+  type Scenario,
+  type ScenarioControl,
+  scenarioSearch,
+} from "../app/example/scenario";
+import {
   holdingTone,
   nearHold,
   rangePercent,
@@ -59,6 +66,7 @@ import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
 function Readout({
+  control,
   benchmark,
   settings,
   edit,
@@ -70,6 +78,7 @@ function Readout({
   widest,
 }: {
   benchmark: SimulationResult;
+  control: ScenarioControl;
   settings: Settings;
   edit: (patch: Partial<Settings>) => void;
   result: SimulationResult;
@@ -132,6 +141,10 @@ function Readout({
         observations={observations}
         opportunity={opportunity}
         result={result}
+        selection={{
+          percent: control.value.retention,
+          set: (retention) => control.change({ retention }),
+        }}
         snapshot={snapshot}
       />
       {example === "pump" && (
@@ -400,13 +413,54 @@ function SnapshotNote({
   );
 }
 
+function useExampleSettings(day: Day) {
+  const [value, set] = useState(() =>
+    restoredScenario(day, window.location.search)
+  );
+  const [draft, setDraft] = useState(value.settings);
+  const change = (patch: Partial<Scenario>) =>
+    set((current) => ({ ...current, ...patch }));
+  const search = scenarioSearch(day.example, value);
+  useEffect(() => {
+    if (window.location.search === search) {
+      return;
+    }
+    const save = () => {
+      const { pathname, hash } = window.location;
+      if (pathname === "/example") {
+        window.history.replaceState(null, "", pathname + search + hash);
+      }
+    };
+    // A slider can deliver many inputs per frame. Save only settled edits.
+    const timer = window.setTimeout(save, 120);
+    window.addEventListener("pagehide", save);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pagehide", save);
+    };
+  }, [search]);
+  useEffect(() => {
+    function restore() {
+      if (window.location.search === search) {
+        return;
+      }
+      const next = restoredScenario(day, window.location.search);
+      set(next);
+      setDraft(next.settings);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, [day, search]);
+  return { control: { value, change }, draft, setDraft, set };
+}
+
 function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const { example } = day;
   const { book, symbol, venue } = examples[example];
   const defaults = useMemo(() => initialSetup(example), [example]);
-  const [profile, select] = useState<Profile>("Balanced");
-  const [draft, setDraft] = useState(defaults);
-  const [active, setActive] = useState(defaults);
+  const { control, draft, setDraft, set } = useExampleSettings(day);
+  const { profile, settings: active } = control.value;
+  const select = (next: Profile) => control.change({ profile: next });
   const [revision, restart] = useState(0);
   const baseline = useMemo(() => recalculate(day, defaults), [day, defaults]);
   const outcomes = useMemo(
@@ -419,15 +473,17 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const error = typeof order === "string" ? order : undefined;
   function edit(patch: Partial<Settings>) {
     const next = { ...draft, ...patch };
+    if ("swapBps" in patch) {
+      next.swapOrigin = patch.swapOrigin;
+    }
     setDraft(next);
     if (typeof readOrder(day, next) !== "string") {
-      setActive(next);
+      control.change({ settings: next });
     }
   }
   function reset() {
     setDraft(defaults);
-    setActive(defaults);
-    select("Balanced");
+    set(freshScenario(example));
     restart((key) => key + 1);
   }
   const { Aggressive: tight, Balanced: middle } = outcomes;
@@ -455,6 +511,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       <div className="example-workspace">
         <Readout
           benchmark={baseline[profile]}
+          control={control}
           edit={edit}
           example={example}
           profile={profile}
@@ -468,8 +525,8 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           <StressSizing
             baseSymbol={symbol}
             book={book}
+            control={control}
             fields={exampleFields(draft, profile, example)}
-            initialBudget="25"
             key={revision}
             quoteSymbol="SOL"
             resize={(capital) => edit({ capital })}
@@ -490,8 +547,9 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       </div>
       {example === "pump" && (
         <SavedVenues
+          changeMode={(mode) => control.change({ mode })}
           day={day}
-          key={revision}
+          mode={control.value.mode}
           peers={peers}
           profile={profile}
           result={result}

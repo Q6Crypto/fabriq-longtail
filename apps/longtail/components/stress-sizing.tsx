@@ -1,13 +1,16 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { ChevronDown, Shield } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { ScenarioControl } from "../app/example/scenario";
 import { tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { edgeScenario, stressSize } from "../lib/range-outcomes";
 import { type Recommendations, stressDays } from "../lib/range-recommendations";
 import { duration, type FormValues, roundTripCost } from "../lib/simulation";
+import { stressDistribution } from "../lib/stress-distribution";
 import { type DropChoice, stressDrop } from "../lib/stress-drop";
+import { LossHistory } from "./loss-history";
 import "./stress-sizing.css";
 
 export type SizingProps = {
@@ -39,6 +42,9 @@ function dropSource(
   }
   if (active === "worst") {
     return "Worst drop between consecutive UTC closes over the prior 30 days.";
+  }
+  if (active === "tail") {
+    return "95th percentile of open-to-low moves on traded days before entry.";
   }
   if (active === "observed") {
     return `Largest decline from an earlier ${book.source} close over the ${duration(book.windowMinutes)} before entry.`;
@@ -159,15 +165,16 @@ function BudgetControls({
   fields,
   resize,
   quote,
-  initialBudget,
+  budget,
+  setBudget,
   adverse,
 }: Pick<SizingProps, "fields" | "resize"> & {
   result: SimulationResult;
   quote: string;
-  initialBudget: string;
+  budget: string;
+  setBudget: (value: string) => void;
   adverse?: number;
 }) {
-  const [budget, setBudget] = useState(initialBudget);
   const fixed = Number(fields.overhead || 0);
   const current =
     Number(fields.capital) === result.capital &&
@@ -225,7 +232,31 @@ function BudgetControls({
   );
 }
 
+function useStressSettings(control?: ScenarioControl) {
+  const [local, update] = useState({
+    move: 0,
+    budget: "",
+    choice: "intraday" as DropChoice,
+  });
+  const { move, budget, choice } = control?.value ?? local;
+  const change = (patch: Partial<typeof local>) => {
+    if (control) {
+      control.change(patch);
+    } else {
+      update((current) => ({ ...current, ...patch }));
+    }
+  };
+  return {
+    move,
+    budget,
+    choice,
+    setMove: (value: number) => change({ move: value }),
+    setBudget: (value: string) => change({ budget: value }),
+    select: (value: DropChoice) => change({ choice: value }),
+  };
+}
 export function StressSizing({
+  control,
   result,
   snapshot,
   book,
@@ -233,15 +264,27 @@ export function StressSizing({
   resize,
   baseSymbol = "Base",
   quoteSymbol = "Quote",
-  initialBudget = "",
 }: SizingProps & {
   book: Recommendations;
   result: SimulationResult;
   snapshot: ReplaySnapshot;
-  initialBudget?: string;
+  control?: ScenarioControl;
 }) {
-  const [move, setMove] = useState(0);
-  const [choice, select] = useState<DropChoice>("intraday");
+  const { move, budget, choice, setMove, setBudget, select } =
+    useStressSettings(control);
+  const history = useMemo(
+    () =>
+      Number(budget) > 0
+        ? stressDistribution({
+            result,
+            snapshot,
+            book,
+            budget: Number(budget),
+            quoteChange: move / 100,
+          })
+        : undefined,
+    [result, snapshot, book, budget, move]
+  );
   const drop = stressDrop(choice, book);
   if (!result.range || book.asOf > result.start) {
     return null;
@@ -273,6 +316,12 @@ export function StressSizing({
             `Worst of ${drop.frequency?.total ?? stressDays} days · `}
           No LP fees · {result.costUsd ? "After costs" : "Zero costs"}
         </span>
+        {history !== undefined && (
+          <span className="stress-breaches">
+            {history.exceeded} of {history.total} CoinGecko moves exceed{" "}
+            {usdAmount(Number(budget))}
+          </span>
+        )}
       </summary>
       <DropControls
         base={baseSymbol}
@@ -310,12 +359,22 @@ export function StressSizing({
       )}
       <BudgetControls
         adverse={adverse}
+        budget={budget}
         fields={fields}
-        initialBudget={initialBudget}
         quote={quoteSymbol}
         resize={resize}
         result={result}
+        setBudget={setBudget}
       />
+      {history !== undefined && (
+        <LossHistory
+          base={baseSymbol}
+          budget={Number(budget)}
+          history={history}
+          select={() => select("tail")}
+          selected={drop.active === "tail"}
+        />
+      )}
     </details>
   );
 }

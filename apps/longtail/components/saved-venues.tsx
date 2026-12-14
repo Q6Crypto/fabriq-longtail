@@ -1,5 +1,5 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import {
   captures,
   compareDay,
@@ -149,6 +149,8 @@ function PeerCard({
 }
 
 export function SavedVenues({
+  mode,
+  changeMode,
   day,
   peers,
   profile,
@@ -158,12 +160,13 @@ export function SavedVenues({
 }: {
   day: Day;
   peers: PeerCaptures;
+  mode: ExitMode;
+  changeMode: (mode: ExitMode) => void;
   profile: Profile;
   result: SimulationResult;
   select: (value: Profile) => void;
   settings: Settings;
 }) {
-  const [mode, changeMode] = useState<ExitMode>("Each pool");
   const sharedClose = comparisonClose(result, mode);
   const setup = { sharedClose, settings };
   useEffect(() => {
