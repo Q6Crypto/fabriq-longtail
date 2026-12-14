@@ -248,8 +248,8 @@ function RetentionNote({
       {observations !== undefined && (
         <p>
           Orca recorded {observed}% for LPs at slots {observations.startSlot}{" "}
-          and {observations.endSlot}, covering the final 43 minutes. We assume
-          the same split for the full day unless you change it.
+          and {observations.endSlot}, the start and end of this day. We assume
+          the same split between those observations unless you change it.
         </p>
       )}
     </>

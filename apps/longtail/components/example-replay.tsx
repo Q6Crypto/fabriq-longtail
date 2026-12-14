@@ -40,10 +40,12 @@ import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { setupPath } from "../lib/shared-setup";
 import { subperiods } from "../lib/subperiods";
+import type { Opportunity } from "../lib/volume-replay";
 import { xsolVolume } from "../lib/xsol-book";
 import { Brand, Venue } from "./common";
 import { EntryWindows, WindowVerdict } from "./entry-windows";
 import { ExamplePrice } from "./example-price";
+import { GrowthCheck } from "./growth-check";
 import { PnlChart } from "./pnl-chart";
 import { RangeEvidence } from "./range-evidence";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
@@ -54,6 +56,7 @@ import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
 function Readout({
+  benchmark,
   example,
   revision,
   profile,
@@ -61,6 +64,7 @@ function Readout({
   snapshot,
   widest,
 }: {
+  benchmark: SimulationResult;
   result: SimulationResult;
   snapshot: Day["snapshot"];
   widest: SimulationResult;
@@ -70,6 +74,17 @@ function Readout({
 }) {
   const volume = example === "pump" ? dayVolume : xsolVolume;
   const observations = example === "pump" ? dayRetention : undefined;
+  const opportunity: Opportunity = {
+    grossBySample: volume.bands[profile],
+    lpPercent: observations?.lpPercent,
+    rate: volume.rate,
+    interval: "5m",
+    source: "CoinGecko",
+    traded: volume.traded,
+    total: volume.total,
+    volume: volume.volume,
+    omittedMinutes: 0,
+  };
   const delta = result.finalValue - result.holdValue;
   const held = result.holdValue - result.capital;
   const tied = nearHold(delta, result.capital);
@@ -108,20 +123,18 @@ function Readout({
         }}
         key={revision}
         observations={observations}
-        opportunity={{
-          grossBySample: volume.bands[profile],
-          lpPercent: observations?.lpPercent,
-          rate: volume.rate,
-          interval: "5m",
-          source: "CoinGecko",
-          traded: volume.traded,
-          total: volume.total,
-          volume: volume.volume,
-          omittedMinutes: 0,
-        }}
+        opportunity={opportunity}
         result={result}
         snapshot={snapshot}
       />
+      {example === "pump" && (
+        <GrowthCheck
+          opportunity={opportunity}
+          profile={profile}
+          result={benchmark}
+          snapshot={snapshot}
+        />
+      )}
       <ReplayCoverage result={result} snapshot={snapshot} />
       <ExamplePrice
         result={result}
@@ -363,12 +376,16 @@ function SnapshotNote({ original: r, example }: Day) {
 function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const { example } = day;
   const { book, symbol, venue } = examples[example];
-  const defaults = initialSetup(example);
+  const defaults = useMemo(() => initialSetup(example), [example]);
   const [profile, select] = useState<Profile>("Balanced");
   const [draft, setDraft] = useState(defaults);
   const [active, setActive] = useState(defaults);
   const [revision, restart] = useState(0);
-  const outcomes = useMemo(() => recalculate(day, active), [day, active]);
+  const baseline = useMemo(() => recalculate(day, defaults), [day, defaults]);
+  const outcomes = useMemo(
+    () => (active === defaults ? baseline : recalculate(day, active)),
+    [day, active, baseline, defaults]
+  );
   const result = outcomes[profile];
   const fields = exampleFields(active, profile, example);
   const order = readOrder(day, draft);
@@ -410,6 +427,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       </div>
       <div className="example-workspace">
         <Readout
+          benchmark={baseline[profile]}
           example={example}
           profile={profile}
           result={result}

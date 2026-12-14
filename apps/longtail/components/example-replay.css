@@ -135,6 +135,59 @@
   flex-direction: column;
   flex: 1;
 }
+.growth-check {
+  color: #b5b5c3;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
+  margin: -5px 0 11px;
+}
+.growth-check summary {
+  color: #b6caf7;
+  padding: 4px 0;
+}
+.growth-check summary b,
+.growth-check dd {
+  color: #eeeef2;
+  font-weight: 600;
+}
+.growth-check a {
+  text-decoration: underline;
+  color: #b6caf7;
+}
+.growth-check dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 8px 0;
+  background: var(--raised);
+  border-radius: 7px;
+  padding: 10px 12px;
+}
+.growth-check dd {
+  margin: 2px 0 0;
+  font-size: 15px;
+}
+.growth-check p {
+  margin: 7px 0;
+}
+@media (max-width: 480px) {
+  .growth-check summary span {
+    display: none;
+  }
+  .growth-check summary {
+    padding: 9px 0;
+  }
+  .growth-check dl {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+  .growth-check dl > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+}
 .example-chart .pnl-plot {
   flex: 1 0 145px;
 }

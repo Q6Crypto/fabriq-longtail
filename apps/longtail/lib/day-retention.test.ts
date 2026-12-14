@@ -1,6 +1,6 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { dayRetention } from "./day-retention";
 import { dayVolume } from "./day-volume";
@@ -8,11 +8,8 @@ import { dayVolume } from "./day-volume";
 type Capture = { addr: string; slot: number; bytes: string };
 
 test("the frozen LP share matches both Whirlpool captures and the replay pool", () => {
-  const local = new URL("../docs/orca-growth.json", import.meta.url);
-  const exported = new URL("../../../docs/orca-growth.json", import.meta.url);
-  const captures: Capture[] = JSON.parse(
-    readFileSync(existsSync(local) ? local : exported, "utf8")
-  );
+  const local = new URL("./orca-day.json", import.meta.url);
+  const captures: Capture[] = JSON.parse(readFileSync(local, "utf8"));
   const day = new URL("../public/pump-day.json", import.meta.url);
   const { payload } = JSON.parse(readFileSync(day, "utf8"));
   const pool = captures.filter((r) => r.addr === payload.input.pool);
@@ -21,7 +18,7 @@ test("the frozen LP share matches both Whirlpool captures and the replay pool", 
     [dayRetention.startSlot, dayRetention.endSlot]
   );
   const { samples } = payload.snapshot;
-  ok(samples[0].chainSlot < dayRetention.startSlot);
+  equal(samples[0].chainSlot, dayRetention.startSlot);
   equal(samples.at(-1).chainSlot, dayRetention.endSlot);
   const discriminator = createHash("sha256")
     .update("account:Whirlpool")
