@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,6 +21,7 @@ import {
   pageBars,
   replaceTail,
 } from "../lib/earlier-candles";
+import { effectiveBounds, replayQuotes } from "../lib/effective-bounds";
 import { paperWindow } from "../lib/paper-chart";
 import { paperTime } from "../lib/paper-display";
 import { axisPrice } from "../lib/pool-series";
@@ -34,6 +36,7 @@ import {
 import { useSettledMinute } from "../lib/use-settled-minute";
 import { PaperChart } from "./paper-chart";
 import { mountChart, PositionAxis } from "./position-axis";
+import { createBoundsLayer } from "./vela-bounds";
 import { type RangeControls, useRangeAxis, VelaRange } from "./vela-range";
 
 const theme = {
@@ -288,6 +291,23 @@ export function VelaChart({
   const failed = status === "failed";
   const mounted = !failed && status !== "loading";
   const ready = status === interval;
+  const [layer] = useState(createBoundsLayer);
+  const quotes = useMemo(
+    () => replayQuotes(timing.snapshot),
+    [timing.snapshot]
+  );
+  const outcome =
+    ready &&
+    !timing.paper &&
+    !timing.draft &&
+    range &&
+    onRangeChange &&
+    timing.overlayResult?.pool === address
+      ? timing.overlayResult
+      : undefined;
+  useLayoutEffect(() => {
+    layer.update(effectiveBounds(quotes, outcome));
+  }, [layer, quotes, outcome]);
   const { paperPosition } = timing;
   const openedAt = paperPosition?.openedAt;
   const paperPrice = paperPosition?.entryPrice;
@@ -451,7 +471,7 @@ export function VelaChart({
             ? false
             : { intro: false, liveBar: true },
         },
-        timeline
+        { axis: timeline, layer }
       );
       series.chart = chart;
       chart.renderer.set("countdown", false);
@@ -477,7 +497,7 @@ export function VelaChart({
       series.chart = undefined;
       series.emit = undefined;
     };
-  }, [address, failed, readAxis]);
+  }, [address, failed, readAxis, layer]);
   function fit() {
     const window = paper ? paperWindow(openedAt, Date.now()) : position;
     if (!window) {

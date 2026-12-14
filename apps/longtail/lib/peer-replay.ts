@@ -11,7 +11,12 @@ import {
 } from "@fabriq/longtail-contracts/replay";
 
 type History = ReturnType<typeof restoreReplay>;
-export type PeerOutcome = PeerResult | "insufficient" | null;
+export type PeerOutcome =
+  | PeerResult
+  | "insufficient"
+  | "range-required"
+  | "missing-bin-step"
+  | null;
 export type ComparisonWindow = {
   api: string;
   run: string;
@@ -74,12 +79,20 @@ export function pricePeer(
   pool: string,
   history: History,
   edit: PositionEdit
-): PeerResult | null {
+): PeerOutcome {
   const { data, market } = history;
   const minutes = (data.history.end - data.history.start) / 60_000;
   // Bounds are USD per base token. Each replay converts them at that pool's
   // opening quote price, then snaps to the venue's own grid.
   const range = supportsRanges(market) ? edit.range : null;
+  // A full-range source provides no bounds to translate. Never let a
+  // concentrated market fall through to constant-product reserve math.
+  if (!range && supportsRanges(market)) {
+    return "range-required";
+  }
+  if (market.dex === "meteora_dlmm" && !market.binStep) {
+    return "missing-bin-step";
+  }
   try {
     const result = replay(
       { pool, minutes, range, capital: edit.capital, costUsd: edit.costUsd },
@@ -146,10 +159,25 @@ export function peerReplay(
       histories.set(pool.address, history);
       results.set(pool.address, pricePeer(pool.address, history, latest));
     }
+    loadVisible();
     if (!timer) {
       send();
     }
-    loadVisible();
+  }
+  function startPeer(pool: RankedPool) {
+    if (started.has(pool.address)) {
+      return;
+    }
+    if (!latest.range && supportsRanges(pool)) {
+      results.set(pool.address, "range-required");
+      return;
+    }
+    results.delete(pool.address);
+    if (inFlight < 2) {
+      started.add(pool.address);
+      inFlight += 1;
+      load(pool);
+    }
   }
   // Finish in-flight requests after a scope change but only start new reads
   // for the visible ranking. Overlapping pools share one history per replay.
@@ -161,21 +189,20 @@ export function peerReplay(
       latest.providerPools ??
       (latest.pairOnly && window.pairPools ? window.pairPools : window.pools);
     for (const pool of visible) {
-      if (inFlight >= 2) {
-        return;
-      }
-      if (!started.has(pool.address)) {
-        started.add(pool.address);
-        inFlight += 1;
-        load(pool);
-      }
+      startPeer(pool);
     }
   }
-  queueMicrotask(loadVisible);
+  queueMicrotask(() => {
+    loadVisible();
+    if (!signal.aborted && results.size > 0) {
+      send();
+    }
+  });
   return {
     update(edit: PositionEdit) {
       const changed =
         latest.pairOnly !== edit.pairOnly ||
+        Boolean(latest.range) !== Boolean(edit.range) ||
         latest.providerPools !== edit.providerPools;
       latest = edit;
       if (changed) {

@@ -105,7 +105,7 @@ test("the fit keeps readable candle sizes and adapts the interval for extreme wi
   equal(replayView(windowFor(43_200), "1m", 900), undefined);
 });
 
-test("the guide uses the containing UTC candle without rounding the exact run times", () => {
+test("fitting uses containing UTC candles without rounding the exact run times", () => {
   const run = windowFor(60);
   const { entry, close } = replayCandles(run, "5m");
   equal(entry, Date.UTC(2026, 11, 13, 1, 15));

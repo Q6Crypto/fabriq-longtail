@@ -1,3 +1,12 @@
+export type ImportedPosition = {
+  pool: string;
+  position: string;
+  asset: string;
+  slot: number;
+  lower: number;
+  upper: number;
+  nativeRange: PriceRange;
+};
 export type Token = {
   mint: string;
   symbol: string;

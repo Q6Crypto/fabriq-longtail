@@ -7,6 +7,7 @@ import {
 import { poolCandles, validBefore } from "./candles";
 import { hasClickhouse } from "./clickhouse";
 import { loadDiscovery, normalizeDiscovery } from "./discovery";
+import { orcaPositionResponse } from "./orca-position";
 import { paperResponse } from "./paper";
 import { comparisonResponse, simulationResponse } from "./simulation";
 import { migrate, persist, restore } from "./storage";
@@ -153,6 +154,9 @@ function handleRequest(req: Request) {
   }
   if (pathname === "/top-pools") {
     return topPoolsResponse(searchParams, snapshot);
+  }
+  if (pathname === "/orca-position") {
+    return orcaPositionResponse(searchParams, snapshot);
   }
   return fail("Unknown request", 404);
 }

@@ -83,6 +83,77 @@ const snapshot: Discovery = {
   source: "Test",
 };
 const index = marketIndex(snapshot);
+const pumpMint = "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn";
+const pumpPool = "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW";
+const similarMint = `P${pumpMint.slice(1)}`;
+const searchIndex = marketIndex({
+  ...snapshot,
+  tokens: [
+    token(similarMint, []),
+    { ...token("suffixpump", []), symbol: "CAT" },
+    { ...token("partial", []), symbol: "PUMPY" },
+    { ...token("duplicate", []), symbol: "pump" },
+    { ...token(pumpMint, []), symbol: "PUMP", name: "Pump" },
+  ],
+  pools: [
+    { ...pool, base: similarMint, address: pumpPool.toLowerCase(), volume: 99 },
+    { ...pool, base: "suffixpump", address: "cat", volume: 90 },
+    { ...pool, base: "partial", address: "pumpy", volume: 80 },
+    { ...pool, base: "duplicate", address: "other", volume: 3 },
+    { ...pool, base: pumpMint, address: "larger", volume: 9 },
+    {
+      ...pool,
+      base: pumpMint,
+      address: pumpPool,
+      dex: "orca_whirlpool",
+      volume: 1,
+    },
+  ],
+});
+
+test("Discovery ranks whole tickers above popular partial hits in either sort direction", () => {
+  const mints = (term: string, asc = false) =>
+    rowsFor(searchIndex, { ...filter, term, asc }).map((r) => r.token.mint);
+  deepEqual(mints("  PuMp "), [
+    pumpMint,
+    "duplicate",
+    similarMint,
+    "suffixpump",
+    "partial",
+  ]);
+  deepEqual(mints("pump", true), [
+    "duplicate",
+    pumpMint,
+    "partial",
+    "suffixpump",
+    similarMint,
+  ]);
+  deepEqual(mints("  "), [
+    similarMint,
+    "suffixpump",
+    "partial",
+    pumpMint,
+    "duplicate",
+  ]);
+});
+
+test("Pasted mint or pool addresses respect case, filters and ordinary pool ordering after clearing", () => {
+  const search = (term: string, venue = "") =>
+    rowsFor(searchIndex, { ...filter, term, venue });
+  equal(search(` \n${pumpMint}\t`)[0].token.mint, pumpMint);
+  equal(search(similarMint)[0].token.mint, similarMint);
+  const [row] = search(` ${pumpPool} `);
+  equal(row.token.mint, pumpMint);
+  equal(row.pools[0].address, pumpPool);
+  equal(row.volume, 10);
+  equal(row.size, 2);
+  equal(search("PUMP")[0].pools[0].address, "larger");
+  equal(
+    search(pumpPool, "meteora_dlmm").some((r) => r.token.mint === pumpMint),
+    false
+  );
+});
+
 test("Discovery labels the indexed spacing in native units for each venue", () => {
   deepEqual(poolSpacing({ dex: "meteora_dlmm", binStep: 25 }), {
     label: "Bin step",

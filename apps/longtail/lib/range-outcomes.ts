@@ -1,4 +1,4 @@
-import type { SimulationResult } from "@fabriq/longtail-contracts";
+import { maxCapital, type SimulationResult } from "@fabriq/longtail-contracts";
 import { openPosition, value } from "@fabriq/longtail-contracts/position";
 import {
   type ReplaySnapshot,
@@ -7,7 +7,11 @@ import {
 } from "@fabriq/longtail-contracts/replay";
 import { profiles, type Recommendations } from "./range-recommendations";
 
-export function edgeScenario(r: SimulationResult, snapshot: ReplaySnapshot) {
+export function edgeScenario(
+  r: SimulationResult,
+  snapshot: ReplaySnapshot,
+  shock?: number
+) {
   const { entryQuoteUsd: quote, range } = r;
   if (!range) {
     return;
@@ -30,7 +34,40 @@ export function edgeScenario(r: SimulationResult, snapshot: ReplaySnapshot) {
   return {
     low: mark(position.effective.low),
     high: mark(position.effective.high),
+    adverse:
+      shock && shock < 1 && shock > 0
+        ? mark((r.entryPrice / quote) * (1 - shock))
+        : undefined,
   };
+}
+
+// Without fee income the inventory scales linearly at a fixed price.
+// The flat transaction overhead does not scale with capital.
+export function stressSize({
+  budget,
+  adverse,
+  capital,
+  fixed,
+  costUsd,
+}: {
+  budget: number;
+  adverse: number;
+  capital: number;
+  fixed: number;
+  costUsd: number;
+}) {
+  const lossRate = (-adverse - fixed) / capital;
+  if (!(budget > fixed && Number.isFinite(budget) && lossRate > 1e-10)) {
+    return;
+  }
+  const amount =
+    Math.floor(Math.min(maxCapital, (budget - fixed) / lossRate) * 100) / 100;
+  if (
+    amount >= 0.01 &&
+    amount >= fixed + ((costUsd - fixed) * amount) / capital
+  ) {
+    return amount;
+  }
 }
 
 export function profileOutcomes(

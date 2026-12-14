@@ -71,6 +71,30 @@ function terms(range: PriceRange | null = null, dex = "raydium_cpmm") {
   }
   return draft;
 }
+test("paper P&L deducts the chosen round-trip cost once across settlement, close and reload", () => {
+  const draft = paperDraft(chart(), {
+    pool: "pool",
+    capital: 1000,
+    range: null,
+    minutes: 1,
+    costUsd: 2.5,
+  });
+  ok(typeof draft !== "string");
+  const record = startPaper(draft, start, "budget");
+  const opened = paperView(record, {}, start);
+  near(opened.pnl, -2.5);
+  const adjusted = settlePaper(record, page());
+  const marked = paperView(adjusted, {}, start + 2 * minute);
+  near(marked.pnl, marked.fees - 2.5);
+  const saved = closePaper(adjusted, marked, start + 2 * minute);
+  const restored = paperView(
+    JSON.parse(JSON.stringify(saved)),
+    {},
+    start + 24 * minute
+  );
+  near(restored.pnl, marked.pnl);
+  equal(restored.costUsd, 2.5);
+});
 function page(from = start, minutes = 2): PaperHistory {
   const rows: PaperHistory["rows"] = Array.from({ length: minutes }, (_, i) => [
     from + i * minute,

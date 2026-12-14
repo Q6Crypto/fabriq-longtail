@@ -1,9 +1,14 @@
 import { deepEqual, equal, notEqual, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
-import type { RankedPool } from "@fabriq/longtail-contracts";
+import type { PeerResult, RankedPool } from "@fabriq/longtail-contracts";
 import { restoreReplay } from "@fabriq/longtail-contracts/replay";
-import { type PeerUpdate, peerReplay, pricePeer } from "./peer-replay";
+import {
+  type PeerOutcome,
+  type PeerUpdate,
+  peerReplay,
+  pricePeer,
+} from "./peer-replay";
 
 const end = 1_800_000_060_000;
 const start = end - 60_000;
@@ -36,24 +41,114 @@ const markets: RankedPool[] = ["orca_whirlpool", "raydium_cpmm", "missing"].map(
 );
 const batch = { api: "", run: "test", pools: markets, start, end };
 
+function assertPriced(row?: PeerOutcome): asserts row is PeerResult {
+  ok(row && typeof row === "object");
+}
+
 test("peer prices use USD bounds with that pool's own quote and liquidity model", () => {
   const concentrated = history("orca_whirlpool");
   const ranged = pricePeer("orca", concentrated, input);
   const full = pricePeer("amm", history("raydium_cpmm"), input);
-  ok(ranged && full);
+  assertPriced(ranged);
+  assertPriced(full);
   deepEqual(ranged.effectiveRange, input.range);
   equal(full.effectiveRange, null);
   equal(full.inRange, 1);
   equal(ranged.maxDrawdown, 0);
   const costly = pricePeer("orca", concentrated, { ...input, costUsd: 50 });
-  ok(costly && costly.pnl < 0);
+  assertPriced(costly);
+  ok(costly.pnl < 0);
   ok(Math.abs(costly.maxDrawdown + costly.pnl / input.capital) < 1e-8);
   ok(ranged.inRange < full.inRange && ranged.inRange > 0);
   notEqual(ranged.impermanentLoss, full.impermanentLoss);
   equal(
-    pricePeer("orca", concentrated, { ...input, range: null })?.effectiveRange,
-    null
+    pricePeer("orca", concentrated, { ...input, range: null }),
+    "range-required"
   );
+  concentrated.market.binStep = 32_768;
+  const splash = pricePeer("splash", concentrated, { ...input, range: null });
+  assertPriced(splash);
+  equal(splash.effectiveRange, null);
+});
+
+test("a missing range cannot turn an empty DLMM bin into positive reserve-based fees", () => {
+  const dlmm = history("meteora_dlmm");
+  dlmm.market.binStep = 10;
+  dlmm.data.helius.samples = dlmm.data.history.points.map(
+    ({ slot, price }) => ({
+      slot,
+      price,
+      liquidity: null,
+      binValue: 0,
+    })
+  );
+  dlmm.data.helius.requested = 2;
+  dlmm.data.helius.status = "complete";
+  equal(pricePeer("dlmm", dlmm, { ...input, range: null }), "range-required");
+  const bounded = pricePeer("dlmm", dlmm, input);
+  assertPriced(bounded);
+  equal(bounded.fees, 0);
+  equal(bounded.helius.zeroDepthSamples, 2);
+  equal(bounded.coverage.tvlFeeShare, 0);
+  ok(bounded.coverage.missingFeesUsd > 0);
+  dlmm.market.binStep = undefined;
+  equal(pricePeer("dlmm", dlmm, input), "missing-bin-step");
+});
+
+test("full-range comparisons skip incompatible reads, price valid peers and recover if bounds arrive", async () => {
+  const dlmm = {
+    ...markets[0],
+    address: "dlmm",
+    dex: "meteora_dlmm",
+    binStep: 10,
+  };
+  const rangeOnly = [dlmm, markets[0]];
+  const seen: string[] = [];
+  const noRange = { ...input, pairOnly: true, range: null };
+  const first = Promise.withResolvers<PeerUpdate>();
+  const all = Promise.withResolvers<PeerUpdate>();
+  const bounded = Promise.withResolvers<PeerUpdate>();
+  const session = peerReplay(
+    { ...batch, pairPools: rangeOnly, pools: [...rangeOnly, markets[1]] },
+    noRange,
+    (update) => {
+      first.resolve(update);
+      if (update.peers.has("raydium_cpmm")) {
+        all.resolve(update);
+      }
+      if (
+        typeof update.peers.get("dlmm") === "object" &&
+        typeof update.peers.get("orca_whirlpool") === "object"
+      ) {
+        bounded.resolve(update);
+      }
+    },
+    (_request, pool) => {
+      seen.push(pool.dex);
+      const snapshot = history(pool.dex);
+      snapshot.market.binStep = pool.binStep;
+      return Promise.resolve(snapshot);
+    }
+  );
+  try {
+    const skipped = await first.promise;
+    deepEqual(seen, []);
+    deepEqual(
+      [...skipped.peers.values()],
+      ["range-required", "range-required"]
+    );
+    session.update({ ...noRange, pairOnly: false });
+    const valid = await all.promise;
+    assertPriced(valid.peers.get("raydium_cpmm"));
+    deepEqual(seen, ["raydium_cpmm"]);
+    session.update(input);
+    const results = await bounded.promise;
+    assertPriced(results.peers.get("dlmm"));
+    assertPriced(results.peers.get("orca_whirlpool"));
+    deepEqual(seen, ["raydium_cpmm", "meteora_dlmm", "orca_whirlpool"]);
+  } finally {
+    session.dispose();
+  }
 });
 
 test("peer edits reuse each history and keep missing rows in place", async () => {
@@ -85,9 +180,9 @@ test("peer edits reuse each history and keep missing rows in place", async () =>
     const full = after.peers.get("raydium_cpmm");
     const previous = before.peers.get("orca_whirlpool");
     const current = after.peers.get("orca_whirlpool");
-    ok(full && full !== "insufficient");
-    ok(previous && previous !== "insufficient");
-    ok(current && current !== "insufficient");
+    assertPriced(full);
+    assertPriced(previous);
+    assertPriced(current);
     equal(full.effectiveRange, null);
     deepEqual(current.effectiveRange, after.range);
     notEqual(previous.pnl, current.pnl);
@@ -150,9 +245,8 @@ test("switching scope loads only new visible pools and reuses the shared history
     const before = (await pair.promise).peers.get(common.address);
     session.update({ ...input, costUsd: 5, pairOnly: true });
     const after = (await edited.promise).peers.get(common.address);
-    ok(
-      before && before !== "insufficient" && after && after !== "insufficient"
-    );
+    assertPriced(before);
+    assertPriced(after);
     ok(Math.abs(before.pnl - after.pnl - 5) < 1e-8);
     equal(before.fees, after.fees);
     deepEqual(seen, [

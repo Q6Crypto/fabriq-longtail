@@ -7,6 +7,7 @@ import { edgeScenario, profileOutcomes } from "../lib/range-outcomes";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
 import { matchingPreset } from "../lib/replay-evidence";
 import { duration } from "../lib/simulation";
+import { type SizingProps, StressSizing } from "./stress-sizing";
 import "./range-outcomes.css";
 
 type Props = { result: SimulationResult; snapshot?: ReplaySnapshot };
@@ -17,17 +18,20 @@ export function ReplayRisk({
   result: r,
   snapshot,
   book,
-}: Props & { book?: Recommendations }) {
+  fields,
+  resize,
+}: Props & SizingProps & { book?: Recommendations }) {
   const preset = matchingPreset(r, book);
   const custom = r.range
     ? "Custom range · may reflect hindsight"
     : "Full range";
-  const edges = snapshot && edgeScenario(r, snapshot);
+  const edges = snapshot && edgeScenario(r, snapshot, book?.closeDrawdown);
   const source = preset
-    ? `${preset.source} · ${preset.matchingProfile} set before entry`
+    ? `${preset.source} · ${preset.matchingProfile} based on pre-entry candles`
     : custom;
   const vsHold = r.finalValue - r.holdValue;
   const stress = vsHold - r.fees / 2;
+  const marginBps = Math.abs(vsHold / r.capital) * 10_000;
   return (
     <div className="risk-block">
       <div className="risk-grid">
@@ -74,9 +78,24 @@ export function ReplayRisk({
         )}
       </div>
       <div className="risk-note">
+        {marginBps <= 1 && (
+          <strong className="sim-warning">
+            Within 1 bp of holding · {marginBps.toFixed(2)} bps separates the
+            two.{" "}
+          </strong>
+        )}
         {source} · Fees assume sampled depth and uniform movement within each
         minute.
       </div>
+      {book !== undefined && edges?.adverse !== undefined && (
+        <StressSizing
+          adverse={edges.adverse}
+          book={book}
+          fields={fields}
+          resize={resize}
+          result={r}
+        />
+      )}
     </div>
   );
 }

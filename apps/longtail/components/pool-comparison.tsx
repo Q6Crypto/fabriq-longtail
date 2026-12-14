@@ -209,6 +209,12 @@ function FeeNote({
   );
 }
 
+const unavailableReasons: Record<Extract<PeerOutcome, string>, string> = {
+  insufficient: "Insufficient history",
+  "range-required": "Requires a price range",
+  "missing-bin-step": "Missing bin step",
+};
+
 function PoolReturns({
   capital,
   outcome,
@@ -216,11 +222,10 @@ function PoolReturns({
   capital: number;
   outcome?: PeerOutcome;
 }) {
-  if (!outcome || outcome === "insufficient") {
-    const unavailable =
-      outcome === "insufficient"
-        ? "Insufficient history"
-        : "Replay unavailable";
+  if (!outcome || typeof outcome === "string") {
+    const unavailable = outcome
+      ? unavailableReasons[outcome]
+      : "Replay unavailable";
     const status = outcome === undefined ? "Simulating…" : unavailable;
     return (
       <>
@@ -401,6 +406,10 @@ function ComparisonHeading({
       {provider !== undefined && (
         <ProviderDetails ranked={ranked} ranking={provider} restore={restore} />
       )}
+      <small>
+        Rankings use today’s pools and activity. Pools that closed or were
+        delisted after entry may be missing (survivorship bias).
+      </small>
       {Boolean(mixedQuotes) && (
         <small className="sim-warning">
           Different quote tokens change your exposure and the holding benchmark.

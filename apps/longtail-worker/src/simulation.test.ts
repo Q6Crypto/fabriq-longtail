@@ -71,6 +71,17 @@ test("a custom range on a full-range pool is rejected before any history reads",
     snapshot("orca_whirlpool", 32_896)
   );
   expect(orca.status).toBe(400);
+  expect(
+    (await simulationResponse(params, snapshot("meteora_dlmm"))).status
+  ).toBe(400);
+  const unbounded = new URLSearchParams({
+    pool: address,
+    minutes: "60",
+    capital: "1000",
+  });
+  expect(
+    (await simulationResponse(unbounded, snapshot("meteora_dlmm", 10))).status
+  ).toBe(400);
   expect(fab).not.toHaveBeenCalled();
   expect(helius).not.toHaveBeenCalled();
 

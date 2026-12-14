@@ -153,6 +153,9 @@ export function parseSimulation(
   if (!(capital >= 0.01 && capital <= maxCapital)) {
     return "Enter a deposit between $0.01 and $100 million.";
   }
+  if (market.dex === "meteora_dlmm" && !market.binStep) {
+    return "Waiting for the DLMM bin step.";
+  }
   if (range && !validRange(range)) {
     return "Enter positive prices with the upper price above the lower price.";
   }

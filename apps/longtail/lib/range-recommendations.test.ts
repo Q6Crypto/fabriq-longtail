@@ -2,6 +2,7 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import type { Candle, PoolCandles } from "@fabriq/longtail-contracts";
 import {
+  closeDrawdown,
   profiles,
   recommendationCutoff,
   recommendationWindow,
@@ -36,6 +37,14 @@ function page(bars: Candle[]): PoolCandles {
 }
 
 const hour = Array.from({ length: 12 }, (_, i) => candle(i + 1));
+
+test("stress decline compares closes with earlier peaks, not later highs or intrabar wicks", () => {
+  equal(
+    closeDrawdown([{ close: 10 }, { close: 8 }, { close: 24 }, { close: 18 }]),
+    0.25
+  );
+  equal(closeDrawdown([{ close: 5 }, { close: 12 }]), 0);
+});
 
 test("adaptive horizons use complete bars from one page for each holding period", () => {
   for (const [minutes, resolution, windowMinutes] of [

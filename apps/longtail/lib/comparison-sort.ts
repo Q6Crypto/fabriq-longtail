@@ -60,7 +60,7 @@ function metric(
   if (key === "volume" || key === "tvl") {
     return pool[key];
   }
-  if (!outcome || outcome === "insufficient") {
+  if (!outcome || typeof outcome === "string") {
     return null;
   }
   if (key === "vsHold") {

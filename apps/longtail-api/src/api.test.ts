@@ -139,7 +139,14 @@ test("Pool and chart parameters validate the exact market, format and interval",
 });
 
 test("Discovery, charts, the live feed and health only accept reads and preflights", () => {
-  for (const path of ["/v1/discovery", "/v1/candles", "/v1/live", "/health"]) {
+  for (const path of [
+    "/v1/discovery",
+    "/v1/candles",
+    "/v1/live",
+    "/health",
+    "/v1/orca-position",
+    "/v1/top-pools",
+  ]) {
     expect(publicRoute(path, "GET")).toBe(path);
     expect(publicRoute(path, "OPTIONS")).toBe(path);
     expect(publicRoute(path, "POST")).toBeNull();

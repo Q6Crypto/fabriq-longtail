@@ -1,4 +1,4 @@
-import type { Pool } from "@fabriq/longtail-contracts";
+import type { Pool, TokenTopPools } from "@fabriq/longtail-contracts";
 import {
   ArrowDown,
   ArrowUp,
@@ -38,7 +38,9 @@ import {
   tone,
   usd,
 } from "../lib/data";
+import { type DiscoveryChoice, rankedChoices } from "../lib/discovery-ranking";
 import { CopyMint, Favorite, Mark, Spark, Venue } from "./common";
+import { DiscoveryRanking, useDiscoveryRanking } from "./discovery-ranking";
 
 const icons: Record<string, typeof BarChart3> = {
   all: LayoutGrid,
@@ -88,7 +90,9 @@ type DiscoveryView = {
 };
 
 // One return trip in the current tab. A direct visit starts with clean filters.
-let returnView: (DiscoveryView & { pool: string; quote: string }) | undefined;
+let returnView:
+  | (DiscoveryView & { pool: string; quote: string; ranking?: TokenTopPools })
+  | undefined;
 
 function PoolList({
   row,
@@ -100,11 +104,23 @@ function PoolList({
   view: DiscoveryView;
 }) {
   const [quote, setQuote] = useState(returnView?.quote ?? "");
+  const [ranked, setRanked] = useState(Boolean(returnView?.ranking));
+  const provider = useDiscoveryRanking(
+    row.pools[0].address,
+    row.token.mint,
+    returnView?.ranking
+  );
   const quotes = [...new Set(row.pools.map((p) => p.quote))];
   const currentQuote = quotes.includes(quote) ? quote : "";
   const pools = row.pools.filter(
     (p) => !currentQuote || p.quote === currentQuote
   );
+  const matches = rankedChoices(pools, provider.ranking);
+  const showRanks = ranked && matches.length > 0;
+  const savedRanking = showRanks ? (provider.ranking ?? undefined) : undefined;
+  const choices: DiscoveryChoice[] = showRanks
+    ? matches
+    : pools.map((pool) => ({ pool }));
   return (
     <div className="pool-list">
       <div className="pool-label">
@@ -125,8 +141,15 @@ function PoolList({
           </select>
         )}
       </div>
-      <div className="choices">
-        {pools.map((p) => (
+      <DiscoveryRanking
+        {...provider}
+        choose={setRanked}
+        count={pools.length}
+        matches={matches.length}
+        ranked={showRanks}
+      />
+      <div className="choices" key={`${currentQuote}:${showRanks}`}>
+        {choices.map(({ pool: p, stats }) => (
           <div className="choice" key={p.address}>
             <div className="choice-name">
               <Venue name={p.dex} />
@@ -140,6 +163,7 @@ function PoolList({
                         ...view,
                         pool: p.address,
                         quote: currentQuote,
+                        ranking: savedRanking,
                       };
                     }}
                     prefetch={false}
@@ -151,19 +175,28 @@ function PoolList({
                 <small>
                   {dex(p.dex)} · {feeRate(p.feeBps)}
                 </small>
+                {stats !== undefined && (
+                  <small className="provider-rank">
+                    {provider.ranking?.source} #{stats.providerRank}
+                  </small>
+                )}
               </div>
             </div>
             <PoolAddress pool={p} />
-            <div>
+            <div className="provider-price">
               <small>Liquidity</small>
-              {usd(p.tvl, true)}
+              {usd(stats ? stats.tvl : p.tvl, true)}
+              {stats !== undefined && <small>Fabriq {usd(p.tvl, true)}</small>}
             </div>
-            <div>
+            <div className="provider-price">
               <small>24h volume</small>
-              {usd(p.volume, true)}
+              {usd(stats ? stats.volume : p.volume, true)}
+              {stats !== undefined && (
+                <small>Fabriq {usd(p.volume, true)}</small>
+              )}
             </div>
             <div>
-              <small>LP fees</small>
+              <small>{stats ? "Fabriq LP fees" : "LP fees"}</small>
               {usd(p.fees, true)}
             </div>
           </div>
@@ -481,8 +514,11 @@ export function DiscoveryPanel(props: Props) {
             <Search size={17} />
             <input
               aria-label="Search token, mint or pool"
+              autoCapitalize="none"
+              autoCorrect="off"
               onChange={(e) => change({ term: e.target.value })}
               placeholder="Search token, mint or pool"
+              spellCheck={false}
               type="search"
               value={filter.term}
             />

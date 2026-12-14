@@ -1,0 +1,46 @@
+.orca-import {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.orca-import summary {
+  color: #c4c4d0;
+  cursor: pointer;
+}
+.orca-import summary:hover,
+.orca-import a {
+  color: var(--orange);
+}
+.orca-import p {
+  margin: 7px 0;
+}
+.orca-import div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.orca-import input {
+  min-width: 0;
+  flex: 1;
+  background: #111116;
+  color: white;
+}
+.orca-import input,
+.orca-import button {
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.orca-import button {
+  color: var(--orange);
+  border-color: #ff721c4f;
+  background: #ff721c12;
+}
+.orca-import button:disabled {
+  opacity: 0.55;
+}
+.orca-import [role="alert"] {
+  color: var(--red);
+}

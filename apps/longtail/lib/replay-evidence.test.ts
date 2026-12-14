@@ -7,7 +7,7 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
-import { edgeScenario, profileOutcomes } from "./range-outcomes";
+import { edgeScenario, profileOutcomes, stressSize } from "./range-outcomes";
 import type { Recommendations } from "./range-recommendations";
 import { createReplayEvidence, verifyReplayEvidence } from "./replay-evidence";
 import { readSetup, setupPath } from "./shared-setup";
@@ -23,6 +23,7 @@ const checksumError = /SHA-256/;
 const resultError = /differ/;
 const windowError = /do not match/;
 const book: Recommendations = {
+  closeDrawdown: 0.12,
   source: "CoinGecko",
   interval: "1m",
   windowMinutes: 180,
@@ -110,6 +111,34 @@ test("compare pre-entry profiles on the same snapshot and stress each effective 
     0
   );
   equal(edgeScenario(fixture(true).result, snapshot), undefined);
+});
+
+test("risk budget reprices with fixed costs and variable friction and floors to a cent", () => {
+  const { result, snapshot } = fixture();
+  const shock = 0.12;
+  const adverse = edgeScenario(result, snapshot, shock)?.adverse;
+  ok(adverse !== undefined);
+  const spec = {
+    budget: 27.5,
+    capital: 1000,
+    fixed: 0.25,
+    costUsd: 1.25,
+    adverse,
+  };
+  const size = stressSize(spec);
+  ok(size);
+  const loss = (capital: number) =>
+    -(
+      edgeScenario(
+        { ...result, capital, costUsd: 0.25 + capital * 0.001 },
+        snapshot,
+        shock
+      )?.adverse ?? 0
+    );
+  ok(loss(size) <= spec.budget);
+  ok(loss(size + 0.01) > spec.budget);
+  equal(stressSize({ ...spec, budget: 0.25 }), undefined);
+  equal(stressSize({ ...spec, adverse: -0.25 }), undefined);
 });
 
 test("shared setups round trip both cost inputs, timestamps and range rules", () => {

@@ -1,5 +1,6 @@
 "use client";
-import { RefreshCw } from "lucide-react";
+import { CirclePlay, RefreshCw } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { marketIndex, time } from "../lib/data";
 import { useMarket } from "../lib/use-market";
@@ -67,6 +68,14 @@ export function Longtail() {
         <div className="wrap nav">
           <Brand />
           <div className="connection">
+            <Link
+              className="portfolio-link discovery-replay"
+              href="/example"
+              title="Try a replay"
+            >
+              <CirclePlay aria-hidden size={15} />
+              Try a replay
+            </Link>
             <PortfolioLink />
             <span
               className={`live ${status === "Live" ? "on" : ""}`}

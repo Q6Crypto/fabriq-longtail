@@ -24,6 +24,7 @@ type Terms = {
   dex: string;
   binStep?: number;
   capital: number;
+  costUsd?: number;
   range: PriceRange | null;
   entry: Mark;
 };
@@ -60,6 +61,7 @@ export type PaperView = Valuation &
     | "quote"
     | "dex"
     | "capital"
+    | "costUsd"
     | "openedAt"
     | "closedAt"
     | "range"
@@ -155,6 +157,7 @@ export function paperDraft(
     dex: market.dex,
     binStep: market.binStep,
     capital: input.capital,
+    costUsd: input.costUsd,
     range: input.range,
     entry,
   };
@@ -295,7 +298,7 @@ function valuation(
       ? (((mark.fees ?? 0) * elapsed) / 86_400_000) * share(principal, mark.tvl)
       : 0;
   const fees = record.earned + provisional;
-  const total = principal + fees;
+  const total = principal + fees - (record.costUsd ?? 0);
   return {
     price: mark.price,
     quoteUsd: mark.quoteUsd,
@@ -334,6 +337,7 @@ export function paperView(
     quote,
     dex,
     capital,
+    costUsd: record.costUsd,
     openedAt,
     closedAt,
     entryPrice: entry.price,

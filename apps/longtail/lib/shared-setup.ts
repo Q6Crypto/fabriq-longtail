@@ -37,7 +37,8 @@ export function readSetup(
     swapBps: String(Number(params.get("bps") ?? 0)),
     lookback: splitLookback(order.minutes),
   };
-  if (roundTripCost(fields) !== (order.costUsd ?? 0)) {
+  const cost = roundTripCost(fields);
+  if (cost === undefined || Math.abs(cost - (order.costUsd ?? 0)) > 1e-9) {
     return;
   }
   return { fields, end: order.end };

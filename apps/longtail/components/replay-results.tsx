@@ -113,9 +113,11 @@ function PositionDetails({
 }
 
 export function ReplaySummary({
+  overlay,
   result,
   updating,
 }: {
+  overlay: boolean;
   result: SimulationResult;
   updating: boolean;
 }) {
@@ -129,6 +131,14 @@ export function ReplaySummary({
   return (
     <div className="replay-summary">
       <Delta label="Net P&L" value={result.pnl} />
+      {Boolean(overlay) && (
+        <span
+          className="native-key"
+          title="The solid USD bounds move with the quote token. Dashed lines show requested entry prices."
+        >
+          Effective USD range
+        </span>
+      )}
       <Delta label="LP fees" value={result.fees} />
       <Delta label="IL" value={result.impermanentLoss} />
       <div>
@@ -140,6 +150,7 @@ export function ReplaySummary({
 }
 
 export function ReplayResults({
+  resize,
   fields,
   book,
   choose,
@@ -151,6 +162,7 @@ export function ReplayResults({
 }: {
   book?: Recommendations;
   fields: FormValues;
+  resize: (capital: string) => void;
   choose: (name: Profile) => void;
   snapshot?: ReplaySnapshot;
   data: PoolChart;
@@ -211,7 +223,13 @@ export function ReplayResults({
         </div>
       </div>
       {Number.isFinite(r.maxDrawdown) && (
-        <ReplayRisk book={book} result={r} snapshot={snapshot} />
+        <ReplayRisk
+          book={book}
+          fields={fields}
+          resize={resize}
+          result={r}
+          snapshot={snapshot}
+        />
       )}
       <PnlChart points={r.pnlSeries} />
       <div className="position-times">

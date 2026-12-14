@@ -126,7 +126,7 @@ test("each numeric column compares the selected pool with its peers in both dire
 });
 
 test("missing liquidity and unfinished or unavailable replays stay last, with stable ties", () => {
-  const missing = ["waiting", "failed", "short"];
+  const missing = ["waiting", "failed", "short", "unsupported", "missing-bin"];
   const rows = [
     ...missing.map((address) => ({ ...current, address, tvl: null })),
     ...pools,
@@ -134,6 +134,8 @@ test("missing liquidity and unfinished or unavailable replays stay last, with st
   const outcomes = new Map(peers);
   outcomes.set("failed", null);
   outcomes.set("short", "insufficient");
+  outcomes.set("unsupported", "range-required");
+  outcomes.set("missing-bin", "missing-bin-step");
   for (const direction of ["ascending", "descending"] as const) {
     for (const key of ["pnl", "tvl", "maxDrawdown"] as const) {
       const sorted = sortPools(rows, { key, direction }, result, outcomes);
@@ -142,6 +144,9 @@ test("missing liquidity and unfinished or unavailable replays stay last, with st
         missing
       );
     }
-    deepEqual(order({ key: "volume", direction }, rows.slice(0, 3)), missing);
+    deepEqual(
+      order({ key: "volume", direction }, rows.slice(0, missing.length)),
+      missing
+    );
   }
 });

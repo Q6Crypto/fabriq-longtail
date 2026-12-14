@@ -18,9 +18,9 @@ import {
 import {
   previewClock,
   type ReplayWindow,
-  replayCandles,
   timeLabels,
 } from "../lib/replay-window";
+import type { createBoundsLayer } from "./vela-bounds";
 import "./position-axis.css";
 
 type VelaModule = typeof import("@luxalgo/vela");
@@ -56,16 +56,23 @@ export function mountChart(
   vela: VelaModule,
   container: HTMLDivElement,
   options: VelaOptions,
-  axis: RefObject<HTMLDivElement | null>
+  {
+    axis,
+    layer,
+  }: {
+    axis: RefObject<HTMLDivElement | null>;
+    layer: ReturnType<typeof createBoundsLayer>;
+  }
 ): Vela {
   const id = "longtail-position-axis";
   vela.registerRendererLayer({
     id,
     create: () => ({
-      mount() {
-        // The labels live in the accessible time strip below Vela's canvas.
-      },
-      render({ coords }) {
+      mount: layer.mount,
+      destroy: layer.destroy,
+      render(frame) {
+        layer.render(frame);
+        const { coords } = frame;
         const element = axis.current;
         if (element && coords.width && coords.barCount) {
           scales.set(element, coords);
@@ -268,9 +275,10 @@ const instructions =
   "Drag or use ← → for one minute · Shift + ← → for one candle";
 
 export function PositionAxis(props: Props) {
-  const { ref, interval, run, fit } = props;
+  const { ref, run, fit } = props;
   const handle = useWindowHandles(props);
-  const { entry, close } = replayCandles(run, interval);
+  // Match the exact ends of the historical range, even between candles.
+  const { start: entry, end: close } = run;
   // Vela can redraw the bottom markers without repainting the candle layer.
   // Move the guides before the browser paints each new selection as well.
   useLayoutEffect(() => {

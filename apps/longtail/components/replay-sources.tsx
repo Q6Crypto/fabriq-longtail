@@ -1,13 +1,23 @@
-import type { PoolChart, SimulationResult } from "@fabriq/longtail-contracts";
+import type {
+  ChartInterval,
+  PoolCandles,
+  PoolChart,
+  SimulationResult,
+} from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { ChevronDown, ExternalLink } from "lucide-react";
-import { useEffect, useState } from "react";
-import { pct, short, shortUtcTime, time } from "../lib/data";
+import { useEffect, useMemo, useState } from "react";
+import { pct, short, shortUtcTime, time, usd } from "../lib/data";
+import { money } from "../lib/pnl-plot";
 import {
+  alternateMark,
   checkPrice,
+  checkWindow,
+  diagnosticWindow,
   endpointClose,
   type Reference,
   sampleLedger,
+  type WindowCheck,
 } from "../lib/replay-sources";
 import { getHistory } from "../lib/use-pool-chart";
 import "./replay-sources.css";
@@ -24,24 +34,75 @@ type Check = {
   reference?: Reference;
 };
 
-function useReference(pool: string, base: string, at: number) {
-  const key = `${pool}/${base}/${at}`;
-  const [saved, save] = useState<{ key: string; reference: Reference }>();
+function usePage(
+  pool: string,
+  interval: ChartInterval,
+  before: number | undefined,
+  delay: number
+) {
+  const key = `${pool}/${interval}/${before}`;
+  const [saved, save] = useState<{ key: string; page: PoolCandles | null }>();
   useEffect(() => {
+    if (before === undefined) {
+      return;
+    }
     const controller = new AbortController();
     const { signal } = controller;
-    queueMicrotask(async () => {
-      if (signal.aborted) {
-        return;
-      }
-      const page = await getHistory(pool, "1m", signal, at).catch(() => null);
+    const timer = setTimeout(async () => {
+      const page = await getHistory(pool, interval, signal, before).catch(
+        () => null
+      );
       if (!signal.aborted) {
-        save({ key, reference: endpointClose(page, { pool, base, at }) });
+        save({ key, page });
       }
-    });
-    return () => controller.abort();
-  }, [pool, base, at, key]);
-  return saved?.key === key ? saved.reference : undefined;
+    }, delay);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [pool, interval, before, delay, key]);
+  return saved?.key === key ? saved.page : undefined;
+}
+
+function useSourceChecks({ result, data, snapshot }: Props) {
+  const { start, end, pool } = result;
+  const { base } = data;
+  const { dex, feeBps } = data.market;
+  const { interval, until, expected } = diagnosticWindow(start, end);
+  const single = interval === "1m";
+  const includesEntry = single && expected < 400;
+  const last = usePage(pool, "1m", end, 70);
+  const first = usePage(pool, "1m", includesEntry ? undefined : start, 160);
+  const wider = usePage(
+    pool,
+    interval,
+    single || !snapshot ? undefined : until,
+    320
+  );
+  const page = single ? last : wider;
+  const opening = includesEntry ? last : first;
+  const entry =
+    opening === undefined
+      ? undefined
+      : endpointClose(opening, { pool, base, at: start });
+  const exit =
+    last === undefined
+      ? undefined
+      : endpointClose(last, { pool, base, at: end });
+  const audit = useMemo(() => {
+    if (!snapshot) {
+      return null;
+    }
+    if (page !== undefined) {
+      return checkWindow(
+        page,
+        snapshot,
+        { address: pool, base, dex, feeBps },
+        { start, end }
+      );
+    }
+  }, [snapshot, page, pool, base, dex, feeBps, start, end]);
+  return { entry, exit, audit };
 }
 
 function Summary({ label, replay, reference }: Check) {
@@ -79,6 +140,77 @@ function PriceRow({ label, at, replay, reference }: Check) {
           : "—"}
       </td>
     </tr>
+  );
+}
+
+function WindowSummary({ audit }: { audit?: WindowCheck }) {
+  if (!audit) {
+    return (
+      <span>{audit === null ? "Window unavailable" : "Checking window…"}</span>
+    );
+  }
+  const { largest, interval, traded, expected, flagged } = audit;
+  return (
+    <span className={flagged || traded < expected ? "sim-warning" : ""}>
+      {traded}/{expected} {interval} closes
+      {largest ? ` · Max gap ${usd(Math.abs(largest.delta))}` : ""}
+    </span>
+  );
+}
+
+function WindowDetails({ audit }: { audit: NonNullable<WindowCheck> }) {
+  const {
+    first,
+    until,
+    interval,
+    source,
+    expected,
+    covered,
+    flagged,
+    traded,
+    fees,
+  } = audit;
+  return (
+    <div className="audit-window">
+      <strong>
+        Pool activity · {shortUtcTime(first)} – {shortUtcTime(until)} UTC
+      </strong>
+      <p>
+        {traded} of {expected} full {interval} closes compared with Fabriq USD
+        marks. {flagged} over 1% · {expected - covered} missing ·{" "}
+        {covered - traded} without trades.
+        {audit.estimated === true &&
+          " Some Fabriq marks were estimated or carried forward."}
+      </p>
+      {typeof fees === "string" ? (
+        <p>Gross fee estimate withheld · {fees}.</p>
+      ) : (
+        <>
+          <dl>
+            <div>
+              <dt>{source} volume</dt>
+              <dd>{usd(audit.volume)}</dd>
+            </div>
+            <div>
+              <dt>Estimated gross fees</dt>
+              <dd>{usd(fees.gross)}</dd>
+            </div>
+            <div>
+              <dt>Fabriq pool LP fees</dt>
+              <dd>{usd(fees.lpFees)}</dd>
+            </div>
+          </dl>
+          <p>
+            Gross estimate uses {source} volume × today’s{" "}
+            {number(fees.feeBps / 100)}% rate, held flat before protocol cuts.{" "}
+            Fabriq measures fees for all LPs over the same candles. Rates may
+            have changed.
+            {audit.hourly === true &&
+              " Older hourly fees are allocated across minutes."}
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -148,13 +280,14 @@ function SolanaLedger({ snapshot, result, data }: Props) {
 
 export function ReplaySources(props: Props) {
   const { result: r, data } = props;
-  const entry = useReference(r.pool, data.base, r.start);
-  const exit = useReference(r.pool, data.base, r.end);
+  const { entry, exit, audit } = useSourceChecks(props);
+  const gap = audit?.largest;
+  const mark = alternateMark(r, exit);
   const checks = [
     { label: "Entry", at: r.start, replay: r.entryPrice, reference: entry },
     { label: "Exit", at: r.end, replay: r.exitPrice, reference: exit },
   ];
-  const source = entry?.source ?? exit?.source ?? data.source;
+  const source = audit?.source ?? entry?.source ?? exit?.source ?? data.source;
   const gecko = source === "CoinGecko";
   return (
     <details className="replay-sources">
@@ -163,24 +296,49 @@ export function ReplaySources(props: Props) {
         {checks.map((check) => (
           <Summary {...check} key={check.label} />
         ))}
+        <WindowSummary audit={audit} />
+        {Boolean(mark?.flips) && (
+          <span className="sim-warning">Holding verdict changes</span>
+        )}
         <span className="audit-slots">Solana slots</span>
         <ChevronDown aria-hidden size={15} />
       </summary>
-      <table aria-label="Entry and exit price checks in USD">
+      <table aria-label="Entry, exit and largest price difference in USD">
         <thead>
           <tr>
             <th scope="col">Time (UTC)</th>
-            <th scope="col">Replay</th>
-            <th scope="col">1m close</th>
+            <th scope="col">Replay / Fabriq</th>
+            <th scope="col">{source} close</th>
             <th scope="col">Difference</th>
           </tr>
         </thead>
         <tbody>
           {checks.map((check) => (
-            <PriceRow {...check} key={check.label} />
+            <PriceRow
+              {...check}
+              key={check.label}
+              label={`${check.label} · 1m`}
+            />
           ))}
+          {gap !== undefined && (
+            <PriceRow
+              at={gap.at}
+              label={`Max USD gap · ${audit?.interval}`}
+              reference={{ status: "Traded", source, close: gap.close }}
+              replay={gap.observed}
+            />
+          )}
         </tbody>
       </table>
+      {audit ? <WindowDetails audit={audit} /> : null}
+      {mark !== undefined && (
+        <p>
+          At the {exit?.source} exit close, estimated net P&amp;L is{" "}
+          <b>{money(mark.net)}</b> and LP vs. holding is{" "}
+          <b>{money(mark.versusHolding)}</b>. This revalues both sets of tokens
+          with the same base price and keeps the quote, costs and fees fixed.
+        </p>
+      )}
       <p>
         Powered by{" "}
         <a
@@ -194,8 +352,9 @@ export function ReplaySources(props: Props) {
         >
           {gecko ? "CoinGecko API" : "GeckoTerminal"}
         </a>
-        . We flag differences above 1% of the traded USD close for the exact
-        minute ending at each boundary. This check leaves P&amp;L unchanged.
+        . Entry and exit use the exact minute ending at each boundary. The
+        largest absolute gap uses traded closes within the replay. The headline
+        uses the original pool marks.
       </p>
       <SolanaLedger {...props} />
     </details>

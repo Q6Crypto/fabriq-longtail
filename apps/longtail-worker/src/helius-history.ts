@@ -382,6 +382,21 @@ function unpack(payload: RpcResponse, slot: number): Account | null {
   };
 }
 
+// The owner of a shared lookup may have a later deadline than the visitor
+// joining it. Stop waiting locally without cancelling the owner's paid read.
+async function joinAccount(active: Promise<Account | null>, remaining: number) {
+  if (remaining <= 0) {
+    return null;
+  }
+  const timeout = Promise.withResolvers<null>();
+  const timer = setTimeout(() => timeout.resolve(null), remaining);
+  try {
+    return await Promise.race([active, timeout.promise]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function createReader({
   key: apiKey,
   send = fetch,
@@ -465,7 +480,7 @@ function createReader({
     }
     const active = loading.get(name);
     if (active) {
-      return active;
+      return joinAccount(active, run.until - now());
     }
     if (loading.size >= 48 || now() >= run.until) {
       return null;
@@ -562,7 +577,8 @@ export function createHeliusHistory(options: Options) {
     {
       slots,
       accountBudget,
-    }: { slots: readonly number[]; accountBudget?: number }
+      deadlineMs,
+    }: { slots: readonly number[]; accountBudget?: number; deadlineMs?: number }
   ): Promise<HeliusHistory> => {
     const layout = layouts[pool.dex];
     const empty = { samples: [], requested: 0, reads: 0 };
@@ -590,7 +606,7 @@ export function createHeliusHistory(options: Options) {
     const run = {
       reads: 0,
       budget: chosen.length * cost,
-      until: now() + 17_500,
+      until: Math.min(now() + 17_500, deadlineMs ?? Number.POSITIVE_INFINITY),
     };
     const ctx: PoolContext = {
       pool,

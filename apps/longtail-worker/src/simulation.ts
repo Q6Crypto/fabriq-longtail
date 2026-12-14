@@ -18,21 +18,17 @@ import {
   registerComparison,
 } from "./comparisons";
 import { readHeliusHistory } from "./helius-history";
+import { createReplayQueue, type HistoryRequest } from "./replay-queue";
 import {
-  feeCutoff,
   InsufficientHistory,
   loadSimulationHistory,
-  type ReplayWindow,
   replayClock,
 } from "./simulation-history";
 
-type HistoryRequest = {
-  pair: MarketData;
-  window: ReplayWindow;
-  started?: Set<string>;
-};
-
-async function load({ pair, window }: HistoryRequest): Promise<ReplayData> {
+async function load(
+  { pair, window }: HistoryRequest,
+  deadlineMs: number
+): Promise<ReplayData> {
   const { market, base, quote } = pair;
   const history = await loadSimulationHistory(market, base, quote, window);
   const slots = history.points.map((point) => point.slot);
@@ -40,46 +36,12 @@ async function load({ pair, window }: HistoryRequest): Promise<ReplayData> {
     market,
     history.baseDecimals,
     history.quoteDecimals,
-    { slots }
+    { slots, deadlineMs }
   );
   return { history, helius };
 }
 
-// Cache the historical inputs, not a user's range or investment. Changing only
-// the position reuses the same minute window and never replays a paid read.
-const pending = new Map<string, Promise<ReplayData>>();
-const recent = new Map<string, ReplayData>();
-function cachedHistory(request: HistoryRequest) {
-  const { pair, window, started } = request;
-  const key = `${pair.market.address}/${pair.market.base}/${window.minutes}/${window.endMs}/${feeCutoff(window)}`;
-  const current = recent.get(key) ?? pending.get(key);
-  if (current) {
-    started?.add(pair.market.address);
-    return current;
-  }
-  if (started?.has(pair.market.address)) {
-    throw new InsufficientHistory("This comparison is no longer available.");
-  }
-  // Leave a slot free for main simulations even when clients compare pools.
-  if (pending.size >= (started ? 2 : 3)) {
-    return null;
-  }
-  started?.add(pair.market.address);
-  const task = load(request)
-    .then((data) => {
-      if (recent.size >= 16) {
-        const oldest = recent.keys().next().value;
-        if (oldest) {
-          recent.delete(oldest);
-        }
-      }
-      recent.set(key, data);
-      return data;
-    })
-    .finally(() => pending.delete(key));
-  pending.set(key, task);
-  return task;
-}
+const cachedHistory = createReplayQueue(load);
 
 function fail(error: string, status: number) {
   return Response.json({ error }, { status });
@@ -138,6 +100,12 @@ export function simulationResponse(
   const { market } = pair;
   if (input.range && !supportsRanges(market)) {
     return fail(fullRangeOnly, 400);
+  }
+  if (market.dex === "meteora_dlmm" && !(market.binStep && input.range)) {
+    return fail(
+      "DLMM positions require a bin step and explicit price bounds.",
+      400
+    );
   }
   return runSimulation(pair, input, params, snapshot);
 }

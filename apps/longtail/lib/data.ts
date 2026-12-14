@@ -129,14 +129,27 @@ export function tabs(idx: Index, stars: string[]) {
     },
   ];
 }
-function matches(t: Token, pools: Pool[], term: string) {
-  return (
-    !term ||
-    [t.name, t.symbol, t.mint].some((field) =>
-      field.toLowerCase().includes(term)
-    ) ||
+function searchGroup(t: Token, pools: Pool[], query: string, term: string) {
+  if (!query) {
+    return "other";
+  }
+  // Solana addresses are case sensitive. Keep case-insensitive fragments
+  // searchable without treating them as an exact pasted address.
+  if (t.mint === query || pools.some((p) => p.address === query)) {
+    return "address";
+  }
+  const symbol = t.symbol.toLowerCase();
+  if (symbol === term) {
+    return "ticker";
+  }
+  if (
+    symbol.includes(term) ||
+    t.name.toLowerCase().includes(term) ||
+    t.mint.toLowerCase().includes(term) ||
     pools.some((p) => p.address.toLowerCase().includes(term))
-  );
+  ) {
+    return "other";
+  }
 }
 function listFor(token: Token, idx: Index, filter: Filter) {
   const { category, venue, active } = filter;
@@ -150,8 +163,13 @@ function listFor(token: Token, idx: Index, filter: Filter) {
   );
 }
 export function rowsFor(idx: Index, f: Filter) {
-  const search = f.term.trim().toLowerCase();
-  const rows: Row[] = [];
+  const query = f.term.trim();
+  const term = query.toLowerCase();
+  const groups: Record<"address" | "ticker" | "other", Row[]> = {
+    address: [],
+    ticker: [],
+    other: [],
+  };
   for (const mint of idx.byBase.keys()) {
     const t = idx.tokens.get(mint);
     if (!t || (f.category === "saved" && !f.stars.includes(mint))) {
@@ -161,10 +179,18 @@ export function rowsFor(idx: Index, f: Filter) {
     if (!pools.length) {
       continue;
     }
-    if (!matches(t, pools, search)) {
+    const group = searchGroup(t, pools, query, term);
+    if (!group) {
       continue;
     }
-    rows.push({
+    if (group === "address" && t.mint !== query) {
+      // listFor returns a copy. Surface the pasted pool when expanded
+      // without changing the index or excluding other pools from totals.
+      pools.sort(
+        (a, b) => Number(b.address === query) - Number(a.address === query)
+      );
+    }
+    groups[group].push({
       token: t,
       pools,
       size: pools.length,
@@ -175,7 +201,7 @@ export function rowsFor(idx: Index, f: Filter) {
       tvl: sum(pools, "tvl"),
     });
   }
-  return rows.sort((a, b) => {
+  const compare = (a: Row, b: Row) => {
     const left = a[f.sort],
       right = b[f.sort];
     if (left === right) {
@@ -188,7 +214,12 @@ export function rowsFor(idx: Index, f: Filter) {
       return -1;
     }
     return (left - right) * (f.asc ? 1 : -1);
-  });
+  };
+  return [
+    ...groups.address.sort(compare),
+    ...groups.ticker.sort(compare),
+    ...groups.other.sort(compare),
+  ];
 }
 export type Row = {
   token: Token;

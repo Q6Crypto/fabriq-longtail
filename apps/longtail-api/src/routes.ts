@@ -46,6 +46,7 @@ export function publicRoute(path: string, method: string) {
     path === "/v1/candles" ||
     path === "/v1/comparison" ||
     path === "/v1/top-pools" ||
+    path === "/v1/orca-position" ||
     path === "/v1/paper" ||
     path === "/v1/simulation"
   ) {

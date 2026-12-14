@@ -5,6 +5,7 @@ import {
   replayDelayMs,
   type SimulationResult,
 } from "@fabriq/longtail-contracts";
+import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import type { WindowEdit } from "./move-window";
 import type { PaperView } from "./paper";
 
@@ -14,6 +15,8 @@ export type ChartTiming = {
   paper: boolean;
   paperPosition?: PaperView;
   simulation?: SimulationResult;
+  overlayResult?: SimulationResult;
+  snapshot?: ReplaySnapshot;
   end?: number;
   earliest?: number;
   edit: WindowEdit;
@@ -115,7 +118,7 @@ export function replayView(
   };
 }
 
-// Guide lines stay on the candle centers. Only the text moves to prevent
+// Guide lines stay at the exact timestamps. Only the text moves to prevent
 // clipping at the edge of the plot or overlap on very short replays.
 export function timeLabels(entry: number, close: number, width: number) {
   const half = Math.min(width < 290 ? 43 : 67, width / 4);

@@ -118,7 +118,12 @@ export function openPosition(args: EntryArgs): Position {
   if (range && !supportsRanges(market)) {
     throw new RangeError(fullRangeOnly);
   }
-  if (range && market.dex === "meteora_dlmm" && market.binStep) {
+  if (market.dex === "meteora_dlmm") {
+    if (!(range && market.binStep)) {
+      throw new RangeError(
+        "DLMM positions require a bin step and explicit price bounds."
+      );
+    }
     return bins(args, range);
   }
   const effective = range ? snap(market, range) : null;

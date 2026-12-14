@@ -24,6 +24,42 @@ const spl = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const a = "5rCf1DM8LjKTw4YqhnoLcngyZYeNnQqztScTogYHAS6";
 const b = "3ucNos4NbumPLZNWztqGHNFFgkHeRMBQAVemeeomsUxv";
 const many = Array.from({ length: 501 }, (_, i) => slot + i);
+test("an expired replay deadline leaves the requested coverage visible without making RPC reads", async () => {
+  const { calls, history } = mock((_id, when) =>
+    response(orca, whirlpool(), when)
+  );
+  const expired = await history(pool, 9, 6, {
+    slots: many,
+    deadlineMs: Date.now() - 1,
+  });
+  expect(expired.requested).toBe(100);
+  expect(expired.reads).toBe(0);
+  expect(expired.samples).toHaveLength(0);
+  expect(calls).toHaveLength(0);
+});
+test("a shorter replay deadline stops waiting without cancelling a shared account lookup", async () => {
+  const ready = Promise.withResolvers<void>();
+  const rpc = Promise.withResolvers<Response>();
+  const history = createHeliusHistory({
+    key: "test",
+    send() {
+      ready.resolve();
+      return rpc.promise;
+    },
+  });
+  const owner = history(pool, 9, 6, { slots: [slot] });
+  await ready.promise;
+  const follower = await history(pool, 9, 6, {
+    slots: [slot],
+    deadlineMs: Date.now() + 20,
+  });
+  expect(follower.samples).toHaveLength(0);
+  expect(follower.reads).toBe(0);
+  rpc.resolve(response(orca, whirlpool(), slot));
+  const completed = await owner;
+  expect(completed.samples).toHaveLength(1);
+  expect(completed.reads).toBe(1);
+});
 function write(data: Buffer, offset: number, key: string) {
   data.set(getAddressEncoder().encode(address(key)), offset);
 }

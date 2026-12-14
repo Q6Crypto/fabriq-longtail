@@ -2,6 +2,7 @@ import { promisify } from "node:util";
 import { gzip } from "node:zlib";
 import type { Discovery, Tick } from "@fabriq/longtail-contracts";
 import {
+  addressPattern,
   paperQuery,
   simulationInput,
   simulationQuery,
@@ -63,10 +64,12 @@ const clients = new Set<Socket>();
 const limits = limiter();
 const simulations = limiter(12);
 const paperReads = limiter(60);
+const positionReads = limiter(10);
 setInterval(() => {
   limits.prune();
   simulations.prune();
   paperReads.prune();
+  positionReads.prune();
 }, 60_000);
 
 let current:
@@ -82,6 +85,7 @@ function read(
     | "/ticks"
     | `/comparison?${string}`
     | `/top-pools?${string}`
+    | `/orca-position?${string}`
     | `/paper?${string}`
     | `/simulation?${string}`
     | `/snapshot?after=${number}`
@@ -329,6 +333,32 @@ async function paper(
   }
 }
 
+async function orcaPosition(
+  req: Request,
+  params: URLSearchParams,
+  headers: Headers,
+  ip: string
+) {
+  const target = chartPool(params, current?.data.byAddress);
+  if (target.error !== undefined) {
+    return fail(target.status, target.error, headers);
+  }
+  const input = params.get("address") ?? "";
+  if (params.getAll("address").length !== 1 || !addressPattern.test(input)) {
+    return fail(400, "Enter an Orca position address or NFT mint.", headers);
+  }
+  if (!positionReads.allow(ip)) {
+    return fail(429, "Position limit reached. Retry in a minute.", headers);
+  }
+  try {
+    const response = await read(
+      `/orca-position?pool=${target.pool}&address=${input}`
+    );
+    return await jsonResponse(req, response, headers);
+  } catch {
+    return fail(503, "Position lookup unavailable.", headers);
+  }
+}
 async function compare(
   req: Request,
   params: URLSearchParams,
@@ -432,6 +462,9 @@ Bun.serve<Client>({
     }
     if (pathname === "/v1/top-pools") {
       return compare(req, url.searchParams, headers, "/top-pools");
+    }
+    if (pathname === "/v1/orca-position") {
+      return orcaPosition(req, url.searchParams, headers, ip);
     }
     if (pathname === "/v1/paper") {
       return paper(req, url.searchParams, headers, ip);

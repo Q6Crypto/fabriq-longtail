@@ -662,3 +662,27 @@
     font-size: 12px;
   }
 }
+.native-key {
+  font-size: 11px;
+  color: #c4a4ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.native-key::before {
+  content: "";
+  width: 15px;
+  height: 2px;
+  background: #b593ff;
+}
+@container (width < 740px) {
+  .native-key {
+    width: 65px;
+    font-size: 10px;
+  }
+}
+@container (width < 500px) {
+  .native-key {
+    display: none;
+  }
+}

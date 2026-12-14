@@ -34,6 +34,7 @@ import { initialSort, nextSort } from "../lib/comparison-sort";
 import { shortUtcTime, time, usd } from "../lib/data";
 import type { WindowEdit } from "../lib/move-window";
 import { chartSelection, openForChart, paperMinutes } from "../lib/paper-chart";
+import { profiles, type Recommendations } from "../lib/range-recommendations";
 import type { ChartTiming, ReplayWindow } from "../lib/replay-window";
 import { readSetup } from "../lib/shared-setup";
 import {
@@ -49,6 +50,7 @@ import {
 } from "../lib/simulation";
 import { usePaper } from "../lib/use-paper";
 import { useSimulatorInputs } from "../lib/use-simulator-inputs";
+import { OrcaImport } from "./orca-import";
 import {
   OpenPaperDetails,
   PaperControls,
@@ -293,6 +295,7 @@ function initialValues(
     ...initialBounds(bars, price),
     lookback: splitLookback(lookback),
     capital: "1000",
+    swapBps: data.market.feeBps === null ? "" : String(data.market.feeBps),
   };
 }
 function TradingCosts({
@@ -345,8 +348,9 @@ function TradingCosts({
         </label>
       </div>
       <p>
-        Enter round-trip totals. Include only unrecovered rent. 10 bps costs
-        0.1% of your deposit. Deducted at close.
+        Estimate both swaps. The default assumes half the deposit swaps each way
+        at the displayed fee, or zero for an unknown rate. Add slippage and
+        unrecovered rent. 10 bps costs 0.1% of your deposit.
       </p>
     </details>
   );
@@ -416,6 +420,13 @@ function windowDuration(window: ReplayWindow) {
   return splitLookback((window.end - window.start) / intervalMs["1m"]);
 }
 
+function profileMatch(fields: FormValues, book?: Recommendations) {
+  return profiles.find(
+    (name) =>
+      book?.bands[name].low === fields.low &&
+      book.bands[name].high === fields.high
+  );
+}
 function useSimulatorForm(props: Props) {
   const { data, bars, last, initialPaper, onLookback, onReplay } = props;
   const spot = last ?? data.market.basePrice ?? 1;
@@ -496,28 +507,33 @@ function useSimulatorForm(props: Props) {
   const range = { low: Number(fields.low), high: Number(fields.high) };
   const problem = typeof input === "string" ? input : error;
   const interactive = session?.interactive ?? false;
+  const profile =
+    inputs.profile ?? profileMatch(fields, inputs.recommendations.book);
   const common = {
     fields,
     market: data.market,
     change,
-    spot: inputs.profile ? (inputs.recommendations.book?.anchor ?? spot) : spot,
+    spot: profile ? (inputs.recommendations.book?.anchor ?? spot) : spot,
     onKeyDown: interactive || paper ? preventLiveSubmit : undefined,
   };
   const drawnRange =
     canSetRange && show && validRange(range) ? range : undefined;
   const onRangeChange = drawnRange ? drag : undefined;
+  const activeSession = paper || running ? undefined : session;
   return {
     selection,
     presets: {
       ...inputs.recommendations,
-      profile: inputs.profile,
+      profile,
       choose: inputs.choose,
       paper,
     },
     timing: {
       minutes,
       paper,
-      simulation: paper || running ? undefined : session?.initial,
+      simulation: activeSession?.initial,
+      overlayResult: activeSession?.result,
+      snapshot: activeSession?.snapshot,
       manual,
       edit,
       end: pinned,
@@ -616,6 +632,7 @@ function PositionInputs({
     problem,
     running,
   } = form;
+  const allowImport = canSetRange && (paper || (!running && interactive));
   return (
     <>
       <div className="sim-deposit">
@@ -635,7 +652,22 @@ function PositionInputs({
           />
           <span>USD</span>
         </div>
-        {!paper && <TradingCosts change={change} fields={fields} />}
+        <TradingCosts change={change} fields={fields} />
+        {Boolean(allowImport) && (
+          <OrcaImport
+            change={change}
+            data={data}
+            paper={paper}
+            quote={
+              paper
+                ? (tick?.quoteUsd ??
+                  data.market.quotePrice ??
+                  data.quoteToken.price ??
+                  0)
+                : (form.session?.result.entryQuoteUsd ?? 0)
+            }
+          />
+        )}
       </div>
       {canSetRange ? (
         <>
@@ -709,7 +741,15 @@ export function Simulator(props: Props) {
     select(selected?.id === id ? null : id);
   }
   const backtestSummary = session?.interactive ? (
-    <ReplaySummary result={session.result} updating={running} />
+    <ReplaySummary
+      overlay={
+        Boolean(show) &&
+        session.snapshot !== undefined &&
+        session.result.effectiveRange !== null
+      }
+      result={session.result}
+      updating={running}
+    />
   ) : undefined;
   const summary = paper ? (
     <PaperSummary positions={positions} selected={selected} />
@@ -793,6 +833,7 @@ export function Simulator(props: Props) {
           data={data}
           fields={form.fields}
           hidden={expanded || paper}
+          resize={(capital) => form.change({ capital })}
           result={session.result}
           snapshot={session.snapshot}
           updating={running}

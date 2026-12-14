@@ -15,6 +15,7 @@ export type Profile = (typeof profiles)[number];
 const minimumBars = 12;
 type Band = { low: string; high: string; width: number };
 export type Recommendations = {
+  closeDrawdown: number;
   interval: ChartInterval;
   windowMinutes: number;
   bands: Record<Profile, Band>;
@@ -108,6 +109,16 @@ function bandsFor(bars: Candle[], anchor: number, step: number) {
   }
 }
 
+// Ordered closes avoid guessing whether an intrabar high preceded its low.
+export function closeDrawdown(bars: Pick<Candle, "close">[]) {
+  let peak = 0;
+  let worst = 0;
+  for (const { close } of bars) {
+    peak = Math.max(peak, close);
+    worst = Math.max(worst, 1 - close / peak);
+  }
+  return worst;
+}
 export function recommendRanges(
   pool: Pick<Pool, "address" | "base" | "dex" | "binStep">,
   page: PoolCandles,
@@ -150,6 +161,7 @@ export function recommendRanges(
       interval,
       windowMinutes,
       anchor: last.close,
+      closeDrawdown: closeDrawdown(bars),
       asOf: last.time + candleStep,
       count: bars.length,
       source: page.source,
