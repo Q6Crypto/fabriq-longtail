@@ -1,0 +1,95 @@
+/* Vela publishes these offsets on its host when tools or panes change. */
+.vela-range {
+  position: absolute;
+  inset: var(--vela-price-pane-top, 0px) var(--vela-scale-gutter, 0px)
+    var(--vela-price-pane-bottom, 0px) var(--vela-toolbar-gutter, 0px);
+  z-index: 5;
+  pointer-events: none;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.range-band,
+.range-level,
+.range-line {
+  position: absolute;
+  inset-inline: 0;
+}
+.range-band {
+  background: linear-gradient(#53dfae14, #53dfae0e 45%, #ff651e12);
+}
+.range-level {
+  inset-block: 0;
+}
+.range-high {
+  color: var(--green);
+}
+.range-low {
+  color: #ff915c;
+}
+.range-line {
+  border-top: 1px dashed;
+  opacity: 0.8;
+}
+.range-handle {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  height: 16px;
+  transform: translateY(-50%);
+  padding-inline: 6%;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+}
+.range-handle > span {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  justify-content: center;
+  min-height: 26px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, currentColor 70%, transparent);
+  background: color-mix(in srgb, currentColor 10%, var(--card));
+  font-size: 11px;
+  font-weight: 600;
+  box-shadow: 0 1px 4px #0005;
+}
+.range-handle:focus-visible {
+  outline: none;
+}
+.range-handle:is(:hover, :active, :focus-visible) > span {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+}
+.range-level:has(.range-handle:is(:hover, :active, :focus-visible))
+  .range-line {
+  border-top-style: solid;
+}
+.range-name {
+  font-weight: 450;
+}
+.vela-range.tight .range-handle {
+  padding-inline: 2%;
+}
+.vela-range.tight .range-high .range-handle {
+  left: 50%;
+}
+.vela-range.tight .range-low .range-handle {
+  right: 50%;
+  justify-content: flex-start;
+}
+@container (width < 270px) {
+  .range-name {
+    display: none;
+  }
+  .range-handle > span {
+    min-height: 28px;
+    padding-inline: 5px;
+    gap: 2px;
+    font-size: 10px;
+  }
+}

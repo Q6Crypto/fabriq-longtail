@@ -1,0 +1,50 @@
+import { Download } from "lucide-react";
+import { useState } from "react";
+import {
+  createReplayEvidence,
+  type ReplayExport,
+} from "../lib/replay-evidence";
+import "./replay-download.css";
+
+export function ReplayDownload(props: ReplayExport) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function save() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      const file = await createReplayEvidence(props);
+      const link = document.createElement("a");
+      const blob = new Blob([JSON.stringify(file)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      link.href = url;
+      link.download = `longtail-${props.result.pool.slice(0, 8)}-${props.result.end}.json`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="replay-download">
+      <button
+        disabled={busy}
+        onClick={save}
+        title="Save the inputs, sampled account data and results as JSON for offline verification"
+        type="button"
+      >
+        <Download aria-hidden size={14} />
+        {busy ? "Preparing replay…" : "Download replay"}
+      </button>
+      {Boolean(failed) && (
+        <small role="alert">
+          Download unavailable. Retry on a secure connection.
+        </small>
+      )}
+    </div>
+  );
+}

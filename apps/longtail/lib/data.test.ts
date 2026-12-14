@@ -1,0 +1,192 @@
+import { deepEqual, equal } from "node:assert/strict";
+import { test } from "node:test";
+import type { Discovery, Pool, Token } from "@fabriq/longtail-contracts";
+import {
+  type Filter,
+  feeRate,
+  marketIndex,
+  poolSpacing,
+  rowsFor,
+  tabs,
+  usd,
+} from "./data";
+
+import { applyChanges } from "./use-market";
+
+test("base fees display two decimals including zeroes and half-basis-point ties", () => {
+  equal(feeRate(1.045_99), "0.01%");
+  equal(feeRate(1.5), "0.02%");
+  equal(feeRate(0), "0.00%");
+  equal(feeRate(10), "0.10%");
+  equal(feeRate(100), "1.00%");
+  equal(feeRate(4), "0.04%");
+  equal(feeRate(null), "Variable");
+});
+
+const filter: Filter = {
+  category: "all",
+  term: "",
+  venue: "",
+  active: false,
+  asc: false,
+  stars: [],
+  sort: "volume",
+};
+function token(mint: string, categories: string[]): Token {
+  return {
+    mint,
+    categories,
+    symbol: "Same",
+    name: "Token",
+    price: null,
+    logo: null,
+    decimals: 6,
+    change24h: null,
+  };
+}
+const pool: Pool = {
+  base: "first",
+  quote: "second",
+  address: "poolA",
+  volume: 23,
+  fees: 1,
+  tvl: 44,
+  feeBps: null,
+  categories: ["degen", "equity"],
+  dex: "meteora_dlmm",
+  eligible: true,
+};
+const snapshot: Discovery = {
+  tokens: [
+    token("first", ["degen", "equity"]),
+    token("second", ["equity"]),
+    token("third", ["lst"]),
+  ],
+  categories: [
+    { id: "degen", label: "Degen" },
+    { id: "rwa", label: "RWA" },
+    { id: "equity", label: "Equity", tokenCount: 2 },
+  ],
+  asOf: 1,
+  pools: [
+    pool,
+    {
+      ...pool,
+      address: "poolB",
+      categories: ["degen"],
+      volume: 17,
+      fees: null,
+      dex: "orca_whirlpool",
+    },
+  ],
+  warnings: [],
+  source: "Test",
+};
+const index = marketIndex(snapshot);
+test("Discovery labels the indexed spacing in native units for each venue", () => {
+  deepEqual(poolSpacing({ dex: "meteora_dlmm", binStep: 25 }), {
+    label: "Bin step",
+    value: 25,
+  });
+  for (const dex of [
+    "meteora_dlmm_pro",
+    "orca_whirlpool",
+    "raydium_clmm",
+    "pancakeswap_clmm",
+    "byreal_clmm",
+  ]) {
+    deepEqual(poolSpacing({ dex, binStep: 64 }), {
+      label: "Tick spacing",
+      value: 64,
+    });
+  }
+});
+test("Pools without valid or applicable spacing omit the label", () => {
+  for (const binStep of [undefined, 0, -1, 1.5, Number.NaN]) {
+    equal(poolSpacing({ dex: "orca_whirlpool", binStep }), null);
+  }
+  for (const dex of [
+    "pumpswap",
+    "raydium_cpmm",
+    "meteora_damm_v2",
+    "heaven",
+    "raydium_amm_v4",
+  ]) {
+    equal(poolSpacing({ dex, binStep: 1 }), null);
+  }
+});
+test("Only base mints with matching pools are listed, even when token symbols repeat", () => {
+  const rows = rowsFor(index, filter);
+  equal(rows.length, 1);
+  equal(rows[0].size, 2);
+  equal(rows[0].volume, 40);
+  equal(rows[0].fees, 1);
+  const equity = rowsFor(index, { ...filter, category: "equity" });
+  equal(equity.length, 1);
+  equal(equity[0].volume, 23);
+  equal(index.tokens.get("second")?.name, "Token");
+  deepEqual(rowsFor(index, { ...filter, category: "lst" }), []);
+  deepEqual(rowsFor(index, { ...filter, term: "second" }), []);
+  deepEqual(
+    rowsFor(index, {
+      ...filter,
+      category: "saved",
+      stars: ["third", "second"],
+    }),
+    []
+  );
+  deepEqual(
+    tabs(index, ["first", "third"]).map((t) => [t.label, t.tokenCount]),
+    [
+      ["All tokens", undefined],
+      ["Equity", 1],
+      ["Watchlist", 1],
+    ]
+  );
+});
+test("Uncategorized pools remain in All, search and watchlists, respecting other filters", () => {
+  const idx = marketIndex({
+    ...snapshot,
+    pools: [{ ...pool, categories: [], eligible: false }],
+  });
+  equal(rowsFor(idx, filter).length, 1);
+  equal(
+    rowsFor(idx, { ...filter, category: "saved", stars: ["first"] }).length,
+    1
+  );
+  equal(rowsFor(idx, { ...filter, term: "poola" })[0].token.mint, "first");
+  equal(rowsFor(idx, { ...filter, active: true }).length, 0);
+  equal(rowsFor(idx, { ...filter, venue: "orca_whirlpool" }).length, 0);
+  equal(rowsFor(idx, { ...filter, category: "equity" }).length, 0);
+});
+test("Live updates remove the last pool, preserve other tokens and ignore older data", () => {
+  const other = { ...pool, address: "other", base: "third" };
+  const latest = applyChanges(
+    { ...snapshot, pools: [...snapshot.pools, other] },
+    { type: "prices", asOf: 2, mints: ["first"], pools: [], tokens: [] }
+  );
+  const idx = marketIndex(latest);
+  deepEqual(
+    rowsFor(idx, filter).map((r) => r.token.mint),
+    ["third"]
+  );
+  equal(tabs(idx, ["first"]).at(-1)?.tokenCount, 0);
+  const update = {
+    type: "prices" as const,
+    asOf: 1,
+    mints: ["first"],
+    tokens: snapshot.tokens,
+    pools: [pool],
+  };
+  equal(applyChanges(latest, update), latest);
+  equal(
+    rowsFor(marketIndex(applyChanges(latest, { ...update, asOf: 3 })), filter)
+      .length,
+    2
+  );
+});
+test("Very small values and missing values never round to $0.00", () => {
+  equal(usd(null), "—");
+  equal(usd(undefined), "—");
+  equal(usd(1e-9), "$1.00e-9");
+});

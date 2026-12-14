@@ -1,0 +1,222 @@
+.vela-host:has(.position-axis) {
+  --axis-height: 35px;
+  --range-bottom: 39px;
+  bottom: var(--axis-height);
+}
+
+.position-axis {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  inset: 0 var(--vela-scale-gutter, 0px) 0 var(--vela-toolbar-gutter, 0px);
+  container-type: inline-size;
+  --open-color: #8db8ff;
+  --close-color: #ff9d6e;
+}
+
+.position-axis [data-part] {
+  position: absolute;
+  touch-action: none;
+  user-select: none;
+  pointer-events: auto;
+  cursor: ew-resize;
+}
+.position-axis [data-part="entry"] {
+  --event-color: var(--open-color);
+}
+.position-axis [data-part="close"] {
+  --event-color: var(--close-color);
+}
+.position-axis [data-part="window"] {
+  cursor: grab;
+}
+.position-axis [data-part="window"]:active {
+  cursor: grabbing;
+}
+.position-guides button:focus,
+.position-axis .position-shift:focus,
+.position-axis [data-pointer-focus]:focus {
+  outline: none;
+}
+
+.position-guides {
+  --hit: 7px;
+  --middle: calc((var(--entry-x) + var(--close-x)) / 2);
+  position: absolute;
+  inset: 0 0 var(--vela-bottom-gutter, 22px);
+  overflow: hidden;
+}
+@media (pointer: coarse) {
+  .position-guides {
+    --hit: 12px;
+  }
+}
+.position-guide {
+  inset-block: 0;
+  color: var(--event-color);
+}
+.position-guide::before {
+  content: "";
+  position: absolute;
+  inset-block: 0 19px;
+  border-left: 1px dashed;
+  opacity: 0.7;
+}
+/* Split overlapping targets down the middle, even on one candle. */
+.position-guide[data-part="entry"] {
+  left: calc(var(--entry-x) - var(--hit));
+  right: calc(100% - min(var(--entry-x) + var(--hit), var(--middle)));
+}
+.position-guide[data-part="entry"]::before {
+  left: calc(var(--hit) - 1px);
+}
+.position-guide[data-part="close"] {
+  left: max(var(--close-x) - var(--hit), var(--middle));
+  right: calc(100% - var(--close-x) - var(--hit));
+}
+.position-guide[data-part="close"]::before {
+  right: calc(var(--hit) - 1px);
+}
+.position-guide:hover::before {
+  opacity: 1;
+}
+.position-axis:has(
+    [data-part="entry"]:is(:active, :focus-visible:not([data-pointer-focus]))
+  )
+  .position-guide[data-part="entry"]::before,
+.position-axis:has(
+    [data-part="close"]:is(:active, :focus-visible:not([data-pointer-focus]))
+  )
+  .position-guide[data-part="close"]::before,
+.position-axis:has([data-part="window"]:active) .position-guide::before {
+  opacity: 1;
+  border-left-style: solid;
+  box-shadow: 0 0 0 2px color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.position-bridge {
+  --from: max(0px, var(--entry-x));
+  --to: min(100%, var(--close-x));
+  left: clamp(14px, (var(--from) + var(--to)) / 2, 100% - 14px);
+  transform: translateX(-50%);
+  bottom: 16px;
+  width: max(28px, var(--to) - var(--from) - 2 * var(--hit));
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: #c8c8d4;
+}
+.position-bridge::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  height: 1px;
+  background: linear-gradient(90deg, var(--open-color), var(--close-color));
+  opacity: 0.55;
+}
+.position-bridge svg {
+  position: relative;
+  width: 28px;
+  height: 18px;
+  border-radius: 5px;
+  border: 1px solid #484851;
+  background: #202027;
+}
+.position-axis:has([data-part="window"]:is(:hover, :active))
+  .position-bridge
+  svg {
+  color: white;
+  border-color: var(--muted);
+}
+.position-axis:has([data-part="window"]:focus-visible:not([data-pointer-focus]))
+  .position-bridge
+  svg {
+  outline: 2px solid var(--orange);
+  outline-offset: 1px;
+}
+.outside-view .position-bridge:not(:active) {
+  display: none;
+}
+.outside-view .position-shift:focus-visible:not([data-pointer-focus]) {
+  outline: 2px solid var(--orange);
+}
+
+.position-axis-times {
+  background: var(--card);
+  border-top: 1px solid var(--line);
+  position: absolute;
+  top: 100%;
+  inset-inline: calc(-1 * var(--vela-toolbar-gutter, 0px))
+    calc(-1 * var(--vela-scale-gutter, 0px));
+  height: var(--axis-height);
+  color: var(--muted);
+  pointer-events: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.position-axis-times button {
+  inset-block: 0;
+  outline-offset: -2px;
+}
+.position-axis-times
+  button:is(:hover, :focus-visible:not([data-pointer-focus]), :active) {
+  background: var(--raised);
+}
+.position-fit {
+  position: absolute;
+  left: 0;
+  width: max(28px, var(--vela-toolbar-gutter, 0px));
+  display: grid;
+  place-items: center;
+}
+.position-fit:hover {
+  color: white;
+}
+.position-axis-times > span {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  left: calc(100% - var(--vela-scale-gutter, 0px) / 2);
+  font-size: 10px;
+}
+.position-time {
+  z-index: 1;
+  transform: translateX(-50%);
+  padding-inline: 5px;
+  background: var(--card);
+}
+.position-time[data-part="entry"],
+.position-shift {
+  left: calc(var(--vela-toolbar-gutter, 0px) + var(--entry-label));
+}
+.position-time[data-part="close"] {
+  left: calc(var(--vela-toolbar-gutter, 0px) + var(--close-label));
+}
+.position-shift {
+  width: calc(var(--close-label) - var(--entry-label));
+}
+.position-axis-times time {
+  color: #dedee7;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.position-axis-times b {
+  font-weight: 600;
+  color: var(--event-color);
+}
+.before-view .position-time[data-part="entry"] b::before {
+  content: "‹ ";
+}
+.after-view .position-time[data-part="close"] b::after {
+  content: " ›";
+}
+@container (width < 290px) {
+  .position-axis-times time {
+    font-size: 10px;
+    line-height: 1.25;
+    flex-direction: column;
+    gap: 1px;
+  }
+}

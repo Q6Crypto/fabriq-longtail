@@ -1,0 +1,405 @@
+.peer-pair svg {
+  color: var(--muted);
+}
+.peer-net small {
+  color: inherit;
+  margin-top: 2px;
+}
+.pool-comparison {
+  margin-top: 16px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.peer-heading {
+  display: grid;
+  gap: 8px;
+  padding: 16px 22px;
+}
+.peer-title,
+.peer-context {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+.peer-title h2 {
+  min-width: 0;
+}
+.peer-scope {
+  display: inline-flex;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #0b0b0e;
+}
+.peer-scope button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 31px;
+  padding: 0 11px;
+  font-weight: 540;
+  font-size: 12px;
+  color: var(--muted);
+  border-radius: 6px;
+}
+.peer-scope span {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.peer-scope button:hover {
+  color: white;
+}
+.peer-scope button[aria-pressed="true"] {
+  color: white;
+  background: #28282e;
+}
+.peer-scope button[aria-pressed="true"] span {
+  color: #ff935e;
+}
+.peer-source {
+  line-height: 1.5;
+  max-width: 105ch;
+}
+.peer-source a,
+.peer-source button,
+.peer-empty button {
+  color: #ff995d;
+  font-weight: 540;
+}
+.peer-source svg {
+  vertical-align: -2px;
+}
+.peer-source button {
+  margin-left: 8px;
+}
+.peer-source a:hover,
+.peer-source button:hover,
+.peer-empty button:hover {
+  text-decoration: underline;
+}
+.pool-comparison table {
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13px;
+  text-align: right;
+}
+.pool-comparison :is(th, td) {
+  border-top: 1px solid var(--line);
+  padding: 12px 7px;
+  font-weight: 510;
+}
+.pool-comparison th:first-child {
+  width: 26%;
+  text-align: left;
+  padding-left: 18px;
+}
+.pool-comparison :is(th, td):last-child {
+  padding-right: 22px;
+}
+.pool-comparison thead th {
+  position: relative;
+  background: #18181c;
+  color: #b3b3bf;
+  font-size: 12px;
+}
+.peer-sort {
+  display: none;
+}
+.pool-comparison thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.pool-comparison thead button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.pool-comparison thead svg {
+  opacity: 0.45;
+}
+.pool-comparison thead th:is(:hover, :focus-within) {
+  color: #fff;
+  background: var(--raised);
+}
+.pool-comparison thead th:is(:hover, :focus-within, [aria-sort]) svg {
+  opacity: 1;
+}
+.pool-comparison thead th:last-child {
+  width: 11%;
+}
+.pool-comparison thead th[data-column="volume"] {
+  width: 11%;
+}
+.pool-comparison thead th[aria-sort] {
+  color: #f5f5f7;
+}
+.pool-comparison th[aria-sort] svg {
+  color: var(--orange);
+}
+.pool-comparison tr {
+  position: relative;
+}
+.pool-comparison tr[data-current="true"] {
+  background: #ff651e0d;
+  box-shadow: inset 3px 0 var(--orange);
+}
+.pool-comparison tr[data-current="false"]:is(:hover, :focus-within) {
+  background: var(--raised);
+}
+.pool-comparison tfoot :is(th, td) {
+  border-top-width: 2px;
+}
+.peer-identity,
+.peer-pair {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.peer-rank {
+  flex: 0 0 16px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+.peer-pair {
+  flex-wrap: wrap;
+  gap: 3px 7px;
+  margin-bottom: 3px;
+}
+.peer-pair a {
+  font-weight: 620;
+}
+.peer-step {
+  white-space: nowrap;
+}
+.peer-pair a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.peer-pair a:focus-visible {
+  outline: none;
+}
+.peer-pair a:focus-visible::after {
+  outline: 2px solid var(--orange);
+  outline-offset: -2px;
+}
+.pool-comparison tr:is(:hover, :focus-within) .peer-pair svg {
+  color: var(--orange);
+}
+.peer-badge {
+  color: #ff935e;
+  background: #ff651e1c;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.pool-comparison table small {
+  font-size: 11px;
+  font-weight: 460;
+}
+.pool-comparison td small[title] {
+  position: relative;
+  cursor: help;
+}
+.peer-status,
+.peer-empty {
+  font-size: 12px;
+  color: var(--muted);
+}
+.peer-empty {
+  display: block;
+  padding: 12px 22px;
+  border-top: 1px solid var(--line);
+}
+.peer-drawdown {
+  font-variant-numeric: tabular-nums;
+}
+@container (width >= 880px) {
+  .pool-comparison td[data-label] {
+    white-space: nowrap;
+  }
+}
+@container (880px <= width < 1040px) {
+  .pool-comparison table {
+    font-size: 12px;
+  }
+  .pool-comparison :is(th, td) {
+    padding-inline: 5px;
+  }
+  .pool-comparison th:first-child {
+    width: 25%;
+    padding-left: 10px;
+  }
+  .pool-comparison thead th[data-column="volume"] {
+    width: 12%;
+  }
+  .pool-comparison thead th:last-child {
+    width: 12%;
+  }
+  .pool-comparison :is(th, td):last-child {
+    padding-right: 14px;
+  }
+  .pool-comparison th[data-column="inRange"],
+  .peer-range,
+  .peer-skip,
+  .peer-badge + small {
+    display: none;
+  }
+}
+@container (width < 880px) {
+  .peer-heading {
+    padding: 14px;
+  }
+  .peer-title {
+    gap: 10px;
+  }
+  .peer-scope {
+    flex: 1 1 300px;
+    max-width: 350px;
+  }
+  .peer-scope button {
+    flex: 1 0 auto;
+    min-height: 36px;
+    padding-inline: 4px;
+  }
+  .peer-context {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .pool-comparison thead {
+    display: none;
+  }
+  .peer-sort,
+  .peer-sort label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+  }
+  .peer-sort {
+    padding: 0 14px 14px;
+  }
+  .peer-sort label {
+    flex: 1;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .peer-sort select {
+    flex: 1;
+    color: #f5f5f7;
+    padding-inline: 6px;
+  }
+  .peer-sort .outline {
+    font-size: 12px;
+    width: 74px;
+    gap: 4px;
+  }
+  .peer-sort svg {
+    color: var(--orange);
+  }
+  .pool-comparison :is(table, tbody, tfoot) {
+    display: block;
+  }
+  .pool-comparison :is(tbody, tfoot) tr {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    padding: 14px;
+    gap: 10px 5px;
+    border-top: 1px solid var(--line);
+    font-size: 12px;
+    text-align: left;
+  }
+  .pool-comparison :is(th:first-child, td, td:last-child) {
+    border: 0;
+    padding: 0;
+    width: auto;
+  }
+  .pool-comparison th[scope="row"] {
+    grid-column: 1 / 9;
+  }
+  .pool-comparison td {
+    grid-column: span 4;
+  }
+  .pool-comparison
+    :is(td[data-label="IL"], .peer-range, .peer-drawdown, .peer-hold) {
+    grid-column: span 3;
+  }
+  .peer-identity {
+    gap: 5px;
+    align-items: flex-start;
+  }
+  .peer-identity .venue {
+    width: 17px;
+    height: 17px;
+  }
+  .pool-comparison .peer-net,
+  .pool-comparison .peer-status {
+    grid-column: 9 / -1;
+    grid-row: 1;
+    text-align: right;
+  }
+  .peer-skip,
+  .peer-badge + small {
+    display: none;
+  }
+  .pool-comparison .peer-status {
+    font-size: 11px;
+  }
+  .pool-comparison td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 11px;
+    margin-bottom: 2px;
+  }
+}
+@container (width < 520px) {
+  .peer-scope {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .pool-comparison
+    :is(td[data-label="24h volume"], .peer-tvl, .peer-range, .peer-drawdown) {
+    grid-column: span 6;
+  }
+  .pool-comparison td[data-label="IL"] {
+    grid-column: span 4;
+  }
+  .pool-comparison td.peer-hold {
+    grid-column: 9 / -1;
+    grid-row: 3;
+  }
+}
+@container (width < 340px) {
+  .peer-scope button {
+    font-size: 11px;
+    padding-inline: 2px;
+    gap: 3px;
+  }
+  .pool-comparison :is(tbody, tfoot) tr {
+    padding-inline: 10px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 640px) {
+  .pool-comparison {
+    margin-inline: -6px;
+    border-radius: 10px;
+  }
+}

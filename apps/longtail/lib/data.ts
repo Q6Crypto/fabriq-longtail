@@ -1,0 +1,202 @@
+import type { Discovery, Pool, Token } from "@fabriq/longtail-contracts";
+export const api =
+  process.env.NEXT_PUBLIC_LONGTAIL_API ?? "https://longtail-api.fabriq.trade";
+export const pageSize = 25;
+export const usd = (v: number | null | undefined, compact = false) => {
+  if (v === undefined || v === null || !Number.isFinite(v)) {
+    return "—";
+  }
+  const abs = Math.abs(v);
+  const abbreviated = compact && abs >= 1000;
+  if (abs > 0 && abs < 0.000_001) {
+    return `$${v.toPrecision(3)}`;
+  }
+  return v.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    notation: abbreviated ? "compact" : "standard",
+    minimumFractionDigits: abbreviated ? 0 : 2,
+    maximumFractionDigits:
+      abs > 0 && abs < 1 ? Math.min(9, 4 - Math.floor(Math.log10(abs))) : 2,
+  });
+};
+export const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
+export const count = (n: number) => n.toLocaleString("en-US");
+export const sign = (n: number | null) => (n !== null && n > 0 ? "+" : "");
+export function tone(n: number | null) {
+  if (!n) {
+    return "";
+  }
+  return n > 0 ? "gain" : "loss";
+}
+export const pct = (value: number | null) =>
+  value === null ? "—" : `${sign(value) + value.toFixed(2)}%`;
+export const time = (ms: number) =>
+  `${new Date(ms).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+const stamp = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "UTC",
+  hourCycle: "h23",
+});
+export const shortUtcTime = (ms: number) => stamp.format(ms).replace(",", "");
+export function feeRate(bps: number | null) {
+  return bps === null ? "Variable" : `${(Math.round(bps) / 100).toFixed(2)}%`;
+}
+export function dex(venue: string) {
+  const [name, ...type] = venue.split("_");
+  return [
+    name === "pumpswap"
+      ? "PumpSwap"
+      : name.charAt(0).toUpperCase() + name.slice(1),
+    ...type.map((t) => (t === "whirlpool" ? "Whirlpool" : t.toUpperCase())),
+  ].join(" ");
+}
+// Fabriq Trending puts both native spacing parameters in binStep.
+const tickVenues = new Set([
+  "orca_whirlpool",
+  "raydium_clmm",
+  "pancakeswap_clmm",
+  "byreal_clmm",
+  "meteora_dlmm_pro",
+]);
+export function poolSpacing({
+  dex: venue,
+  binStep,
+}: Pick<Pool, "dex" | "binStep">) {
+  if (binStep === undefined || !Number.isSafeInteger(binStep) || binStep <= 0) {
+    return null;
+  }
+  if (venue === "meteora_dlmm") {
+    return { label: "Bin step", value: binStep };
+  }
+  return tickVenues.has(venue)
+    ? { label: "Tick spacing", value: binStep }
+    : null;
+}
+export type Sort = "price" | "volume" | "fees" | "tvl" | "change24h" | "size";
+export type Filter = {
+  category: string;
+  venue: string;
+  term: string;
+  sort: Sort;
+  asc: boolean;
+  active: boolean;
+  stars: string[];
+};
+function sum(pools: Pool[], field: "volume" | "fees" | "tvl") {
+  const values = pools
+    .map((p) => p[field])
+    .filter((v): v is number => v !== null);
+  return values.length ? values.reduce((a, b) => a + b, 0) : null;
+}
+export function marketIndex(data: Discovery) {
+  const tokens = new Map(data.tokens.map((t) => [t.mint, t]));
+  const byBase = new Map<string, Pool[]>();
+  for (const pool of data.pools) {
+    const list = byBase.get(pool.base) ?? [];
+    list.push(pool);
+    byBase.set(pool.base, list);
+  }
+  const counts = new Map<string, number>();
+  for (const pools of byBase.values()) {
+    const ids = new Set(pools.flatMap((p) => p.categories));
+    for (const id of ids) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    pools.sort((a, b) => (b.volume ?? -1) - (a.volume ?? -1));
+  }
+  return {
+    tokens,
+    byBase,
+    categories: data.categories
+      .filter((t) => !["rwa", "degen"].includes(t.id.trim().toLowerCase()))
+      .map((t) => ({ ...t, tokenCount: counts.get(t.id) ?? 0 })),
+    venues: [...new Set(data.pools.map((p) => p.dex))].sort(),
+  };
+}
+export type Index = ReturnType<typeof marketIndex>;
+export function tabs(idx: Index, stars: string[]) {
+  return [
+    { id: "all", label: "All tokens", tokenCount: undefined },
+    ...idx.categories,
+    {
+      id: "saved",
+      label: "Watchlist",
+      tokenCount: stars.filter((mint) => idx.byBase.has(mint)).length,
+    },
+  ];
+}
+function matches(t: Token, pools: Pool[], term: string) {
+  return (
+    !term ||
+    [t.name, t.symbol, t.mint].some((field) =>
+      field.toLowerCase().includes(term)
+    ) ||
+    pools.some((p) => p.address.toLowerCase().includes(term))
+  );
+}
+function listFor(token: Token, idx: Index, filter: Filter) {
+  const { category, venue, active } = filter;
+  return (idx.byBase.get(token.mint) ?? []).filter(
+    (pool) =>
+      (category === "all" ||
+        category === "saved" ||
+        pool.categories.includes(category)) &&
+      (!venue || pool.dex === venue) &&
+      (!active || pool.eligible)
+  );
+}
+export function rowsFor(idx: Index, f: Filter) {
+  const search = f.term.trim().toLowerCase();
+  const rows: Row[] = [];
+  for (const mint of idx.byBase.keys()) {
+    const t = idx.tokens.get(mint);
+    if (!t || (f.category === "saved" && !f.stars.includes(mint))) {
+      continue;
+    }
+    const pools = listFor(t, idx, f);
+    if (!pools.length) {
+      continue;
+    }
+    if (!matches(t, pools, search)) {
+      continue;
+    }
+    rows.push({
+      token: t,
+      pools,
+      size: pools.length,
+      price: t.price,
+      change24h: t.change24h,
+      volume: sum(pools, "volume"),
+      fees: sum(pools, "fees"),
+      tvl: sum(pools, "tvl"),
+    });
+  }
+  return rows.sort((a, b) => {
+    const left = a[f.sort],
+      right = b[f.sort];
+    if (left === right) {
+      return b.size - a.size || a.token.symbol.localeCompare(b.token.symbol);
+    }
+    if (left === null) {
+      return 1;
+    }
+    if (right === null) {
+      return -1;
+    }
+    return (left - right) * (f.asc ? 1 : -1);
+  });
+}
+export type Row = {
+  token: Token;
+  pools: Pool[];
+  size: number;
+  price: number | null;
+  change24h: number | null;
+  volume: number | null;
+  tvl: number | null;
+  fees: number | null;
+};

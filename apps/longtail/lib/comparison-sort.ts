@@ -1,0 +1,105 @@
+import type {
+  PeerResult,
+  RankedPool,
+  SimulationResult,
+} from "@fabriq/longtail-contracts";
+import { dex } from "./data";
+import type { PeerOutcome } from "./peer-replay";
+
+export const comparisonColumns = [
+  { key: "pool", label: "Pool" },
+  { key: "volume", label: "24h volume" },
+  { key: "tvl", label: "Liquidity" },
+  { key: "fees", label: "LP fees" },
+  { key: "impermanentLoss", label: "Impermanent loss" },
+  { key: "inRange", label: "In range" },
+  { key: "maxDrawdown", label: "Max drawdown" },
+  { key: "vsHold", label: "Vs. holding" },
+  { key: "pnl", label: "Net P&L" },
+] as const;
+export type ComparisonKey = (typeof comparisonColumns)[number]["key"];
+export type ComparisonSort = {
+  key: ComparisonKey;
+  direction: "ascending" | "descending";
+};
+export const initialSort: ComparisonSort = {
+  key: "volume",
+  direction: "descending",
+};
+
+export function nextSort(
+  current: ComparisonSort | undefined,
+  key: ComparisonKey
+): ComparisonSort {
+  const ascending =
+    key === current?.key
+      ? current.direction === "descending"
+      : key === "pool" || key === "maxDrawdown";
+  return { key, direction: ascending ? "ascending" : "descending" };
+}
+
+export function vsHolding(capital: number, outcome: PeerResult) {
+  return capital + outcome.pnl - outcome.holdValue;
+}
+
+const names = new Intl.Collator("en", { sensitivity: "base", numeric: true });
+function comparePool(a: RankedPool, b: RankedPool) {
+  // All the pools share the base token. The quote and venue distinguish them.
+  return (
+    names.compare(a.quoteSymbol, b.quoteSymbol) ||
+    names.compare(dex(a.dex), dex(b.dex))
+  );
+}
+
+function metric(
+  key: Exclude<ComparisonKey, "pool">,
+  pool: RankedPool,
+  outcome: PeerOutcome | undefined,
+  capital: number
+) {
+  if (key === "volume" || key === "tvl") {
+    return pool[key];
+  }
+  if (!outcome || outcome === "insufficient") {
+    return null;
+  }
+  if (key === "vsHold") {
+    return vsHolding(capital, outcome);
+  }
+  if (key === "inRange" && !outcome.effectiveRange) {
+    return 1;
+  }
+  if (key === "maxDrawdown" && !Number.isFinite(outcome.maxDrawdown)) {
+    return null;
+  }
+  return outcome[key];
+}
+
+export function sortPools(
+  pools: readonly RankedPool[],
+  { key, direction }: ComparisonSort,
+  result: Pick<SimulationResult, "pool" | "capital"> & PeerResult,
+  peers: ReadonlyMap<string, PeerOutcome>
+): RankedPool[] {
+  const sign = direction === "ascending" ? 1 : -1;
+  if (key === "pool") {
+    return [...pools].sort((a, b) => sign * comparePool(a, b));
+  }
+  const value = (pool: RankedPool) =>
+    metric(
+      key,
+      pool,
+      pool.address === result.pool ? result : peers.get(pool.address),
+      result.capital
+    );
+  // Always put pending or unavailable results last. Stable ties retain the
+  // original volume ranking, including when only some peers have finished.
+  return [...pools].sort((a, b) => {
+    const left = value(a);
+    const right = value(b);
+    if (left === null || right === null) {
+      return Number(left === null) - Number(right === null);
+    }
+    return sign * (left - right);
+  });
+}

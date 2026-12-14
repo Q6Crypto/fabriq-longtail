@@ -1,0 +1,16 @@
+{
+  "name": "fabriq-longtail",
+  "private": true,
+  "workspaces": [
+    "apps/longtail",
+    "packages/longtail-contracts",
+    "apps/longtail-api",
+    "apps/longtail-worker"
+  ],
+  "scripts": {
+    "dev": "bun run --cwd apps/longtail dev",
+    "test": "bun test apps/longtail/lib apps/longtail-api/src apps/longtail-worker/src",
+    "check-types": "bun run --filter \"@fabriq/longtail*\" check-types",
+    "verify-replay": "bun apps/longtail/scripts/verify-replay.ts"
+  }
+}

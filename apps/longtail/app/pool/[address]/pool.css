@@ -1,0 +1,297 @@
+.pool-nav,
+.pool-summary,
+.pool-symbols,
+.pool-info,
+.pool-info span,
+.pool-stats,
+.chart-tools,
+.chart-intervals,
+.view-controls,
+.bar-legend,
+.chart-source,
+.expanded-title {
+  display: flex;
+  align-items: center;
+}
+.pool-nav,
+.pool-summary,
+.chart-tools,
+.chart-source {
+  justify-content: space-between;
+}
+.pool-nav {
+  padding-top: 22px;
+}
+.pool-nav a {
+  font-size: 13px;
+}
+.pool-summary {
+  gap: 24px;
+  padding: 24px 0 28px;
+}
+.pool-pair {
+  min-width: 0;
+}
+.pool-symbols .mark + .mark {
+  margin-left: -12px;
+  box-shadow: 0 0 0 3px var(--bg);
+}
+.pool-symbols h1 {
+  margin-left: 14px;
+  overflow-wrap: anywhere;
+}
+.pool-symbols h1 span {
+  color: #686871;
+  font-weight: 430;
+}
+.pool-info {
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+  color: #b6b6c1;
+  font-size: 13px;
+}
+.pool-info span {
+  gap: 7px;
+}
+.pool-info span + span {
+  border-left: 1px solid var(--line);
+  padding-left: 14px;
+}
+.pool-info .venue {
+  width: 18px;
+  height: 18px;
+}
+.pool-stats {
+  flex-shrink: 0;
+  gap: clamp(26px, 4.4vw, 72px);
+  text-align: right;
+}
+.pool-stats strong {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(16px, 1.4vw, 21px);
+  letter-spacing: -0.55px;
+}
+.chart-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  height: clamp(493px, calc(100dvh - 315px), 950px);
+}
+.chart-panel.expanded {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 10;
+  border: 0;
+  border-radius: 0;
+}
+body:has(.chart-panel.expanded) {
+  overflow: hidden;
+}
+.expanded-title {
+  padding: 12px 18px 0;
+  color: var(--muted);
+  gap: 8px;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.expanded-title strong,
+.expanded-title b {
+  color: white;
+}
+.expanded-title b {
+  margin-left: auto;
+}
+.chart-tools {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 14px;
+}
+.chart-intervals,
+.view-controls {
+  gap: 4px;
+}
+.chart-intervals {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.chart-intervals button {
+  min-width: 42px;
+  height: 32px;
+  border-radius: 7px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 530;
+  color: var(--muted);
+}
+.chart-intervals button:hover {
+  background: var(--raised);
+  color: #fff;
+}
+.chart-intervals button[aria-pressed="true"] {
+  color: #ff854d;
+  background: #ff651e1a;
+}
+.chart-intervals button[aria-busy="true"] {
+  color: #ffad83;
+  box-shadow: inset 0 -2px #ff651e;
+}
+button.switch-retry {
+  top: 90px;
+}
+.bar-legend {
+  padding: 13px 18px 9px;
+  font-size: 12px;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+}
+.bar-legend :is(time, span) {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.bar-legend b {
+  margin-left: 2px;
+  font-weight: 520;
+}
+.bar-legend.gain b {
+  color: var(--green);
+}
+.bar-legend.loss b {
+  color: var(--red);
+}
+.plot,
+.chart-panel .empty {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.vela-host,
+.plot-state {
+  position: absolute;
+  inset: 0;
+}
+.plot-state {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--card);
+  color: var(--muted);
+}
+.history-progress {
+  position: absolute;
+  inset: 10px auto auto 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 11px;
+  color: #dfdfe7;
+  background: #212128ee;
+  white-space: nowrap;
+}
+button.history-progress {
+  color: #ff996b;
+}
+.chart-source {
+  flex-wrap: wrap;
+  gap: 6px 15px;
+  padding-top: 14px;
+}
+.chart-source a {
+  color: #d3d3dc;
+}
+@media (max-width: 970px) {
+  .pool-summary {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pool-stats {
+    justify-content: space-between;
+    text-align: left;
+    gap: 16px;
+  }
+  .chart-panel {
+    height: max(470px, calc(100dvh - 373px));
+  }
+}
+@media (max-width: 700px) {
+  .pool-summary {
+    gap: 18px;
+    padding: 15px 0 19px;
+  }
+  .pool-info {
+    font-size: 11px;
+    gap: 6px 9px;
+    margin-top: 9px;
+  }
+  .pool-info span + span {
+    padding-left: 9px;
+  }
+  .pool-nav {
+    padding-top: 14px;
+  }
+  .pool-stats {
+    gap: 6px;
+  }
+  .pool-stats small {
+    font-size: 11px;
+  }
+  .pool-stats strong {
+    margin-top: 3px;
+    font-size: 14px;
+  }
+  .chart-panel {
+    margin-inline: -6px;
+    height: max(420px, calc(100dvh - 340px));
+    border-radius: 10px;
+  }
+  .chart-panel.expanded {
+    margin: 0;
+  }
+  .chart-tools {
+    padding: 6px;
+  }
+  .chart-intervals,
+  .view-controls {
+    gap: 1px;
+  }
+  .chart-intervals button {
+    font-size: 12px;
+    min-width: clamp(30px, 9vw, 42px);
+    height: 35px;
+    padding: 0 4px;
+  }
+  .bar-legend {
+    padding: 9px 10px;
+    gap: 3px 9px;
+    font-size: 11px;
+  }
+  .bar-legend time {
+    flex: 0 0 100%;
+  }
+  .chart-source {
+    font-size: 11px;
+  }
+}
+@media (max-width: 390px) {
+  .pool-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .chart-panel {
+    height: max(400px, calc(100dvh - 396px));
+  }
+  .chart-tools .icon {
+    width: 29px;
+  }
+}

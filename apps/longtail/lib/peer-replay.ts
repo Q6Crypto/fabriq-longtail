@@ -1,0 +1,191 @@
+import {
+  type PeerResult,
+  type PriceRange,
+  type RankedPool,
+  supportsRanges,
+} from "@fabriq/longtail-contracts";
+import {
+  type ReplaySnapshot,
+  replay,
+  restoreReplay,
+} from "@fabriq/longtail-contracts/replay";
+
+type History = ReturnType<typeof restoreReplay>;
+export type PeerOutcome = PeerResult | "insufficient" | null;
+export type ComparisonWindow = {
+  api: string;
+  run: string;
+  pools: RankedPool[];
+  pairPools?: RankedPool[];
+  start: number;
+  end: number;
+};
+export type PositionEdit = {
+  capital: number;
+  range: PriceRange | null;
+  costUsd?: number;
+  pairOnly?: boolean;
+  providerPools?: RankedPool[];
+};
+export type PeerUpdate = PositionEdit & {
+  peers: Map<string, PeerOutcome>;
+};
+export type ComparisonMessage = PositionEdit & { window?: ComparisonWindow };
+
+async function readPeer(
+  window: ComparisonWindow,
+  pool: RankedPool,
+  signal: AbortSignal
+): Promise<History | "insufficient"> {
+  const query = new URLSearchParams({ run: window.run, pool: pool.address });
+  const url = `${window.api}/v1/comparison?${query}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = await fetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(40_000)]),
+    });
+    if (response.status === 429) {
+      await new Promise((resolve) => setTimeout(resolve, 400 * (attempt + 1)));
+      continue;
+    }
+    if (response.status === 422) {
+      return "insufficient";
+    }
+    if (!response.ok) {
+      break;
+    }
+    const row: { pool: string; snapshot: ReplaySnapshot } =
+      await response.json();
+    const { snapshot } = row;
+    if (
+      row.pool !== pool.address ||
+      snapshot.start !== window.start ||
+      snapshot.end !== window.end ||
+      snapshot.market.dex !== pool.dex
+    ) {
+      break;
+    }
+    return restoreReplay(snapshot);
+  }
+  throw new Error("Pool history unavailable for this comparison.");
+}
+
+export function pricePeer(
+  pool: string,
+  history: History,
+  edit: PositionEdit
+): PeerResult | null {
+  const { data, market } = history;
+  const minutes = (data.history.end - data.history.start) / 60_000;
+  // Bounds are USD per base token. Each replay converts them at that pool's
+  // opening quote price, then snaps to the venue's own grid.
+  const range = supportsRanges(market) ? edit.range : null;
+  try {
+    const result = replay(
+      { pool, minutes, range, capital: edit.capital, costUsd: edit.costUsd },
+      market,
+      data
+    );
+    return {
+      fees: result.fees,
+      pnl: result.pnl,
+      maxDrawdown: result.maxDrawdown,
+      holdValue: result.holdValue,
+      impermanentLoss: result.impermanentLoss,
+      inRange: result.inRange,
+      effectiveRange: result.effectiveRange,
+      coverage: result.coverage,
+      helius: result.helius,
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Load two pools at a time, independently of the selected pool's replay.
+// Retain their decoded history so price and capital edits never read it again.
+export function peerReplay(
+  window: ComparisonWindow,
+  initial: PositionEdit,
+  publish: (update: PeerUpdate) => void,
+  read = readPeer
+) {
+  const controller = new AbortController();
+  const { signal } = controller;
+  const started = new Set<string>();
+  const histories = new Map<string, History>();
+  const results = new Map<string, PeerOutcome>();
+  let latest = initial;
+  let inFlight = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  function send() {
+    publish({
+      capital: latest.capital,
+      range: latest.range,
+      costUsd: latest.costUsd,
+      pairOnly: latest.pairOnly,
+      peers: new Map(results),
+    });
+  }
+  function recalculate() {
+    timer = undefined;
+    for (const [address, history] of histories) {
+      results.set(address, pricePeer(address, history, latest));
+    }
+    send();
+  }
+  async function load(pool: RankedPool) {
+    const history = await read(window, pool, signal).catch(() => null);
+    inFlight -= 1;
+    if (signal.aborted) {
+      return;
+    }
+    if (history === null || history === "insufficient") {
+      results.set(pool.address, history);
+    } else {
+      histories.set(pool.address, history);
+      results.set(pool.address, pricePeer(pool.address, history, latest));
+    }
+    if (!timer) {
+      send();
+    }
+    loadVisible();
+  }
+  // Finish in-flight requests after a scope change but only start new reads
+  // for the visible ranking. Overlapping pools share one history per replay.
+  function loadVisible() {
+    if (signal.aborted) {
+      return;
+    }
+    const visible =
+      latest.providerPools ??
+      (latest.pairOnly && window.pairPools ? window.pairPools : window.pools);
+    for (const pool of visible) {
+      if (inFlight >= 2) {
+        return;
+      }
+      if (!started.has(pool.address)) {
+        started.add(pool.address);
+        inFlight += 1;
+        load(pool);
+      }
+    }
+  }
+  queueMicrotask(loadVisible);
+  return {
+    update(edit: PositionEdit) {
+      const changed =
+        latest.pairOnly !== edit.pairOnly ||
+        latest.providerPools !== edit.providerPools;
+      latest = edit;
+      if (changed) {
+        loadVisible();
+      }
+      timer ??= setTimeout(recalculate, 0);
+    },
+    dispose() {
+      controller.abort();
+      clearTimeout(timer);
+    },
+  };
+}

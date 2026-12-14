@@ -1,0 +1,25 @@
+.pool-venue-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 5px 10px;
+  border: 1px solid #ff651e52;
+  border-radius: 7px;
+  color: #ff985f;
+  background: #ff651e0d;
+  font-size: 12px;
+  font-weight: 540;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.pool-venue-link:is(:hover, :focus-visible) {
+  border-color: #ff651e99;
+  background: #ff651e1f;
+  color: #ffb783;
+}
+@media (max-width: 640px) {
+  .pool-venue-link {
+    min-height: 38px;
+  }
+}

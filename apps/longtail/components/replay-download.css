@@ -1,0 +1,27 @@
+.replay-download button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 540;
+  white-space: nowrap;
+  background: #19191f;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: #e4e4ec;
+}
+.replay-download button:is(:hover, :focus-visible) {
+  border-color: #ff651e70;
+  color: #ff935e;
+}
+.replay-download [role="alert"] {
+  color: var(--red);
+  margin-top: 5px;
+}
+@media (max-width: 640px) {
+  .replay-download button {
+    min-height: 38px;
+  }
+}
