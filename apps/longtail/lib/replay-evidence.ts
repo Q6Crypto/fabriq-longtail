@@ -21,7 +21,8 @@ import {
   recommendationWindow,
 } from "./range-recommendations";
 
-const format = "fabriq-longtail-replay-v1";
+const legacyFormat = "fabriq-longtail-replay-v1";
+const format = "fabriq-longtail-replay-v2";
 export const evidenceCaveat =
   "The checksum detects accidental changes. Anyone can edit and rehash this unsigned file. Replaying the math cannot authenticate the original market data.";
 
@@ -199,6 +200,7 @@ function record({
     snapshot: exportSnapshot(snapshot),
     notes: [
       "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
+      "Every P&L mark reserves the round-trip cost once. Drawdown starts from the original deposit.",
       ...(sharedClose
         ? [
             "The selected venue card uses sharedExit. The result field preserves this pool’s own closing prices. Both valuations use the same balances, fees and costs.",
@@ -362,8 +364,9 @@ function checkBalances({ input, result, snapshot }: Evidence["payload"]) {
 
 export async function readReplayEvidence(value: unknown) {
   const file = value as Evidence;
+  const legacyCloseCosts = file?.payload?.format === legacyFormat;
   if (
-    file?.payload?.format !== format ||
+    !(legacyCloseCosts || file?.payload?.format === format) ||
     file.sha256 !== (await digest(file.payload))
   ) {
     throw new Error("Invalid replay format or SHA-256 mismatch.");
@@ -381,16 +384,19 @@ export async function readReplayEvidence(value: unknown) {
       : venue.inverted;
   const snapshot = { ...stored, market: { ...venue, inverted } };
   const { market, data } = restoreReplay(snapshot);
-  const calculated = replay(input, market, data);
+  const calculated = replay(input, market, data, { legacyCloseCosts });
   // Old exports can select a different minute from an effectively flat
   // chart bucket. Still require an exact timestamp match to one full run.
   if (
     !(
       matches(result, summarize(calculated)) ||
-      matches(
-        result,
-        summarize(replay(input, market, data, { legacyPlot: true }))
-      )
+      (legacyCloseCosts &&
+        matches(
+          result,
+          summarize(
+            replay(input, market, data, { legacyPlot: true, legacyCloseCosts })
+          )
+        ))
     )
   ) {
     throw new Error("Recorded results differ from the offline calculation.");
@@ -404,7 +410,10 @@ export async function readReplayEvidence(value: unknown) {
       "Shared exit prices do not reconcile with the saved position."
     );
   }
-  return { original: calculated, snapshot, baseMint, quoteMint, sharedExit };
+  // Verify v1 against its actual closing-only costs before returning the
+  // consistent net curve used by the current UI. Final balances are identical.
+  const original = legacyCloseCosts ? replay(input, market, data) : calculated;
+  return { original, snapshot, baseMint, quoteMint, sharedExit };
 }
 
 export async function verifyReplayEvidence(value: unknown) {

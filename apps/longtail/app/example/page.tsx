@@ -1,9 +1,20 @@
+import type { Metadata } from "next";
 import { ExampleReplay } from "../../components/example-replay";
 
-export const metadata = {
-  title: "24-hour LP replays · Fabriq Longtail",
-  description:
-    "Compare Orca and Raydium liquidity positions with holding the same tokens. Explore two saved days of CoinGecko, Fabriq and Helius data in your browser.",
+const title = "24-hour LP replays · Fabriq Longtail";
+const description =
+  "Would Solana LP fees have beaten holding? Compare Orca, Raydium and Meteora with saved CoinGecko, Fabriq and Helius data.";
+
+export const metadata: Metadata = {
+  title,
+  description,
+  openGraph: {
+    title,
+    description,
+    siteName: "Fabriq Longtail",
+    type: "website",
+  },
+  twitter: { title, description, card: "summary_large_image" },
 };
 
 export default function Page() {

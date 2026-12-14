@@ -370,6 +370,13 @@
 .example-controls h2 {
   font-size: 16px;
 }
+.example-controls .swap-check {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.example-chart .growth-check {
+  margin: 8px 0;
+}
 .example-reset {
   color: var(--muted);
   gap: 6px;

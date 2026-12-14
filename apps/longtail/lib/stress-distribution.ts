@@ -15,6 +15,7 @@ import {
   recommendationCutoff,
   recommendationWindow,
   stressDays,
+  stressHorizon,
 } from "./range-recommendations";
 
 type Inputs = {
@@ -32,6 +33,7 @@ function observations(r: SimulationResult, book: Recommendations) {
   const step = intervalMs[interval];
   const day = intervalMs["1d"];
   const midnight = recommendationCutoff(r.start, "1d");
+  const days = stressHorizon(r.minutes);
   if (
     book.source === "CoinGecko" &&
     book.interval === interval &&
@@ -40,12 +42,13 @@ function observations(r: SimulationResult, book: Recommendations) {
     asOf <= cutoff &&
     cutoff - asOf <= Math.max(30 * intervalMs["1m"], 2 * step) &&
     stress &&
+    (stress.days ?? 1) === days &&
     Array.isArray(stress.intraday) &&
     stress.worstDay % day === 0 &&
     stress.worstDay >= midnight - stressDays * day &&
-    stress.worstDay < midnight &&
+    stress.worstDay + days * day <= midnight &&
     stress.intraday.length > 0 &&
-    stress.intraday.length <= stressDays
+    stress.intraday.length <= stressDays - days + 1
   ) {
     return stress.intraday;
   }
@@ -128,7 +131,7 @@ function reprice(
   }
 }
 
-// Each completed day's open-to-low move independently stresses the same
+// Each complete window's open-to-low move independently stresses the same
 // entry inventory. Shifts are fractions in USD. Deduct round-trip costs
 // only from the LP, with no accrued fees. Equality is within budget.
 export function stressDistribution({
@@ -176,6 +179,7 @@ export function stressDistribution({
   const upper = rows[Math.floor(total / 2)];
   return {
     total,
+    days: stressHorizon(r.minutes),
     exceeded: losses.filter((loss) => loss > budget).length,
     medianLoss: (lower.loss + upper.loss) / 2,
     tailLoss: tail.loss,

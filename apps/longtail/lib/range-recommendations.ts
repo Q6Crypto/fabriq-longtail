@@ -3,6 +3,7 @@ import {
   type ChartInterval,
   chartIntervals,
   intervalMs,
+  maxMinutes,
   type Pool,
   type PoolCandles,
   supportsRanges,
@@ -17,7 +18,12 @@ const minimumBars = 12;
 type Band = { low: string; high: string; width: number };
 export type Recommendations = {
   paired?: readonly PairedMove[];
-  stress?: { intraday: number[]; worstDay: number; closes?: number[] };
+  stress?: {
+    intraday: number[];
+    worstDay: number;
+    closes?: number[];
+    days?: number;
+  };
   closeDrawdown: number;
   interval: ChartInterval;
   windowMinutes: number;
@@ -30,38 +36,97 @@ export type Recommendations = {
 
 export const stressDays = 180;
 
-// Open precedes the low, unlike a high that might occur after it. Each
-// completed, traded UTC day stands alone, so a gap never implies zero loss.
-export function dailyStress(
+export function stressHorizon(minutes: number) {
+  return Math.ceil(minutes / 1440);
+}
+
+// One extra daily close seeds the first close-to-close return. Every day
+// in a window must trade, even when only the two end prices are needed.
+export function stressWindows(
   page: PoolCandles,
   market: { address: string; base: string },
-  entry: number
+  entry: number,
+  minutes: number
 ) {
+  const cutoff = recommendationCutoff(entry, "1d");
   if (
+    !Number.isSafeInteger(entry) ||
+    entry <= 0 ||
+    !Number.isInteger(minutes) ||
+    minutes < 1 ||
+    minutes > maxMinutes ||
     page.pool !== market.address ||
     page.base !== market.base ||
     page.interval !== "1d" ||
-    page.source !== "CoinGecko"
+    page.source !== "CoinGecko" ||
+    !Number.isSafeInteger(page.fetchedAt) ||
+    page.fetchedAt < cutoff ||
+    !Array.isArray(page.bars)
   ) {
-    return;
+    return [];
   }
-  const cutoff = recommendationCutoff(entry, "1d");
   const day = intervalMs["1d"];
-  const bars = tradedBars(page.bars, cutoff, day, stressDays * day);
-  if (!(bars.length && page.fetchedAt >= cutoff)) {
+  const days = stressHorizon(minutes);
+  const bars = tradedBars(page.bars, cutoff, day, (stressDays + 1) * day);
+  const windows: {
+    start: number;
+    end: number;
+    drop: number;
+    change?: number;
+  }[] = [];
+  for (let i = 0; i + days <= bars.length; i++) {
+    const first = bars[i];
+    const last = bars[i + days - 1];
+    if (
+      first.time < cutoff - stressDays * day ||
+      last.time - first.time !== (days - 1) * day
+    ) {
+      continue;
+    }
+    const previous = bars[i - 1];
+    windows.push({
+      start: first.time,
+      end: last.time,
+      // Open precedes the low, unlike a high that may follow it.
+      drop:
+        1 -
+        Math.min(...bars.slice(i, i + days).map((bar) => bar.low)) / first.open,
+      change:
+        previous?.time === first.time - day
+          ? last.close / previous.close - 1
+          : undefined,
+    });
+  }
+  return windows;
+}
+
+export function dailyStress(
+  page: PoolCandles,
+  market: { address: string; base: string },
+  entry: number,
+  minutes = 1440
+) {
+  const windows = stressWindows(page, market, entry, minutes);
+  if (!windows.length) {
     return;
   }
-  const intraday = bars.map((bar) => 1 - bar.low / bar.open);
-  const worstDay = bars[intraday.indexOf(Math.max(...intraday))].time;
-  // Only offer the 30-day close comparison with 31 consecutive closes.
-  const recent = bars.filter((bar) => bar.time >= cutoff - 31 * day);
-  const closes =
-    recent.length === 31
-      ? recent
-          .slice(1)
-          .map((bar, i) => Math.max(0, 1 - bar.close / recent[i].close))
-      : undefined;
-  return { intraday: intraday.sort((a, b) => b - a), worstDay, closes };
+  const days = stressHorizon(minutes);
+  const intraday = windows.map((row) => row.drop);
+  const worstDay = windows[intraday.indexOf(Math.max(...intraday))].start;
+  // Keep the existing 30 consecutive daily returns for the one-day preset.
+  const recent = recommendationCutoff(entry, "1d") - 30 * intervalMs["1d"];
+  const changes = windows.flatMap(({ start, change }) =>
+    change === undefined || (days === 1 && start < recent)
+      ? []
+      : [Math.max(0, -change)]
+  );
+  const closes = changes.length >= (days === 1 ? 30 : 1) ? changes : undefined;
+  return {
+    intraday: intraday.sort((a, b) => b - a),
+    worstDay,
+    closes,
+    ...(days > 1 && { days }),
+  };
 }
 
 // Keep the entire observation window in one page, with enough closes for
@@ -89,8 +154,22 @@ function tradedBars(
   candleStep: number,
   span: number
 ) {
-  const byTime = new Map<number, Candle>();
+  const byTime = new Map<number, Candle | null>();
   for (const bar of bars) {
+    const prior = byTime.get(bar.time);
+    // An ambiguous day invalidates every window that includes it.
+    if (
+      prior === null ||
+      (prior &&
+        (prior.open !== bar.open ||
+          prior.close !== bar.close ||
+          prior.low !== bar.low ||
+          prior.high !== bar.high ||
+          prior.volume !== bar.volume))
+    ) {
+      byTime.set(bar.time, null);
+      continue;
+    }
     if (
       bar.time >= before - span &&
       bar.time + candleStep <= before &&
@@ -104,9 +183,13 @@ function tradedBars(
       bar.high >= Math.max(bar.open, bar.close)
     ) {
       byTime.set(bar.time, bar);
+    } else {
+      byTime.set(bar.time, null);
     }
   }
-  return [...byTime.values()].sort((a, b) => a.time - b.time);
+  return [...byTime.values()]
+    .filter((bar) => bar !== null)
+    .sort((a, b) => a.time - b.time);
 }
 
 function band(anchor: number, radius: number): Band {

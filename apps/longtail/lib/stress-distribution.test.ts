@@ -63,6 +63,35 @@ test("unsorted shocks preserve zero days, both middle observations and exact bud
   deepEqual(intraday, [0, 0.1, 0.05, 0]);
 });
 
+test("seven-day sizing requires complete seven-day history with a matching pre-entry horizon", async () => {
+  const { result, snapshot } = await load();
+  const minutes = 10_080;
+  const end = result.start + minutes * intervalMs["1m"];
+  const midnight =
+    Math.floor(result.start / intervalMs["1d"]) * intervalMs["1d"];
+  const week = {
+    intraday: [0.5],
+    days: 7,
+    worstDay: midnight - 7 * intervalMs["1d"],
+  };
+  const run = (stress: Recommendations["stress"]) =>
+    stressDistribution({
+      book: { ...dayBook, interval: "1h", windowMinutes: minutes, stress },
+      result: { ...result, minutes, end },
+      snapshot: { ...snapshot, end },
+      budget: 25,
+    });
+  const history = run(week);
+  equal(history?.days, 7);
+  equal(history?.exceeded, 1);
+  equal(run({ ...week, days: undefined }), undefined);
+  equal(
+    run({ ...week, worstDay: week.worstDay + intervalMs["1d"] }),
+    undefined
+  );
+  equal(run({ ...week, intraday: new Array(175).fill(0.1) }), undefined);
+});
+
 test("all native CLMM and DLMM revaluations agree with individual stresses across quote reversals", async () => {
   for (const venue of ["pump", "xsol", "meteora"] as const) {
     const input = await load(venue);

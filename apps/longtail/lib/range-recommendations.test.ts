@@ -108,6 +108,70 @@ test("stress decline compares closes with earlier peaks, not later highs or intr
   equal(closeDrawdown([{ close: 5 }, { close: 12 }]), 0);
 });
 
+function historyBefore(count: number) {
+  const midnight = recommendationCutoff(cutoff, "1d");
+  const bars = Array.from({ length: count }, (_, i) =>
+    candle(0, { time: midnight - (i + 1) * 86_400_000 })
+  );
+  return { ...page(bars), interval: "1d" as const };
+}
+
+test("7-day and 30-day lows capture the lowest later price from each opening, never the entry day", () => {
+  const history = historyBefore(182);
+  history.bars[0].low = 0.75;
+  history.bars[1].low = 0.375;
+  history.bars[6].open = 1.5;
+  history.bars[6].high = 1.6;
+  history.bars[29].open = 3;
+  history.bars[29].high = 4;
+  history.bars[180].low = 0.0001;
+  history.bars.push(
+    candle(0, { time: recommendationCutoff(cutoff, "1d"), low: 0.0001 })
+  );
+  const week = dailyStress(history, pool, cutoff, 10_080);
+  equal(week?.days, 7);
+  equal(week?.intraday.length, 174);
+  equal(week?.closes?.length, 174);
+  equal(week?.intraday[0], 0.75);
+  equal(week?.worstDay, history.bars[6].time);
+  const month = dailyStress(history, pool, cutoff, 43_200);
+  equal(month?.days, 30);
+  equal(month?.intraday.length, 151);
+  equal(month?.closes?.length, 151);
+  equal(month?.intraday[0], 0.875);
+  equal(month?.worstDay, history.bars[29].time);
+});
+
+test("partial days round up and incomplete, conflicting or untraded days exclude every affected window", () => {
+  const history = historyBefore(5);
+  history.bars[0].close = 0.5;
+  history.bars[0].low = 0.5;
+  const twoDays = dailyStress(history, pool, cutoff, 1441);
+  equal(twoDays?.days, 2);
+  deepEqual(twoDays?.intraday, [0.5, 0, 0, 0]);
+  deepEqual(twoDays?.closes, [0, 0, 0.5]);
+  deepEqual(twoDays, dailyStress(history, pool, cutoff, 2880));
+  deepEqual(
+    dailyStress(history, pool, cutoff, 1),
+    dailyStress(history, pool, cutoff)
+  );
+  for (const invalid of [0, -2, 43_201, 3.5, Number.NaN]) {
+    equal(dailyStress(history, pool, cutoff, invalid), undefined);
+  }
+  const gap = history.bars[2];
+  for (const bars of [
+    history.bars.filter((bar) => bar !== gap),
+    [...history.bars, { ...gap, low: 0.1 }],
+    [{ ...gap, volume: 0 }, ...history.bars],
+  ]) {
+    const series = { ...history, bars };
+    const moves = dailyStress(series, pool, cutoff, 2880);
+    deepEqual(moves?.intraday, [0.5, 0]);
+    equal(moves?.closes, undefined);
+    equal(dailyStress(series, pool, cutoff, 4320), undefined);
+  }
+});
+
 test("adaptive horizons use complete bars from one page for each holding period", () => {
   for (const [minutes, resolution, windowMinutes] of [
     [1, "1m", 180],

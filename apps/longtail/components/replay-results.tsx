@@ -262,7 +262,12 @@ export function ReplayResults({
         />
       )}
       {!(hidden || updating) && (
-        <ReplaySources data={data} result={r} snapshot={snapshot} />
+        <ReplaySources
+          data={data}
+          paired={book?.paired}
+          result={r}
+          snapshot={snapshot}
+        />
       )}
       {Number.isFinite(r.maxDrawdown) && (
         <ReplayRisk

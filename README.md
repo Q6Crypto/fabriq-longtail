@@ -39,7 +39,7 @@ bun run verify-replay apps/longtail/public/pump-day.json
 
 **Bring your own window.** Download a replay from any supported live pool or use **JSON** on a saved venue card. Run `bun run dev:replay --files-only my-replay.json` to serve that capture alone. Omit `--files-only` to include the bundled examples. Files stay on your machine. The worker reads them at startup and verifies each checksum, token balance and result. The checksum cannot authenticate the source data.
 
-When a file includes fixed costs and a swap rate, changing the deposit scales the swap budget and preserves fixed costs. A supplied `costUsd` overrides both. `sharedExit` reports any selected common valuation alongside the original pool’s close.
+All six examples split costs into a $0.05 fixed charge and a swap rate. Edit only `capital` in the generated URL to resize. For example, $212.82 in the Balanced PUMP day incurs $0.390512 in costs and returns −$2.69 net. An explicit `costUsd` overrides the total. Review that total on older imports without a cost breakdown. `sharedExit` reports any selected common valuation alongside the original pool’s close.
 
 For an optional online check, run `bun run verify-ranges`. It checks the two primary 24-hour replays against CoinGecko history through the hosted candles endpoint. It reproduces pre-entry sample digests, range choices, stress scenarios and volume calculations. A provider correction can change this check. The offline captures stay fixed.
 
@@ -47,13 +47,14 @@ For an optional online check, run `bun run verify-ranges`. It checks the two pri
 
 [Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) supplies the price chart, three pre-entry ranges, downside sizing and a second estimate of fees and closing value. [Top pools](https://docs.coingecko.com/reference/top-pools-contract-address) ranks pools matched to Solana addresses and both token mints.
 
+- **[Compare fee coverage](https://longtail.fabriq.trade/example#entry-windows)** across 180 earlier daily moves in PUMP and SOL. Holding each range’s replay-day CoinGecko fee estimate fixed, the fees covered costs and impermanent loss in 86 scenarios for Conservative, 79 for Balanced and 54 for Aggressive. Actual fees vary with volume and liquidity.
 - **[Size by loss budget](https://longtail.fabriq.trade/example?drop=tail#budget)** tests the same opening inventory against earlier daily lows. With Balanced PUMP and SOL unchanged, 112 of 180 moves exceeded $25. Sizing for the 95th percentile reduces the deposit to $212.82 and leaves 9 moves over budget.
 - **[Move both tokens together](https://longtail.fabriq.trade/example?paired=tail#budget)** applies PUMP and SOL returns from matching UTC closes. Here 62 of 180 moves exceeded $25. Closing prices miss intraday extremes. Both tests assume zero LP fees and include costs.
 - **[Compare venues](https://longtail.fabriq.trade/example?range=Aggressive&bps=37#venues)** using the same range and costs. Try **CoinGecko** under **Exit prices**. Changing only the PUMP mark moves Orca from +$0.06 to −$0.23 versus holding. The −$0.09 check above also replaces fees. Copy the address bar to reproduce edits.
 
 ![CoinGecko pool ranking alongside same-window results across Orca, Meteora and Raydium](docs/pools.png)
 
-Orange shares flag estimates that capture at least 5% of the pool’s recorded LP fees. The calculation assumes adding the deposit leaves volume unchanged. Current pool rankings can omit delisted markets. **Before entry** uses retained activity from before the test window.
+Orange shares flag estimates that capture at least 5% of the pool’s recorded LP fees. The calculation assumes adding the deposit leaves volume unchanged. When sorting by fees, net P&L or performance against holding, these estimates appear last. Uncheck **Group highlighted estimates last** to see raw order. Current pool rankings can omit delisted markets. **Before entry** uses retained activity from before the test window.
 
 ## How Solana is used
 

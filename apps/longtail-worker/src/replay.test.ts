@@ -125,7 +125,7 @@ test("verified zero active liquidity excludes fees even with TVL", () => {
   expect(result.coverage.missingFeesUsd).toBe(10);
 });
 
-test("drawdown uses every minute, and round-trip costs affect only close and break-even", () => {
+test("drawdown uses each minute's net equity before the curve is downsampled", () => {
   const points = Array.from({ length: 1441 }, (_, i) =>
     mark(i, i === 2 ? 4 : 1)
   );
@@ -136,10 +136,48 @@ test("drawdown uses every minute, and round-trip costs affect only close and bre
   );
   expect(result.finalValue).toBe(996.75);
   expect(result.breakEvenFees).toBe(3.25);
-  expect(result.maxDrawdownUsd).toBe(1003.25);
-  expect(result.maxDrawdown).toBeCloseTo(1003.25 / 2000, 10);
+  expect(result.maxDrawdownUsd).toBe(1000);
+  expect(result.maxDrawdown).toBeCloseTo(1000 / 1996.75, 10);
+  expect(result.pnlSeries[0].pnl).toBe(-3.25);
+  expect(result.pnlSeries[1].pnl).toBe(-3.25);
+  expect(result.pnlSeries[2].pnl).toBe(996.75);
   expect(result.pnlSeries.at(-1)?.pnl).toBe(-3.25);
-  expect(result.pnlSeries[1].pnl).toBe(0);
+});
+
+test("a profitable exit cannot hide the initial drawdown from round-trip costs", () => {
+  const data = fixture([
+    mark(0, 1),
+    mark(1, 1, { fees: 100 }),
+    mark(2, 1, { fees: 100 }),
+    mark(3, 1),
+  ]);
+  const order = { ...input(null, 3), costUsd: 7.15 };
+  const result = replay(order, full, data);
+  expect(result.fees).toBe(20);
+  expect(result.pnlSeries[0].pnl).toBe(-7.15);
+  expect(result.pnlSeries[1].pnl).toBeCloseTo(2.85, 10);
+  expect(result.pnlSeries[2].pnl).toBeCloseTo(12.85, 10);
+  expect(result.pnlSeries[3].pnl).toBe(result.pnlSeries[2].pnl);
+  expect(result.pnlSeries[3].pnl).toBe(result.pnl);
+  expect(result.maxDrawdownUsd).toBeCloseTo(7.15, 10);
+  expect(result.maxDrawdown).toBeCloseTo(7.15 / 1000, 10);
+
+  // Previously downloaded files mixed gross interim and net close marks.
+  const old = replay(order, full, data, { legacyCloseCosts: true });
+  expect(old.pnlSeries.map((p) => p.pnl)).toEqual([0, 10, 20, result.pnl]);
+  expect(old.maxDrawdown).toBeCloseTo(7.15 / 1020, 10);
+});
+
+test("a flat replay reserves one round trip even when costs consume the deposit", () => {
+  const result = replay(
+    { ...input(null, 2), costUsd: 1000 },
+    full,
+    fixture([mark(0, 1), mark(1, 1), mark(2, 1)])
+  );
+  expect(result.pnlSeries.map((p) => p.pnl)).toEqual([-1000, -1000, -1000]);
+  expect(result.maxDrawdown).toBe(1);
+  expect(result.maxDrawdownUsd).toBe(1000);
+  expect(result.finalValue).toBe(0);
 });
 
 test("full-range LP keeps the product constant and loses 20% against holding on either fourfold move", () => {

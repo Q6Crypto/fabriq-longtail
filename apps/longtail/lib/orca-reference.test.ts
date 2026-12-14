@@ -106,6 +106,7 @@ test("Orca PUMP/SOL native inventory and opening-depth fees reconcile the saved 
   let fees = 0n;
   let poolFees = 0;
   let changedDepth = 0;
+  equal(result.pnlSeries[0].pnl, -input.costUsd);
   for (let i = 1; i <= 60; i++) {
     const offset = i * 6;
     price = rows[offset] || price;
@@ -134,8 +135,7 @@ test("Orca PUMP/SOL native inventory and opening-depth fees reconcile the saved 
       solUsd *
       (Number(tokens.lamports) / 1e9 +
         (Number(tokens.microTokens) / 1e6) * end.price);
-    const value =
-      mark(exit) + Number(fees) / 1e12 - (i === 60 ? input.costUsd : 0);
+    const value = mark(exit) + Number(fees) / 1e12 - input.costUsd;
     near(value - input.capital, result.pnlSeries[i].pnl);
     if (i === 60) {
       // Continuous replay balances can differ by a few native units.
@@ -236,11 +236,11 @@ function checkDay(expected: {
   let sol = rows[3];
   let earned = 0n;
   let peak = input.capital;
-  let worst = 0;
+  let worst = input.costUsd / input.capital;
   let timeInRange = 0;
   let partial = 0;
   let total = 0;
-  const values = [0];
+  const values = [-input.costUsd];
   for (let t = 1; t <= 1440; t++) {
     const i = t * 6;
     price = rows[i] || price;
@@ -260,8 +260,7 @@ function checkDay(expected: {
     const { lamports, microTokens } = lp.withdraw(sqrtPrice(mark));
     const principal =
       (Number(lamports) / 1e9 + (mark * Number(microTokens)) / 1e6) * sol;
-    total =
-      principal + Number(earned) / 1e12 - (t === 1440 ? input.costUsd : 0);
+    total = principal + Number(earned) / 1e12 - input.costUsd;
     peak = Math.max(total, peak);
     worst = Math.max(worst, 1 - total / peak);
     values.push(total - input.capital);

@@ -237,14 +237,14 @@ export function paperQuery(params: URLSearchParams, now = Date.now()) {
 export type SimulationInput = {
   pool: string;
   minutes: number;
-  /** User-estimated all-in round trip costs in USD, applied once at close. */
+  /** All-in round-trip costs in USD, reserved once in each valuation. */
   costUsd?: number;
   /** Exclusive closing minute in UTC milliseconds. Omit for the latest settled minute. */
   end?: number;
   capital: number;
   range: PriceRange | null;
 };
-/** Net USD P&L at a UTC instant in milliseconds, including accrued LP fees. */
+/** Net USD P&L if closed at this UTC millisecond, including LP fees and costs. */
 export type PnlPoint = { time: number; pnl: number };
 export type SimulationResult = SimulationInput & {
   start: number;
@@ -263,7 +263,7 @@ export type SimulationResult = SimulationInput & {
   finalValue: number;
   pnl: number;
   pnlSeries: PnlPoint[];
-  /** Largest percentage loss from a prior peak at unreduced minute marks. */
+  /** Largest percentage decline from the deposit or a higher net minute mark. */
   maxDrawdown: number;
   maxDrawdownUsd: number;
   breakEvenFees: number;

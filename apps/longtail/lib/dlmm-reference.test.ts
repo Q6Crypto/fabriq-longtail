@@ -133,11 +133,11 @@ test("Meteora PUMP/SOL per-bin native inventory and prior-depth fees reconcile t
   let fees = 0n;
   let eligible = 0;
   let peak: number = input.capital;
-  let drawdown = 0;
+  let drawdown = input.costUsd / input.capital;
   const lower = (price(low) ** 2 * 500) / 501;
   const upperEdge = (price(high) ** 2 * 501) / 500;
   equal(result.pnlSeries.length, samples.length);
-  equal(result.pnlSeries[0].pnl, 0);
+  equal(result.pnlSeries[0].pnl, -input.costUsd);
   for (let i = 1; i <= 15; i++) {
     const offset = 6 * i;
     close = rows[offset] || close;
@@ -157,7 +157,7 @@ test("Meteora PUMP/SOL per-bin native inventory and prior-depth fees reconcile t
     const value =
       mark(balance(i, per), active[i], solUsd) +
       Number(fees) / 1e12 -
-      (i === 15 ? input.costUsd : 0);
+      input.costUsd;
     peak = Math.max(peak, value);
     drawdown = Math.max(drawdown, 1 - value / peak);
     equal(result.pnlSeries[i].time, snapshot.start + i * 60_000);

@@ -8,6 +8,7 @@ import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { ChevronDown, ExternalLink } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { pct, short, shortUtcTime, time, usd } from "../lib/data";
+import type { PairedMove } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
 import {
   alternateMark,
@@ -25,6 +26,7 @@ import { VolumeReplay } from "./volume-replay";
 import "./replay-sources.css";
 
 type Props = {
+  paired?: readonly PairedMove[];
   result: SimulationResult;
   data: PoolChart;
   snapshot?: ReplaySnapshot;
@@ -301,6 +303,7 @@ export function ReplaySources(props: Props) {
         <VolumeReplay
           exit={exit}
           opportunity={opportunity}
+          paired={props.paired}
           result={r}
           snapshot={props.snapshot}
         />

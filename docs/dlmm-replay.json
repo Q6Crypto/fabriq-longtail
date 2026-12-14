@@ -1,7 +1,7 @@
 {
-  "sha256": "8c571664ca8cd710e7bad50adb5935fac97e909b420cb1a1e8dc8389fcbb0366",
+  "sha256": "fd725a5650988aa61d6a5ad19baa3338ccf420a2350a1f29145453ee0ff3e1e1",
   "payload": {
-    "format": "fabriq-longtail-replay-v1",
+    "format": "fabriq-longtail-replay-v2",
     "network": "solana-mainnet-beta",
     "baseMint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
     "quoteMint": "So11111111111111111111111111111111111111112",
@@ -9,9 +9,16 @@
       "pool": "HbjYfcWZBjCBYTJpZkLGxqArVmZVu3mQcRudb6Wg1sVh",
       "capital": 1000,
       "costUsd": 2.05,
-      "range": { "low": 0.00248, "high": 0.00252 },
+      "range": {
+        "low": 0.00248,
+        "high": 0.00252
+      },
       "minutes": 15,
-      "end": 1797258480000
+      "end": 1797258480000,
+      "costs": {
+        "fixedUsd": 0.05,
+        "swapBps": 20
+      }
     },
     "sources": {
       "candles": "CoinGecko",
@@ -27,8 +34,14 @@
         "low": 0.002478796107642865,
         "high": 0.0025237730549781826
       },
-      "entry": { "base": 239646.74848005877, "quote": 6.97146864094765 },
-      "exit": { "base": 401014.76822429575, "quote": 0 },
+      "entry": {
+        "base": 239646.74848005877,
+        "quote": 6.97146864094765
+      },
+      "exit": {
+        "base": 401014.76822429575,
+        "quote": 0
+      },
       "entryPrice": 0.0024986860469717216,
       "exitPrice": 0.00246671499382498,
       "entryQuoteUsd": 57.54856459,
@@ -41,8 +54,8 @@
       "pnl": -12.169888031366327,
       "versusHolding": -4.151344741168373,
       "inRange": 0.6,
-      "maxDrawdown": 0.014218642216437913,
-      "maxDrawdownUsd": 14.24819288963431,
+      "maxDrawdown": 0.01219784763128609,
+      "maxDrawdownUsd": 12.19819288963447,
       "breakEvenFees": 4.842315185682582,
       "coverage": {
         "estimatedPriceMinutes": 1,
@@ -59,22 +72,70 @@
         "zeroDepthSamples": 0
       },
       "pnlSeries": [
-        { "time": 1797257580000, "pnl": 0 },
-        { "time": 1797257640000, "pnl": 2.078304858267984 },
-        { "time": 1797257700000, "pnl": 2.078304858267984 },
-        { "time": 1797257760000, "pnl": -0.3909124594890727 },
-        { "time": 1797257820000, "pnl": -1.0370638945461224 },
-        { "time": 1797257880000, "pnl": -2.3040007112875855 },
-        { "time": 1797257940000, "pnl": -2.3040007112875855 },
-        { "time": 1797258000000, "pnl": -2.3040007112875855 },
-        { "time": 1797258060000, "pnl": -4.64583572574611 },
-        { "time": 1797258120000, "pnl": -4.64583572574611 },
-        { "time": 1797258180000, "pnl": -8.499069421633521 },
-        { "time": 1797258240000, "pnl": -7.544339119647816 },
-        { "time": 1797258300000, "pnl": -9.0911776422206 },
-        { "time": 1797258360000, "pnl": -9.0911776422206 },
-        { "time": 1797258420000, "pnl": -10.119888031366372 },
-        { "time": 1797258480000, "pnl": -12.169888031366327 }
+        {
+          "time": 1797257580000,
+          "pnl": -2.05
+        },
+        {
+          "time": 1797257640000,
+          "pnl": 0.02830485826802942
+        },
+        {
+          "time": 1797257700000,
+          "pnl": 0.02830485826802942
+        },
+        {
+          "time": 1797257760000,
+          "pnl": -2.4409124594890272
+        },
+        {
+          "time": 1797257820000,
+          "pnl": -3.087063894546077
+        },
+        {
+          "time": 1797257880000,
+          "pnl": -4.35400071128754
+        },
+        {
+          "time": 1797257940000,
+          "pnl": -4.35400071128754
+        },
+        {
+          "time": 1797258000000,
+          "pnl": -4.35400071128754
+        },
+        {
+          "time": 1797258060000,
+          "pnl": -6.695835725746065
+        },
+        {
+          "time": 1797258120000,
+          "pnl": -6.695835725746065
+        },
+        {
+          "time": 1797258180000,
+          "pnl": -10.549069421633703
+        },
+        {
+          "time": 1797258240000,
+          "pnl": -9.594339119647998
+        },
+        {
+          "time": 1797258300000,
+          "pnl": -11.141177642220782
+        },
+        {
+          "time": 1797258360000,
+          "pnl": -11.141177642220782
+        },
+        {
+          "time": 1797258420000,
+          "pnl": -12.16988803136644
+        },
+        {
+          "time": 1797258480000,
+          "pnl": -12.16988803136644
+        }
       ]
     },
     "snapshot": {
@@ -259,6 +320,7 @@
     },
     "notes": [
       "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
+      "Every P&L mark reserves the round-trip cost once. Drawdown starts from the original deposit.",
       "Rows contain six numbers per minute including the opening mark. Price, low, high, quote USD, pool LP fees USD and TVL USD. Zero prices repeat the last close, zero extremes use the close and zero TVL means unknown.",
       "Sample slot is the zero-based minute index. chainSlot and updatedSlot, when available, are Solana slots.",
       "This is a historical estimate. Depth is sampled, partial range crossings are approximated, and TVL may stand in for missing depth. Preset metadata summarizes earlier candles and is not independently verified.",

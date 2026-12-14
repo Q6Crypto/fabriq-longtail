@@ -12,6 +12,7 @@ import { useState } from "react";
 import {
   type ComparisonKey,
   type ComparisonSort,
+  canGroupShares,
   comparisonColumns,
   initialSort,
   nextSort,
@@ -614,6 +615,7 @@ export function PoolComparison({
   sortBy,
 }: Props) {
   const view = useScope(comparison, data, { sort, sortBy });
+  const [groupLargeShares, setGroupLargeShares] = useState(true);
   const { pools, title, sortControls, listing } = view;
   const { result, peers, retry } = useComparison(
     comparison,
@@ -622,7 +624,12 @@ export function PoolComparison({
     view.visibility
   );
   const sorted = sortControls.sort
-    ? sortPools(pools, sortControls.sort, result, peers)
+    ? sortPools(
+        pools,
+        { ...sortControls.sort, groupLargeShares },
+        result,
+        peers
+      )
     : pools;
   const base = data.baseToken.symbol;
   const ranked = pools.some((pool) => pool.address === result.pool);
@@ -697,6 +704,18 @@ export function PoolComparison({
               Highlighted shares reach at least {feeShareWarningPercent}% of the
               pool’s recorded LP fees during the replay. The estimate assumes
               your deposit leaves trading volume unchanged.
+              {canGroupShares(sortControls.sort?.key) && (
+                <label>
+                  <input
+                    checked={groupLargeShares}
+                    onChange={(event) =>
+                      setGroupLargeShares(event.target.checked)
+                    }
+                    type="checkbox"
+                  />
+                  Group highlighted estimates last
+                </label>
+              )}
             </small>
           )}
           {pools.length > 1 && <MobileSort {...sortControls} />}

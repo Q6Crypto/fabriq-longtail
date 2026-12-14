@@ -168,7 +168,6 @@ function plotPoints(
   let maxDrawdown = 0;
   let maxDrawdownUsd = 0;
   const last = points.length - 1;
-  const series: PnlPoint[] = [{ time: points[0].time, pnl: 0 }];
   const stride = points.length <= 500 ? 1 : Math.ceil((last - 1) / 249);
   // Native bin arithmetic can differ by a few ULPs across runtimes. For
   // chart selection only, retain the first low and last high of a flat run.
@@ -187,6 +186,9 @@ function plotPoints(
     }
     return { time: points[index].time, pnl };
   }
+  // The original deposit is the first high-water mark. Opening costs can
+  // create the largest drawdown even when the position only gains afterward.
+  const series: PnlPoint[] = [mark(0)];
   for (let first = 1; first < last; first += stride) {
     const limit = Math.min(last, first + stride);
     let low = mark(first);
@@ -210,7 +212,10 @@ export function replay(
   input: SimulationInput,
   market: PositionMarket,
   { history, helius }: ReplayData,
-  { legacyPlot = false }: { legacyPlot?: boolean } = {}
+  {
+    legacyPlot = false,
+    legacyCloseCosts = false,
+  }: { legacyPlot?: boolean; legacyCloseCosts?: boolean } = {}
 ): SimulationResult {
   const { points, start, end } = history;
   const entry = points[0];
@@ -243,13 +248,19 @@ export function replay(
   }
   const finalValue = principal + fees - costs;
   const pnl = finalValue - input.capital;
+  // Each mark answers what the LP would net if closed at that instant.
+  // Only verification of earlier exports uses the former gross interim marks.
+  const reserved = legacyCloseCosts ? 0 : costs;
   const risk = plotPoints(points, input.capital, legacyPlot, (index) => {
+    if (index === 0) {
+      return reserved ? -reserved : 0;
+    }
     if (index === points.length - 1) {
       return pnl;
     }
     const point = points[index];
     const mark = valuation(position, point, bySlot.get(point.slot));
-    return mark.principal + accrued[index] - input.capital;
+    return mark.principal + accrued[index] - reserved - input.capital;
   });
   if (
     ![

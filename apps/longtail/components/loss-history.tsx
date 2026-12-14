@@ -57,12 +57,16 @@ export function LossHistory({
     tailHoldLoss,
     worstLoss,
     total,
+    days,
     exceeded,
   } = history;
   return (
     <div className="loss-history">
       <div className="loss-title">
-        <b>CoinGecko · {total} daily moves</b>
+        <b>
+          CoinGecko · {total}{" "}
+          {days === 1 ? "daily moves" : `${days}-day windows`}
+        </b>
         <span>{exceeded} over budget</span>
       </div>
       <LossCurve budget={budget} history={history} />
@@ -87,11 +91,12 @@ export function LossHistory({
       <details>
         <summary>How to read these losses</summary>
         <p>
-          Each bar applies one prior traded day’s open-to-low move to the same
-          deposit, ordered from smallest to largest loss. Orange bars exceed{" "}
-          {usdAmount(budget)}. We keep your quote-token shock fixed, count costs
-          once and assume no fees. Gains count as zero loss. These scenarios
-          cannot predict future odds.
+          Each bar applies the drop from the opening price to the lowest price
+          over {days === 1 ? "a traded day" : `${days} traded days`} to the same
+          deposit. We order bars from smallest to largest loss. Orange bars
+          exceed {usdAmount(budget)}. We keep your quote-token shock fixed,
+          count costs once and assume no fees. Gains count as zero loss. These
+          scenarios cannot predict future odds.
         </p>
       </details>
     </div>

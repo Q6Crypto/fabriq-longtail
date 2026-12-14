@@ -180,9 +180,22 @@ function reprice(input: Window["input"], selected: Window, detailed: boolean) {
   const costs = input.costUsd === undefined ? selected.costs : undefined;
   if (costs) {
     input.costUsd = costs.fixedUsd + input.capital * (costs.swapBps / 10_000);
-    if (input.costUsd > input.capital) {
-      return json({ error: "Saved costs exceed the deposit." }, 400);
+  } else if (input.costUsd === undefined) {
+    // Legacy downloads may only have the total. Do not invent a rate or
+    // silently drop a nonzero cost when using a custom request URL.
+    if (selected.input.costUsd && input.capital !== selected.input.capital) {
+      return json(
+        {
+          error:
+            "This capture has no cost breakdown. Set costUsd for the new deposit.",
+        },
+        422
+      );
     }
+    input.costUsd = selected.input.costUsd ?? 0;
+  }
+  if (input.costUsd > input.capital) {
+    return json({ error: "Saved costs exceed the deposit." }, 400);
   }
   try {
     const result = replay(input, selected.market, selected.data);
@@ -242,7 +255,7 @@ export async function offlineHandler(
       return json({
         mode: "offline",
         usage:
-          "Choose a capture URL. Edit capital or supported USD bounds. With split costs, only the bps portion scales with the deposit. Supply costUsd to override the total. Shared closing prices appear under sharedExit. Append &replay=1 for historical input rows.",
+          "Edit capital or USD bounds in a capture URL. The swap rate scales with the deposit. Fixed costs stay constant. An explicit costUsd overrides the total in dollars. For imports without a breakdown, review that total when resizing. Shared closing prices appear under sharedExit. Append &replay=1 for historical input rows.",
         evidenceCaveat,
         examples: windows.map(
           ({

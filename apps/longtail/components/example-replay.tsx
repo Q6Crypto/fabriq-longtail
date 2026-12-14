@@ -27,6 +27,11 @@ import {
   swapLimit,
 } from "../app/example/day";
 import {
+  type FeeCases,
+  feeCoverage,
+  savedVolume,
+} from "../app/example/fee-coverage";
+import {
   freshScenario,
   restoredScenario,
   type Scenario,
@@ -42,15 +47,11 @@ import {
   usd,
   usdAmount,
 } from "../lib/data";
-import { dayRetention } from "../lib/day-retention";
-import { dayVolume } from "../lib/day-volume";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { savedMoves } from "../lib/saved-moves";
 import { setupPath } from "../lib/shared-setup";
 import { subperiods } from "../lib/subperiods";
-import type { Opportunity } from "../lib/volume-replay";
-import { xsolVolume } from "../lib/xsol-book";
 import { Brand, Venue } from "./common";
 import { EntryWindows, WindowVerdict } from "./entry-windows";
 import {
@@ -59,6 +60,7 @@ import {
   useExampleNavigation,
 } from "./example-navigation";
 import { ExamplePrice } from "./example-price";
+import { FeeCoverage } from "./fee-coverage";
 import { GrowthCheck } from "./growth-check";
 import { PnlChart } from "./pnl-chart";
 import { RangeEvidence } from "./range-evidence";
@@ -74,6 +76,7 @@ import "./example-replay.css";
 function Readout({
   control,
   benchmark,
+  coverage,
   settings,
   edit,
   example,
@@ -84,6 +87,7 @@ function Readout({
   widest,
 }: {
   benchmark: SimulationResult;
+  coverage?: FeeCases[number];
   control: ScenarioControl;
   settings: Settings;
   edit: (patch: Partial<Settings>) => void;
@@ -94,19 +98,10 @@ function Readout({
   profile: Profile;
   example: Example;
 }) {
-  const volume = example === "pump" ? dayVolume : xsolVolume;
-  const observations = example === "pump" ? dayRetention : undefined;
-  const opportunity: Opportunity = {
-    grossBySample: volume.bands[profile],
-    lpPercent: observations?.lpPercent,
-    rate: volume.rate,
-    interval: "5m",
-    source: "CoinGecko",
-    traded: volume.traded,
-    total: volume.total,
-    volume: volume.volume,
-    omittedMinutes: 0,
-  };
+  const { opportunity, observations, exitClose } = savedVolume(
+    example,
+    profile
+  );
   const delta = result.finalValue - result.holdValue;
   const held = result.holdValue - result.capital;
   const tied = nearHold(delta, result.capital);
@@ -145,7 +140,7 @@ function Readout({
         exit={{
           source: "CoinGecko",
           status: "Traded",
-          close: volume.exitClose,
+          close: exitClose,
         }}
         key={revision}
         observations={observations}
@@ -157,6 +152,31 @@ function Readout({
         }}
         snapshot={snapshot}
       />
+      {coverage !== undefined && (
+        <a className="example-coverage" href="#entry-windows">
+          Estimated fees cover costs and impermanent loss in {coverage.covered}{" "}
+          of {coverage.total} price scenarios
+          <ArrowUpRight aria-hidden size={13} />
+        </a>
+      )}
+      <ReplayCoverage result={result} snapshot={snapshot} />
+      {example === "xsol" && (
+        <SwapCheck
+          edit={edit}
+          feeBps={Number(examples[example].bps)}
+          fields={settings}
+          quote="SOL"
+          result={result}
+          snapshot={snapshot}
+        />
+      )}
+      <ExamplePrice
+        result={result}
+        snapshot={snapshot}
+        symbol={examples[example].symbol}
+        widest={widest}
+      />
+      <PnlChart points={result.pnlSeries} />
       {example === "pump" && (
         <GrowthCheck
           opportunity={opportunity}
@@ -165,22 +185,6 @@ function Readout({
           snapshot={snapshot}
         />
       )}
-      <ReplayCoverage result={result} snapshot={snapshot} />
-      <SwapCheck
-        edit={edit}
-        feeBps={Number(examples[example].bps)}
-        fields={settings}
-        quote="SOL"
-        result={result}
-        snapshot={snapshot}
-      />
-      <ExamplePrice
-        result={result}
-        snapshot={snapshot}
-        symbol={examples[example].symbol}
-        widest={widest}
-      />
-      <PnlChart points={result.pnlSeries} />
       <p className="example-story">
         Holding the same tokens {held < 0 ? "lost" : "gained"}{" "}
         <b>{usdAmount(Math.abs(held))}</b>.{" "}
@@ -213,6 +217,7 @@ function Readout({
 }
 
 type CaseProps = {
+  example: Example;
   snapshot: Day["snapshot"];
   result: SimulationResult;
   profile: Profile;
@@ -224,6 +229,7 @@ type CaseProps = {
 };
 
 function Controls({
+  example,
   snapshot,
   result,
   profile,
@@ -322,6 +328,16 @@ function Controls({
       <small className="example-rate">
         1 bp is 0.01% of your deposit. Swap costs cover both trades.
       </small>
+      {example === "pump" && !error && (
+        <SwapCheck
+          edit={edit}
+          feeBps={Number(examples[example].bps)}
+          fields={draft}
+          quote="SOL"
+          result={result}
+          snapshot={snapshot}
+        />
+      )}
       {snapshot.hourlyFeeMinutes > 0 && (
         <div className="example-liquidity">
           <b>{usdAmount(snapshot.rows[5])} in pool at entry</b>
@@ -483,6 +499,11 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
     [day, active, baseline, defaults]
   );
   const result = outcomes[profile];
+  const retention = control.value.retention;
+  const cases = useMemo(
+    () => feeCoverage(day, outcomes, book.paired, retention),
+    [day, outcomes, book.paired, retention]
+  );
   const fields = exampleFields(active, profile, example);
   const order = readOrder(day, draft);
   const error = typeof order === "string" ? order : undefined;
@@ -530,6 +551,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         <Readout
           benchmark={baseline[profile]}
           control={control}
+          coverage={cases?.find((row) => row.profile === profile)}
           edit={edit}
           example={example}
           profile={profile}
@@ -555,6 +577,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
             draft={draft}
             edit={edit}
             error={error}
+            example={example}
             profile={profile}
             reset={reset}
             result={result}
@@ -602,6 +625,9 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         hidden={section !== "entry-windows"}
         id="entry-windows"
       >
+        {cases !== undefined && (
+          <FeeCoverage choose={select} rows={cases} selected={profile} />
+        )}
         <EntryWindows
           baseSymbol={symbol}
           quoteSymbol="SOL"

@@ -7,7 +7,12 @@ import { pct, tone, usdAmount } from "../lib/data";
 import { pairedOutcomes } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
 import { edgeScenario, stressSize } from "../lib/range-outcomes";
-import { type Recommendations, stressDays } from "../lib/range-recommendations";
+import {
+  type Recommendations,
+  recommendationWindow,
+  stressDays,
+  stressHorizon,
+} from "../lib/range-recommendations";
 import { duration, type FormValues, roundTripCost } from "../lib/simulation";
 import { stressDistribution } from "../lib/stress-distribution";
 import { type DropChoice, stressDrop } from "../lib/stress-drop";
@@ -33,6 +38,7 @@ function dropSource(
   { active, worstDay }: ReturnType<typeof stressDrop>,
   book: Recommendations
 ) {
+  const days = book.stress?.days ?? 1;
   if (active === "intraday" && worstDay !== undefined) {
     const date = new Date(worstDay).toLocaleDateString("en-GB", {
       day: "numeric",
@@ -40,18 +46,29 @@ function dropSource(
       year: "numeric",
       timeZone: "UTC",
     });
-    return `Worst drop from open to low in the prior ${stressDays} days, on ${date} UTC.`;
+    return days === 1
+      ? `Worst drop from open to low in the prior ${stressDays} days, on ${date} UTC.`
+      : `Worst ${days}-day drop from the opening price to the lowest low in the prior ${stressDays} days. This window opened on ${date} UTC.`;
   }
   if (active === "worst") {
-    return "Worst drop between consecutive UTC closes over the prior 30 days.";
+    return days === 1
+      ? "Worst drop between consecutive UTC closes over the prior 30 days."
+      : `Worst ${days}-day drop between UTC closes in the prior ${stressDays} days.`;
   }
   if (active === "tail") {
-    return "95th percentile of open-to-low moves on traded days before entry.";
+    return days === 1
+      ? "95th percentile of open-to-low moves on traded days before entry."
+      : `95th percentile of ${days}-day open-to-low moves before entry.`;
   }
   if (active === "observed") {
     return `Largest decline from an earlier ${book.source} close over the ${duration(book.windowMinutes)} before entry.`;
   }
   return;
+}
+
+function period(days: number, n: number) {
+  const unit = days === 1 ? "day" : `${days}-day window`;
+  return `${unit}${n === 1 ? "" : "s"}`;
 }
 
 function DropControls({
@@ -69,6 +86,7 @@ function DropControls({
 }) {
   const { value, input, frequency, intraday, worst, active } = drop;
   const description = dropSource(drop, book);
+  const days = book.stress?.days ?? 1;
   return (
     <div className="stress-drop">
       <label>
@@ -91,7 +109,8 @@ function DropControls({
             onClick={() => select("intraday")}
             type="button"
           >
-            Daily low <b>{(intraday * 100).toFixed(2)}%</b>
+            {days === 1 ? "Daily" : `${days}d`} low{" "}
+            <b>{(intraday * 100).toFixed(2)}%</b>
           </button>
         )}
         {worst !== undefined && (
@@ -100,7 +119,8 @@ function DropControls({
             onClick={() => select("worst")}
             type="button"
           >
-            Daily close <b>{(worst * 100).toFixed(2)}%</b>
+            {days === 1 ? "Daily" : `${days}d`} close{" "}
+            <b>{(worst * 100).toFixed(2)}%</b>
           </button>
         )}
         <button
@@ -118,8 +138,8 @@ function DropControls({
       {frequency !== undefined && (
         <p className="stress-frequency">
           <b>
-            {frequency.matches} of {frequency.total} traded{" "}
-            {frequency.total === 1 ? "day" : "days"}
+            {frequency.matches} of {frequency.total} {days === 1 && "traded "}
+            {period(days, frequency.total)}
           </b>{" "}
           {value === 0 ? "fell" : "fell at least this much"} from{" "}
           {active === "worst" ? "close to close" : "open to low"} on CoinGecko
@@ -260,6 +280,7 @@ function useStressSettings(control?: ScenarioControl) {
     select: (value: DropChoice) => change({ choice: value }),
   };
 }
+const minimumPaired = 20;
 function useScenarios(
   {
     result,
@@ -276,7 +297,7 @@ function useScenarios(
 ) {
   const joint = useMemo(
     () =>
-      book.paired && book.paired.length >= 20
+      book.paired && book.paired.length >= minimumPaired
         ? pairedOutcomes(
             result,
             snapshot,
@@ -310,6 +331,7 @@ function useScenarios(
     : `${drop.value === undefined ? "—" : `−${(drop.value * 100).toFixed(2)}%`} · ${quoteSymbol} ${shift(move)}`;
 
   return {
+    days: stressHorizon(result.minutes),
     label,
     jointChoice,
     joint,
@@ -332,7 +354,8 @@ function SizeSummary({
   budget: string;
   costUsd?: number;
 }) {
-  const { label, jointChoice, drop, preview, adverse } = scenarios;
+  const { label, jointChoice, drop, preview, adverse, days } = scenarios;
+  const total = drop.frequency?.total;
   return (
     <summary>
       <span className="stress-title">
@@ -348,10 +371,20 @@ function SizeSummary({
         )}
       </span>
       <span className="stress-context">
-        {jointChoice !== undefined && "Paired closes · "}
+        {jointChoice !== undefined && `${days}d paired closes · `}
         {jointChoice === undefined &&
           drop.active === "intraday" &&
-          `Worst of ${drop.frequency?.total ?? stressDays} days · `}
+          total !== undefined &&
+          `Worst of ${total} ${period(days, total)} · `}
+        {jointChoice === undefined &&
+          drop.active === "observed" &&
+          "Recent closes · "}
+        {jointChoice === undefined &&
+          drop.active === "tail" &&
+          `${days}d 95th percentile · `}
+        {jointChoice === undefined &&
+          drop.active === "worst" &&
+          `${days}d close · `}
         No LP fees · {costUsd ? "After costs" : "Zero costs"}
       </span>
       {preview !== undefined && Number(budget) > 0 && (
@@ -363,6 +396,57 @@ function SizeSummary({
     </summary>
   );
 }
+
+function HistoryNote({
+  book,
+  minutes,
+  scenarios,
+}: {
+  book: Recommendations;
+  minutes: number;
+  scenarios: ReturnType<typeof useScenarios>;
+}) {
+  const { days, jointChoice } = scenarios;
+  const count = book.stress?.intraday.length;
+  const sparse = !jointChoice && count !== undefined && count < 20;
+  const fewPaired =
+    book.paired !== undefined && book.paired.length < minimumPaired;
+  return (
+    <>
+      {book.stress !== undefined && minutes !== days * 1440 && (
+        <p>
+          Daily history rounds {duration(minutes)} up to {duration(days * 1440)}
+          .
+        </p>
+      )}
+      {book.stress !== undefined && days > 1 && (
+        <p>
+          {days}-day windows start one day apart and can overlap. They share
+          price moves. We skip windows with missing trades.
+        </p>
+      )}
+      {!book.stress && days > 1 && (
+        <p className="sim-warning">
+          No complete {days}-day CoinGecko windows available. Recent uses the
+          closes before entry.
+        </p>
+      )}
+      {Boolean(sparse) && count !== undefined && (
+        <p className="sim-warning">
+          Only {count} {period(days, count)} available. With fewer than 20
+          observations the 95th percentile equals the worst loss.
+        </p>
+      )}
+      {Boolean(fewPaired) && (
+        <p>
+          Paired closes need {minimumPaired} matching windows. Found{" "}
+          {book.paired?.length}.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function StressSizing({
   control,
   result,
@@ -385,8 +469,14 @@ export function StressSizing({
     { result, snapshot, book, quoteSymbol },
     settings
   );
-  const { jointChoice, joint, drop, history, adverse, inventory } = scenarios;
-  if (!result.range || book.asOf > result.start) {
+  const { jointChoice, joint, drop, history, adverse, inventory, days } =
+    scenarios;
+  if (
+    !result.range ||
+    book.asOf > result.start ||
+    book.windowMinutes !== recommendationWindow(result.minutes).windowMinutes ||
+    (book.stress && (book.stress.days ?? 1) !== days)
+  ) {
     return null;
   }
   const id = control ? "budget" : undefined;
@@ -405,7 +495,7 @@ export function StressSizing({
             onClick={() => pair()}
             type="button"
           >
-            Daily lows
+            {days === 1 ? "Daily lows" : `${days}d lows`}
           </button>
           <button
             aria-pressed={paired !== undefined}
@@ -416,6 +506,7 @@ export function StressSizing({
           </button>
         </fieldset>
       )}
+      <HistoryNote book={book} minutes={result.minutes} scenarios={scenarios} />
       {joint !== undefined && paired !== undefined ? (
         <PairedSizing
           base={baseSymbol}

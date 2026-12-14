@@ -11,6 +11,7 @@ import {
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
 import {
+  coverageAtFees,
   type PairedMove,
   pairedMoves,
   pairedOutcomes,
@@ -64,6 +65,42 @@ test("only returns on the prior 180 complete days qualify, with one earlier deno
   equal(moves.length, 180);
   deepEqual(moves[0], { day: ago(180), base: 0, quote: 0 });
   equal(moves.at(-1)?.day, ago(1));
+});
+
+test("paired horizon returns compare simultaneous closes N traded days apart and skip interim gaps", () => {
+  const bars = Array.from({ length: 182 }, (_, i) => traded(i, 100));
+  const token = feed(bars);
+  const sol = feed(
+    bars.map((bar) => ({ ...bar })),
+    true
+  );
+  bars[0] = traded(0, 1);
+  bars[8] = traded(8, 200);
+  sol.bars[8] = traded(8, 80);
+  const week = pairedMoves(token, sol, market, {
+    entry: start,
+    minutes: 10_080,
+  });
+  equal(week.length, 174);
+  deepEqual(week.at(-1), { day: ago(1), days: 7, base: -0.5, quote: 0.25 });
+  deepEqual(
+    week,
+    pairedMoves(token, sol, market, { entry: start, minutes: 8641 })
+  );
+  const month = pairedMoves(token, sol, market, {
+    entry: start,
+    minutes: 43_200,
+  });
+  equal(month.length, 151);
+  equal(month[0].day, ago(151));
+  equal(month.at(-1)?.day, ago(1));
+  sol.bars[60].volume = 0;
+  const missing = pairedMoves(token, sol, market, {
+    entry: start,
+    minutes: 43_200,
+  });
+  equal(missing.length, 120);
+  ok(!missing.some((row) => row.day >= ago(60) && row.day <= ago(30)));
 });
 
 test("missing or invalid marks on either asset remove both affected returns", () => {
@@ -160,7 +197,10 @@ test("the new native ratio sets inventory, then both sides use their simultaneou
   // the LP holds 7.5 base and 3 SOL, worth $975. Holding is worth $1,025.
   const down = move(-0.2, 0.25);
   const inside = pairedOutcomes(result, snapshot, [down], 26.65);
-  deepEqual(inside?.tail, { ...down, loss: 26.65, holdLoss: 0 });
+  ok(inside);
+  const { breakEvenFees, ...observation } = inside.tail;
+  deepEqual(observation, { ...down, loss: 26.65, holdLoss: 0 });
+  ok(Math.abs(breakEvenFees - 51.65) < 1e-10);
   equal(inside?.exceeded, 0);
   // The price ratio exceeds 4, leaving only 15 SOL at $30 per SOL.
   const crossing = move(0.3, -0.7);
@@ -168,6 +208,16 @@ test("the new native ratio sets inventory, then both sides use their simultaneou
   equal(outside?.worst.loss, 551.65);
   equal(outside?.worst.holdLoss, 200);
   equal(outside?.exceeded, 1);
+  const hurdles = pairedOutcomes(
+    result,
+    snapshot,
+    [crossing, { ...down, day: ago(2) }, move(0.5, 0.5, 3)],
+    100
+  );
+  deepEqual(
+    hurdles?.feeHurdles.map((n) => n.toFixed(2)),
+    ["1.65", "51.65", "351.65"]
+  );
 });
 
 test("equal token moves preserve the opening mix even for a nonuniform active bin", () => {
@@ -179,6 +229,42 @@ test("equal token moves preserve the opening mix even for a nonuniform active bi
     equal(outcomes?.worst.holdLoss, 100);
     equal(outcomes?.exceeded, 1);
   }
+});
+
+test("a multi-day paired loss charges the round trip once and refuses a daily return", () => {
+  const { result, snapshot } = fixture();
+  const minutes = 10_080;
+  const end = start + minutes * 60_000;
+  const hold = { ...result, minutes, end };
+  const capture = { ...snapshot, end };
+  const down = move(-0.2, 0.25);
+  const weekly = pairedOutcomes(hold, capture, [{ ...down, days: 7 }], 25);
+  equal(weekly?.days, 7);
+  equal(weekly?.worst.loss, 26.65);
+  const series = Array.from({ length: 20 }, (_, index) => ({
+    ...move(index < 10 ? -0.2 : 0.25, 0.25, index + 1),
+    days: 7,
+  }));
+  const scenario = coverageAtFees(hold, capture, series, 50);
+  equal(scenario?.covered, 10);
+  equal(scenario?.tail.toFixed(2), "51.65");
+  equal(scenario?.median.toFixed(2), "26.65");
+  equal(coverageAtFees(hold, capture, series.slice(1), 50), undefined);
+  equal(
+    coverageAtFees(
+      { ...hold, minutes: minutes - 1 },
+      { ...capture, end: end - 60_000 },
+      series,
+      50
+    ),
+    undefined
+  );
+  equal(coverageAtFees(hold, capture, series, Number.NaN), undefined);
+  equal(pairedOutcomes(hold, capture, [down], 25), undefined);
+  equal(
+    pairedOutcomes(hold, capture, [{ ...down, days: 7, day: ago(175) }], 25),
+    undefined
+  );
 });
 
 test("loss ranks preserve paired dates and benchmark values without sorting the caller's moves", () => {
@@ -194,6 +280,7 @@ test("loss ranks preserve paired dates and benchmark values without sorting the 
     ...move(-0.18, -0.18, 19),
     loss: 181.65,
     holdLoss: 180,
+    breakEvenFees: 1.65,
   });
   equal(outcomes?.worst.day, ago(20));
   equal(moves[0].day, ago(20));

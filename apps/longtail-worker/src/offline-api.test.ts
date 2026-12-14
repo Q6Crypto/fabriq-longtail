@@ -73,7 +73,7 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
   const days = examples.filter(({ input }) => input.minutes === 1440);
   const [pump, xsol] = days;
   expect(xsol.sha256).toBe(
-    "c489039dec45124833b1e250803bf8dcabff25f06ef52c175f4446d0914e76f1"
+    "98bff6c49e80b95704cc8f951ee85abbe95b74fcb6565856d3fba386f38ca54f"
   );
   for (const target of days) {
     const other = target.pair === "PUMP/SOL" ? xsol : pump;
@@ -84,6 +84,26 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
     expect(result.end).toBe(target.input.end);
     expect(result.evidenceSha256).toBe(target.sha256);
     expect(query(other.input.end).status).toBe(422);
+  }
+});
+
+test("each bundled URL scales its rate while keeping the fixed charge and reserving costs at entry", async () => {
+  for (const [i, { url }] of examples.entries()) {
+    const edited = new URL(url);
+    expect(edited.searchParams.has("costUsd")).toBe(false);
+    edited.searchParams.set("capital", "212.82");
+    const result = await request(edited.href).json();
+    const swapBps = [5, 16, 20, 25, 16, 16][i];
+    expect(result.costs).toEqual({ fixedUsd: 0.05, swapBps });
+    expect(result.costUsd).toBeCloseTo(0.05 + (212.82 * swapBps) / 10_000, 12);
+    expect(result.pnlSeries[0].pnl).toBe(-result.costUsd);
+    expect(result.pnlSeries.at(-1).pnl).toBe(result.pnl);
+    if (i === 1) {
+      expect(result.pnl).toBeCloseTo(-2.692_05, 5);
+    }
+    const free = await request(`${edited.href}&costUsd=0`).json();
+    expect(free.pnl - result.pnl).toBeCloseTo(result.costUsd, 9);
+    expect(free.fees).toBe(result.fees);
   }
 });
 
@@ -225,6 +245,28 @@ async function withFile(data: unknown, run: (path: string) => Promise<void>) {
     await Bun.file(path).delete();
   }
 }
+
+test("an unsplit capture keeps its original charge and needs a total when resizing", async () => {
+  const file = await editedFile();
+  file.payload.input.costs = undefined;
+  file.sha256 = new Bun.CryptoHasher("sha256")
+    .update(JSON.stringify(file.payload))
+    .digest("hex");
+  await withFile(file, async (path) => {
+    const api = await offlineHandler(undefined, {
+      files: [path],
+      filesOnly: true,
+    });
+    const index = await api(new Request(`${base}/v1/example`)).json();
+    const url = new URL(index.examples[0].url);
+    url.searchParams.delete("costUsd");
+    expect((await api(new Request(url)).json()).costUsd).toBe(3.75);
+    url.searchParams.set("capital", "250");
+    expect(api(new Request(url)).status).toBe(422);
+    url.searchParams.set("costUsd", "0.91");
+    expect((await api(new Request(url)).json()).costUsd).toBe(0.91);
+  });
+});
 
 test("an imported edit and its bundled original stay distinct and identical files deduplicate", async () => {
   const edit = await editedFile();

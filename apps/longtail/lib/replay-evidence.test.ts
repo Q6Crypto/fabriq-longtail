@@ -254,6 +254,29 @@ test("invalid or non-Orca protocol shares fail even with a matching checksum", a
   );
 });
 
+test("legacy closing-only curves verify on their original basis and reopen with net marks", async () => {
+  const props = fixture();
+  const { market, data } = restoreReplay(props.snapshot);
+  const legacy = replay(props.result, market, data, { legacyCloseCosts: true });
+  const file = await createReplayEvidence({ ...props, result: legacy });
+  // A v2 file must never accept a mix of gross and net marks.
+  await rejects(verifyReplayEvidence(file), resultError);
+  file.payload.format = "fabriq-longtail-replay-v1";
+  const read = () => {
+    file.sha256 = createHash("sha256")
+      .update(JSON.stringify(file.payload))
+      .digest("hex");
+    return verifyReplayEvidence(file);
+  };
+  equal(legacy.pnlSeries[0].pnl, 0);
+  const verified = await read();
+  deepEqual(verified.pnlSeries, props.result.pnlSeries);
+  equal(verified.maxDrawdown, props.result.maxDrawdown);
+  equal(verified.pnl, legacy.pnl);
+  file.payload.result.pnlSeries[1].pnl += 0.01;
+  await rejects(read(), resultError);
+});
+
 test("a checksum alone cannot make altered fee or P&L numbers verify", async () => {
   const file = await createReplayEvidence(fixture());
   file.payload.result.fees += 10;

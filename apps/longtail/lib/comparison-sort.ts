@@ -4,6 +4,7 @@ import type {
   SimulationResult,
 } from "@fabriq/longtail-contracts";
 import { dex } from "./data";
+import { largeFeeShare } from "./fee-capacity";
 import type { PeerOutcome } from "./peer-replay";
 
 export const comparisonColumns = [
@@ -77,7 +78,11 @@ function metric(
 
 export function sortPools(
   pools: readonly RankedPool[],
-  { key, direction }: ComparisonSort,
+  {
+    key,
+    direction,
+    groupLargeShares,
+  }: ComparisonSort & { groupLargeShares?: boolean },
   result: Pick<SimulationResult, "pool" | "capital"> & PeerResult,
   peers: ReadonlyMap<string, PeerOutcome>
 ): RankedPool[] {
@@ -85,21 +90,28 @@ export function sortPools(
   if (key === "pool") {
     return [...pools].sort((a, b) => sign * comparePool(a, b));
   }
-  const value = (pool: RankedPool) =>
-    metric(
-      key,
-      pool,
-      pool.address === result.pool ? result : peers.get(pool.address),
-      result.capital
-    );
+  const outcome = (pool: RankedPool) =>
+    pool.address === result.pool ? result : peers.get(pool.address);
   // Always put pending or unavailable results last. Stable ties retain the
   // original volume ranking, including when only some peers have finished.
   return [...pools].sort((a, b) => {
-    const left = value(a);
-    const right = value(b);
+    const lhs = outcome(a);
+    const rhs = outcome(b);
+    const left = metric(key, a, lhs, result.capital);
+    const right = metric(key, b, rhs, result.capital);
     if (left === null || right === null) {
       return Number(left === null) - Number(right === null);
     }
+    if (groupLargeShares && canGroupShares(key)) {
+      const group = Number(!!largeFeeShare(lhs)) - Number(!!largeFeeShare(rhs));
+      if (group) {
+        return group;
+      }
+    }
     return sign * (left - right);
   });
+}
+
+export function canGroupShares(key?: ComparisonKey) {
+  return key === "vsHold" || key === "fees" || key === "pnl";
 }

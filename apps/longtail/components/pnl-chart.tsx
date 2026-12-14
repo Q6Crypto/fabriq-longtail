@@ -107,7 +107,7 @@ const Grid = memo(function PnlGrid({ plot }: { plot: Plot }) {
       <PnlLine plot={plot} />
       <span
         className="pnl-dot entry"
-        style={{ left: 0, top: `${plot.zero}%` }}
+        style={{ left: 0, top: `${plot.y(plot.first.pnl)}%` }}
       />
       <span
         className="pnl-dot exit"
@@ -141,7 +141,9 @@ export function PnlChart({ points }: { points: PnlPoint[] }) {
   return (
     <div className="pnl-chart">
       <div className="pnl-heading">
-        <h3>Net P&amp;L over time</h3>
+        <h3>
+          {first.pnl < 0 ? "P&L after round-trip costs" : "Net P&L over time"}
+        </h3>
         <div aria-live="off">
           <time dateTime={new Date(point.time).toISOString()}>
             {time(point.time)}

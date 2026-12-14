@@ -58,7 +58,9 @@ test("peer prices use USD bounds with that pool's own quote and liquidity model"
   const costly = pricePeer("orca", concentrated, { ...input, costUsd: 50 });
   assertPriced(costly);
   ok(costly.pnl < 0);
-  ok(Math.abs(costly.maxDrawdown + costly.pnl / input.capital) < 1e-8);
+  // The final gain recovers part of the cost reserved at entry.
+  ok(costly.pnl > -50);
+  equal(costly.maxDrawdown, 50 / input.capital);
   ok(ranged.inRange < full.inRange && ranged.inRange > 0);
   notEqual(ranged.impermanentLoss, full.impermanentLoss);
   equal(

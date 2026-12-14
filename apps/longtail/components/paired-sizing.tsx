@@ -17,6 +17,7 @@ export function PairedSizing({
   selected: PairedChoice;
   choose: (key: PairedChoice) => void;
 }) {
+  const { days } = book;
   const row = book[selected];
   const date = new Date(row.day).toLocaleDateString("en-GB", {
     day: "numeric",
@@ -27,8 +28,9 @@ export function PairedSizing({
   return (
     <div className="paired-sizing">
       <p>
-        Apply each day’s {base} and SOL returns together to the opening
-        position. Both prices use USD closes from CoinGecko.
+        Apply {base} and SOL returns together over{" "}
+        {days === 1 ? "one day" : `${days} days`} to the opening position. Both
+        prices use USD closes from CoinGecko.
       </p>
       <div className="stress-shortcuts">
         <button
@@ -43,11 +45,15 @@ export function PairedSizing({
           onClick={() => choose("worst")}
           type="button"
         >
-          Worst day <b>{usdAmount(book.worst.loss)}</b>
+          Worst {days === 1 ? "day" : "window"}{" "}
+          <b>{usdAmount(book.worst.loss)}</b>
         </button>
       </div>
       <div className="paired-breakdown">
-        <b>{date} UTC</b>
+        <b>
+          {days > 1 && "Ending "}
+          {date} UTC
+        </b>
         <span>
           {base} {pct(100 * row.base)} · SOL {pct(100 * row.quote)}
         </span>
@@ -59,11 +65,14 @@ export function PairedSizing({
             Holding loss<b>{usdAmount(row.holdLoss)}</b>
           </span>
         </div>
+        <span>Fees to match holding · {usdAmount(row.breakEvenFees)}</span>
       </div>
       {budget > 0 && (
         <div className="loss-history">
           <div className="loss-title">
-            <b>{book.total} paired days</b>
+            <b>
+              {book.total} paired {days === 1 ? "days" : `${days}-day windows`}
+            </b>
             <span>{book.exceeded} over budget</span>
           </div>
           <LossCurve
@@ -81,16 +90,17 @@ export function PairedSizing({
         </div>
       )}
       <details>
-        <summary>How the days are matched</summary>
+        <summary>How the {days === 1 ? "days" : "windows"} are matched</summary>
         <p>
-          We compare consecutive traded UTC closes from this pool and Orca
-          SOL/USDC in the 180 days before entry. We skip gaps. The last trades
-          can occur at different times within a day.
+          We compare UTC closes {days === 1 ? "a day" : `${days} days`} apart in
+          this pool and Orca SOL/USDC over the 180 days before entry. Both pools
+          must trade every day. The last trades can occur at different times
+          within a day.
         </p>
         <p>
           Bars rank separate scenarios by LP loss. Orange marks losses over
           budget. Gains count as zero loss. The 95th percentile uses the first
-          rank covering at least 95% of these days.
+          rank covering at least 95% of these scenarios.
         </p>
         <p>
           We assume no LP fees, one round trip and unchanged swap costs in basis

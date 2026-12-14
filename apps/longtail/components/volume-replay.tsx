@@ -10,12 +10,14 @@ import {
   usd,
   usdAmount,
 } from "../lib/data";
+import { coverageAtFees, type PairedMove } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
 import type { Reference } from "../lib/replay-sources";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
 import "./volume-replay.css";
 
 type Props = {
+  paired?: readonly PairedMove[];
   selection?: { percent?: number; set: (next?: number) => void };
   result: SimulationResult;
   snapshot: ReplaySnapshot;
@@ -92,8 +94,41 @@ function useRetention(selection: Props["selection"], observed?: number) {
     change: selection?.set ?? set,
   };
 }
+function Coverage({
+  result,
+  snapshot,
+  paired,
+  source,
+  fees,
+}: Pick<Props, "result" | "snapshot" | "paired"> & {
+  source: string;
+  fees: number;
+}) {
+  const coverage =
+    paired && source === "CoinGecko"
+      ? coverageAtFees(result, snapshot, paired, fees)
+      : undefined;
+  if (!coverage) {
+    return null;
+  }
+  return (
+    <p className="volume-match">
+      With the same estimated fees, the LP would have matched or beaten holding
+      in{" "}
+      <b>
+        {coverage.covered} of {coverage.total}
+      </b>{" "}
+      earlier {coverage.days}-day price scenarios. Median fees required ·{" "}
+      <b>{usdAmount(coverage.median)}</b>. Both tokens use CoinGecko daily
+      closes.
+      {coverage.days > 1 && " Windows overlap."}
+    </p>
+  );
+}
+
 export function VolumeReplay({
   selection,
+  paired,
   result,
   snapshot,
   opportunity,
@@ -161,6 +196,13 @@ export function VolumeReplay({
           observed={observed}
           percent={percent}
           reset={() => change(undefined)}
+        />
+        <Coverage
+          fees={estimate.fees}
+          paired={paired}
+          result={result}
+          snapshot={snapshot}
+          source={source}
         />
         <div className="volume-effects">
           <div>

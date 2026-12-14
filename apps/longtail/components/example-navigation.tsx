@@ -43,7 +43,9 @@ export function useExampleNavigation(example: Example) {
   useLayoutEffect(() => {
     let frame = 0;
     function sync() {
-      const hash = window.location.hash;
+      const params = new URLSearchParams(window.location.search);
+      const sizing = params.has("drop") || params.has("paired");
+      const hash = window.location.hash || (sizing ? "#budget" : "");
       const next = selectedSection(example, hash);
       if (next) {
         select(next);
@@ -53,9 +55,11 @@ export function useExampleNavigation(example: Example) {
     }
     sync();
     window.addEventListener("hashchange", sync);
+    window.addEventListener("popstate", sync);
     return () => {
       cancelAnimationFrame(frame);
       window.removeEventListener("hashchange", sync);
+      window.removeEventListener("popstate", sync);
     };
   }, [example]);
   return section;

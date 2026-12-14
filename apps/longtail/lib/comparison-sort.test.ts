@@ -81,6 +81,26 @@ function order(sort: ComparisonSort, rows: readonly RankedPool[] = pools) {
   return sortPools(rows, sort, result, peers).map((p) => p.address);
 }
 
+test("grouping fee-sensitive estimates preserves raw volume order and keeps failures last", () => {
+  const thin = { ...result, fees: 25, poolFees: 500, pnl: 100 };
+  const participants = [
+    ...pools.slice(0, 3),
+    { ...current, address: "pending" },
+  ];
+  const ids = (key: ComparisonSort["key"], group = true) =>
+    sortPools(
+      participants,
+      { key, direction: "descending", groupLargeShares: group },
+      thin,
+      peers
+    ).map((row) => row.address);
+  deepEqual(ids("fees"), ["full", "ray", "current", "pending"]);
+  deepEqual(ids("pnl"), ["ray", "full", "current", "pending"]);
+  deepEqual(ids("vsHold"), ["full", "ray", "current", "pending"]);
+  deepEqual(ids("pnl", false), ["current", "ray", "full", "pending"]);
+  deepEqual(ids("volume"), ids("volume", false));
+});
+
 test("comparison starts by volume and reverses the active header", () => {
   deepEqual(initialSort, { key: "volume", direction: "descending" });
   const ascending = nextSort(initialSort, "volume");

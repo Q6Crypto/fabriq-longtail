@@ -16,11 +16,11 @@ import { getHistory } from "./use-pool-chart";
 
 type Result = Recommendations | "insufficient" | "unavailable";
 
-function usePairedHistory(page?: PoolChart, before?: number) {
+function usePairedHistory(minutes: number, page?: PoolChart, before?: number) {
   const [state, set] = useState<{
     page: PoolChart;
     before: number;
-    paired: Recommendations["paired"];
+    reference: PoolChart;
   }>();
   useEffect(() => {
     if (!page || before === undefined) {
@@ -38,24 +38,34 @@ function usePairedHistory(page?: PoolChart, before?: number) {
         set({
           page: token,
           before: cutoff,
-          paired: pairedMoves(token, sol, token.market, cutoff),
+          reference: sol,
         });
       }
     }
     loadReference(page, before);
     return () => controller.abort();
   }, [page, before]);
-  return state && state.page === page && state.before === before
-    ? state.paired
-    : undefined;
+  return useMemo(
+    () =>
+      state && state.page === page && state.before === before
+        ? pairedMoves(state.page, state.reference, state.page.market, {
+            entry: state.before,
+            minutes,
+          })
+        : undefined,
+    [state, before, page, minutes]
+  );
 }
-function useDailyLosses({ address, base, quote }: Pool, entry?: number) {
+function useDailyLosses(
+  { address, base, quote }: Pool,
+  minutes: number,
+  entry?: number
+) {
   const before =
     entry === undefined ? undefined : recommendationCutoff(entry, "1d");
   const key = `${address}/${base}/${quote}/${before}`;
   const [history, save] = useState<{
     key: string;
-    stress: Recommendations["stress"];
     page?: PoolChart;
   }>();
   useEffect(() => {
@@ -73,27 +83,29 @@ function useDailyLosses({ address, base, quote }: Pool, entry?: number) {
       if (controller.signal.aborted) {
         return;
       }
-      const stress = page
-        ? dailyStress(page, { address, base }, before)
-        : undefined;
-      if (
-        !(page && stress) ||
-        quote !== SOL_MARKET.base ||
-        page.market.quote !== quote
-      ) {
-        save({ key, stress });
-        return;
-      }
-      save({ key, stress, page });
+      save({ key, page: page ?? undefined });
     }, 300);
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [key, before, address, base, quote, history?.key]);
-  const current = history?.key === key ? history : undefined;
-  const paired = usePairedHistory(current?.page, before);
-  return { stress: current?.stress, paired };
+  }, [key, before, address, history?.key]);
+  const page = history?.key === key ? history.page : undefined;
+  const stress = useMemo(
+    () =>
+      page && before !== undefined
+        ? dailyStress(page, { address, base }, before, minutes)
+        : undefined,
+    [page, address, base, before, minutes]
+  );
+  const paired = usePairedHistory(
+    minutes,
+    stress && quote === SOL_MARKET.base && page?.market.quote === quote
+      ? page
+      : undefined,
+    before
+  );
+  return { stress, paired };
 }
 
 function remember(
@@ -177,7 +189,7 @@ export function useRangeRecommendations(
     };
   }, [address, base, dex, binStep, before, windowMinutes, key, response?.key]);
   const result = response?.key === key ? response.result : undefined;
-  const { stress, paired } = useDailyLosses(pool, before);
+  const { stress, paired } = useDailyLosses(pool, minutes, before);
   const book = useMemo(() => {
     if (typeof result !== "object") {
       return;
