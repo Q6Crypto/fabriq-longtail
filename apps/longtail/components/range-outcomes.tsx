@@ -14,12 +14,17 @@ import type { Profile, Recommendations } from "../lib/range-recommendations";
 import { widthAtAnchor } from "../lib/replay-coverage";
 import { matchingPreset } from "../lib/replay-evidence";
 import { duration } from "../lib/simulation";
-import { type SizingProps, StressSizing } from "./stress-sizing";
+import {
+  type SizingProps,
+  StressSizing,
+  type useLiveStress,
+} from "./stress-sizing";
 import "./range-outcomes.css";
 
 type Props = { result: SimulationResult; snapshot?: ReplaySnapshot };
 export function ReplayRisk({
   result: r,
+  liveStress,
   snapshot,
   book,
   fields,
@@ -27,7 +32,12 @@ export function ReplayRisk({
   baseSymbol,
   quoteSymbol,
   showSizing = true,
-}: Props & SizingProps & { book?: Recommendations; showSizing?: boolean }) {
+}: Props &
+  SizingProps & {
+    book?: Recommendations;
+    showSizing?: boolean;
+    liveStress?: ReturnType<typeof useLiveStress>;
+  }) {
   const preset = matchingPreset(r, book);
   const custom = r.range
     ? "Custom range · may reflect hindsight"
@@ -100,11 +110,13 @@ export function ReplayRisk({
       </div>
       {Boolean(showSizing) &&
         book !== undefined &&
+        liveStress !== undefined &&
         snapshot !== undefined &&
         edges !== undefined && (
           <StressSizing
             baseSymbol={baseSymbol}
             book={book}
+            control={liveStress}
             fields={fields}
             quoteSymbol={quoteSymbol}
             resize={resize}

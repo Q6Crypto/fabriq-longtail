@@ -186,6 +186,18 @@ async function verifyDay(capture: Capture) {
     { ...pool, quote: file.payload.quoteMint },
     original.start
   );
+  const risk = file.payload.pairedRisk;
+  deepStrictEqual(
+    risk.input.moves,
+    moves,
+    "Paired moves in the download changed."
+  );
+  deepStrictEqual(
+    risk.input.volume.grossBySample,
+    expectedVolume.bands.Balanced,
+    "Saved fee weights changed."
+  );
+  strictEqual(risk.input.volume.feeBps, expectedVolume.rate);
   deepStrictEqual(
     moves,
     savedMoves(name === "PUMP" ? "pump" : "xsol"),

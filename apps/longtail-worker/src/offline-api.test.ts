@@ -10,7 +10,10 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
+import { savedVolume } from "../../longtail/app/example/fee-coverage";
+import { pairedInputs } from "../../longtail/lib/paired-evidence";
 import { createReplayEvidence } from "../../longtail/lib/replay-evidence";
+import { savedMoves } from "../../longtail/lib/saved-moves";
 import { offlineHandler } from "./offline-api";
 
 const base = "http://127.0.0.1:3042";
@@ -73,7 +76,7 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
   const days = examples.filter(({ input }) => input.minutes === 1440);
   const [pump, xsol] = days;
   expect(xsol.sha256).toBe(
-    "98bff6c49e80b95704cc8f951ee85abbe95b74fcb6565856d3fba386f38ca54f"
+    "e25cb8919526d06e7fdb5d2cba65d47123c1a82c02ead38db1efd02c246b2d39"
   );
   for (const target of days) {
     const other = target.pair === "PUMP/SOL" ? xsol : pump;
@@ -245,6 +248,56 @@ async function withFile(data: unknown, run: (path: string) => Promise<void>) {
     await Bun.file(path).delete();
   }
 }
+
+test("offline repricing reuses paired returns but discards range-specific fee weights on a bounds edit", async () => {
+  const { input, baseMint, quoteMint, url } = examples[1];
+  const { snapshot }: { snapshot: ReplaySnapshot } = await request(
+    `${url}&replay=1`
+  ).json();
+  const { market, data } = restoreReplay(snapshot);
+  const file = await createReplayEvidence({
+    result: replay(input, market, data),
+    snapshot,
+    data: {
+      pool: input.pool,
+      source: "CoinGecko",
+      market: {
+        address: input.pool,
+        dex: market.dex,
+        base: baseMint,
+        quote: quoteMint,
+      },
+    },
+    costs: { fixedUsd: 0.05, swapBps: 16 },
+    paired: pairedInputs({
+      pool: input.pool,
+      budget: "25",
+      moves: savedMoves("pump"),
+      opportunity: savedVolume("pump", "Balanced").opportunity,
+    }),
+  });
+  await withFile(file, async (path) => {
+    const api = await offlineHandler(undefined, {
+      files: [path],
+      filesOnly: true,
+    });
+    const index = await api(new Request(`${base}/v1/example`)).json();
+    const edited = new URL(index.examples[0].url);
+    const read = async () => (await api(new Request(edited)).json()).pairedRisk;
+    const first = await read();
+    expect(first.fixedFees.covered).toBe(79);
+    edited.searchParams.set("capital", "243.37");
+    const resized = await read();
+    expect(resized.noFees.exceeded).toBe(9);
+    expect(resized.fixedFees.fees).toBeLessThan(first.fixedFees.fees);
+    edited.searchParams.set("low", "0.002");
+    const moved = await read();
+    expect(moved.total).toBe(180);
+    expect(moved.fixedFees).toBeUndefined();
+    expect(moved.input.volume).toBeUndefined();
+    expect(moved.noFees.tail.loss).not.toBe(resized.noFees.tail.loss);
+  });
+});
 
 test("an unsplit capture keeps its original charge and needs a total when resizing", async () => {
   const file = await editedFile();

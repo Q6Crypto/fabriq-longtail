@@ -31,6 +31,8 @@ test("paired fee thresholds reprice three strategies with the same CoinGecko ass
   );
   const balanced = pump[1];
   equal(balanced.fees.toFixed(2), "8.10");
+  equal(balanced.halfCovered, 55);
+  equal(balanced.unknownImpact, false);
   equal(balanced.median.toFixed(2), "9.61");
   equal(balanced.tail.toFixed(2), "53.16");
   const expensive = await scenario("pump", "5.05");
@@ -43,6 +45,8 @@ test("a gross fee scenario for the thin pool never claims unrecorded trading day
   const xsol = await scenario("xsol");
   const zero = await scenario("xsol", "0.05", 0);
   ok(xsol && zero);
+  equal(xsol[1].halfCovered, 58);
+  equal(xsol[1].unknownImpact, true);
   deepEqual(
     xsol.map((row) => [row.total, row.covered, row.percent]),
     [

@@ -185,6 +185,7 @@ export function pairedOutcomes(
     worst: rows[total - 1],
     medianLoss: (lower + upper) / 2,
     losses,
+    rows,
     feeHurdles: rows.map((row) => row.breakEvenFees).sort((a, b) => a - b),
   };
 }
@@ -215,6 +216,7 @@ export function coverageAtFees(
       feeHurdles[Math.floor(total / 2)]) /
     2;
   const covered = feeHurdles.filter((needed) => fees >= needed).length;
+  const halfCovered = feeHurdles.filter((needed) => fees / 2 >= needed).length;
   const tail = feeHurdles[Math.ceil(total * 0.95) - 1];
-  return { days, fees, covered, total, median, tail };
+  return { days, fees, covered, halfCovered, total, median, tail };
 }

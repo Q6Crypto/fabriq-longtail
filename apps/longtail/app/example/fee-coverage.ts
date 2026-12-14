@@ -2,6 +2,7 @@ import type { SimulationResult } from "@fabriq/longtail-contracts";
 import { dayRetention } from "../../lib/day-retention";
 import { dayVolume } from "../../lib/day-volume";
 import { coverageAtFees, type PairedMove } from "../../lib/paired-history";
+import { quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
 import { type Opportunity, volumeResult } from "../../lib/volume-replay";
 import { xsolVolume } from "../../lib/xsol-book";
@@ -10,6 +11,8 @@ import type { Day, Example } from "./day";
 export type FeeCases = (NonNullable<ReturnType<typeof coverageAtFees>> & {
   profile: Profile;
   percent: number;
+  unknownImpact: boolean;
+  versusHolding: number;
 })[];
 
 export function savedVolume(example: Example, profile: Profile) {
@@ -50,7 +53,16 @@ export function feeCoverage(
     if (!coverage) {
       return;
     }
-    rows.push({ profile, percent, ...coverage });
+    const unknownImpact =
+      quoteCost(result, day.snapshot, opportunity.rate)?.impactUsd ===
+      undefined;
+    rows.push({
+      profile,
+      percent,
+      unknownImpact,
+      versusHolding: result.finalValue - result.holdValue,
+      ...coverage,
+    });
   }
   return rows;
 }

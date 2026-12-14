@@ -47,6 +47,7 @@ import {
   usd,
   usdAmount,
 } from "../lib/data";
+import { type PairedInputs, pairedInputs } from "../lib/paired-evidence";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { savedMoves } from "../lib/saved-moves";
@@ -154,8 +155,8 @@ function Readout({
       />
       {coverage !== undefined && (
         <a className="example-coverage" href="#entry-windows">
-          Estimated fees cover costs and impermanent loss in {coverage.covered}{" "}
-          of {coverage.total} price scenarios
+          Fixed-fee stress test · Compare full and half fees across{" "}
+          {coverage.total} price moves
           <ArrowUpRight aria-hidden size={13} />
         </a>
       )}
@@ -375,10 +376,12 @@ function SnapshotNote({
   day,
   result,
   settings,
+  paired,
 }: {
   day: Day;
   result: SimulationResult;
   settings: Settings;
+  paired?: PairedInputs;
 }) {
   const { original: r, example } = day;
   const { book, file } = examples[example];
@@ -430,7 +433,7 @@ function SnapshotNote({
         )}
       </div>
       <div className="example-files">
-        <ReplayDownload {...exportDay(day, result, settings)} />
+        <ReplayDownload {...exportDay(day, result, settings)} paired={paired} />
         <a className="outline" download href={file}>
           <Download aria-hidden size={14} /> Original JSON
         </a>
@@ -500,6 +503,14 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   );
   const result = outcomes[profile];
   const retention = control.value.retention;
+  const paired = pairedInputs({
+    pool: result.pool,
+    moves: book.paired,
+    budget: control.value.budget,
+    paired: control.value.paired,
+    opportunity: savedVolume(example, profile).opportunity,
+    retention,
+  });
   const cases = useMemo(
     () => feeCoverage(day, outcomes, book.paired, retention),
     [day, outcomes, book.paired, retention]
@@ -567,6 +578,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
             book={book}
             control={control}
             fields={exampleFields(draft, profile, example)}
+            id="budget"
             key={revision}
             quoteSymbol="SOL"
             resize={(capital) => edit({ capital })}
@@ -592,6 +604,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           changeMode={(mode) => control.change({ mode })}
           day={day}
           mode={control.value.mode}
+          paired={paired}
           peers={peers}
           profile={profile}
           result={result}
@@ -626,7 +639,12 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         id="entry-windows"
       >
         {cases !== undefined && (
-          <FeeCoverage choose={select} rows={cases} selected={profile} />
+          <FeeCoverage
+            choose={select}
+            rows={cases}
+            selected={profile}
+            swapBps={Number(active.swapBps || 0)}
+          />
         )}
         <EntryWindows
           baseSymbol={symbol}
@@ -645,7 +663,12 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           snapshot={day.snapshot}
         />
       </div>
-      <SnapshotNote day={day} result={result} settings={active} />
+      <SnapshotNote
+        day={day}
+        paired={paired}
+        result={result}
+        settings={active}
+      />
     </>
   );
 }

@@ -21,6 +21,7 @@ import {
 } from "../lib/data";
 import { atSharedClose, type SharedClose } from "../lib/exit-valuation";
 import { largeFeeShare } from "../lib/fee-capacity";
+import type { PairedInputs } from "../lib/paired-evidence";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { Venue } from "./common";
@@ -28,9 +29,14 @@ import { ReplayDownload } from "./replay-download";
 
 type Peer = { day?: Day; error: boolean; repeat: () => void };
 export type PeerCaptures = Record<"raydium" | "meteora", Peer>;
-type Setup = { sharedClose?: SharedClose; settings: Settings };
+type Setup = {
+  sharedClose?: SharedClose;
+  settings: Settings;
+  paired?: PairedInputs;
+};
 
 function VenueCard({
+  paired,
   name,
   day,
   result,
@@ -47,6 +53,10 @@ function VenueCard({
   const share = largeFeeShare(result);
   const carried = result.coverage.carriedMinutes ?? 0;
   const range = result.effectiveRange;
+  const assumptions = paired && {
+    ...paired,
+    volume: name === "pump" ? paired.volume : undefined,
+  };
   return (
     <li>
       <div className="entry-window-top">
@@ -56,6 +66,7 @@ function VenueCard({
         <ReplayDownload
           venue={venue}
           {...exportDay(day, result, settings, sharedClose)}
+          paired={assumptions}
         />
       </div>
       <dl>
@@ -149,6 +160,7 @@ function PeerCard({
 }
 
 export function SavedVenues({
+  paired,
   mode,
   changeMode,
   day,
@@ -160,6 +172,7 @@ export function SavedVenues({
 }: {
   day: Day;
   peers: PeerCaptures;
+  paired?: PairedInputs;
   mode: ExitMode;
   changeMode: (mode: ExitMode) => void;
   profile: Profile;
@@ -168,7 +181,7 @@ export function SavedVenues({
   settings: Settings;
 }) {
   const sharedClose = comparisonClose(result, mode);
-  const setup = { sharedClose, settings };
+  const setup = { sharedClose, settings, paired };
   return (
     <section
       aria-label="Same-pair venue comparison"

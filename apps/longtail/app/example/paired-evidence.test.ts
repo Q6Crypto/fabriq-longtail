@@ -1,0 +1,116 @@
+import { deepEqual, equal, ok, rejects } from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { pairedInputs } from "../../lib/paired-evidence";
+import {
+  createReplayEvidence,
+  readReplayEvidence,
+} from "../../lib/replay-evidence";
+import { savedMoves } from "../../lib/saved-moves";
+import {
+  checkExample,
+  type Example,
+  exportDay,
+  initialSetup,
+  recalculate,
+} from "./day";
+import { savedVolume } from "./fee-coverage";
+
+async function exported(example: Example, retention?: number) {
+  const raw = JSON.parse(
+    readFileSync(
+      new URL(`../../public/${example}-day.json`, import.meta.url),
+      "utf8"
+    )
+  );
+  const day = await checkExample(raw, example);
+  const settings = initialSetup(example);
+  const position = recalculate(day, settings).Balanced;
+  const paired = pairedInputs({
+    pool: position.pool,
+    moves: savedMoves(example),
+    paired: "tail",
+    budget: "25",
+    retention,
+    opportunity: savedVolume(example, "Balanced").opportunity,
+  });
+  ok(paired);
+  Object.assign(paired, { localDraft: "do-not-export" });
+  Object.assign(paired.moves[0], { notes: "do-not-export" });
+  const file = await createReplayEvidence({
+    ...exportDay(day, position, settings),
+    paired,
+  });
+  const encoded = JSON.stringify(file);
+  ok(!encoded.includes("do-not-export"));
+  return JSON.parse(encoded) as typeof file;
+}
+
+test("portable evidence preserves the selected loss budget and both fee levels", async () => {
+  const { pairedRisk: risk } = await readReplayEvidence(await exported("pump"));
+  ok(risk?.fixedFees);
+  equal(risk.input.selected, "tail");
+  equal(risk.input.budgetUsd, 25);
+  equal(risk.scenarios.length, 180);
+  equal(risk.noFees.exceeded, 62);
+  equal(risk.noFees.tailDeposit, 243.37);
+  equal(risk.noFees.tail.loss.toFixed(2), "102.57");
+  equal(risk.fixedFees.covered, 79);
+  equal(risk.fixedFees.halfCovered, 55);
+  equal(risk.fixedFees.grossFees, false);
+  equal(risk.fixedFees.unknownImpact, false);
+});
+test("the assumed cut scales only fee coverage, including zero, and keeps impact warnings", async () => {
+  const testRisk = async (percent?: number) =>
+    (await readReplayEvidence(await exported("xsol", percent))).pairedRisk;
+  const gross = await testRisk();
+  const half = await testRisk(50);
+  const none = await testRisk(0);
+  ok(gross?.fixedFees && half?.fixedFees && none?.fixedFees);
+  deepEqual(gross.noFees, half.noFees);
+  equal(gross.fixedFees.unknownImpact, true);
+  equal(gross.fixedFees.grossFees, true);
+  equal(gross.fixedFees.covered, 71);
+  equal(gross.fixedFees.halfCovered, 58);
+  equal(half.fixedFees.covered, 58);
+  equal(half.fixedFees.grossFees, false);
+  equal(none.fixedFees.covered, 0);
+});
+test("rehashing cannot hide inconsistent loss, fees, sample dates or count edits", async () => {
+  const original = await exported("pump");
+  function check(
+    edit: (risk: NonNullable<typeof original.payload.pairedRisk>) => void
+  ) {
+    const file = structuredClone(original);
+    ok(file.payload.pairedRisk);
+    edit(file.payload.pairedRisk);
+    file.sha256 = createHash("sha256")
+      .update(JSON.stringify(file.payload))
+      .digest("hex");
+    return rejects(readReplayEvidence(file));
+  }
+  await check((r) => {
+    r.noFees.tailDeposit = 999;
+  });
+  await check((r) => {
+    r.scenarios[0].loss += 1;
+  });
+  await check((r) => {
+    ok(r.fixedFees);
+    r.fixedFees.halfCovered += 1;
+  });
+  await check((r) => {
+    ok(r.input.volume);
+    r.input.volume.lpPercent = 49;
+  });
+  await check((r) => {
+    r.input.moves[0].day = original.payload.input.end;
+  });
+  await check((r) => {
+    r.input.moves[0].day = r.input.moves[1].day;
+  });
+  await check((r) => {
+    r.input.budgetUsd = -1;
+  });
+});

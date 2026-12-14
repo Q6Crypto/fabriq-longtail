@@ -10,6 +10,7 @@ import {
   tone,
   usdAmount,
 } from "../lib/data";
+import { pairedInputs } from "../lib/paired-evidence";
 import { money } from "../lib/pnl-plot";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
 import type { FormValues } from "../lib/simulation";
@@ -19,8 +20,9 @@ import { PnlChart } from "./pnl-chart";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
 import { ReplayCoverage } from "./replay-coverage";
 import { ReplayDownload } from "./replay-download";
-import { ReplaySources } from "./replay-sources";
+import { ReplaySources, useSourceChecks } from "./replay-sources";
 import { ShareSetup } from "./share-setup";
+import { useLiveStress } from "./stress-sizing";
 import { SwapCheck } from "./swap-check";
 import { price } from "./vela-chart";
 import { VenueLink } from "./venue-link";
@@ -186,6 +188,11 @@ export function ReplayResults({
   updating: boolean;
 }) {
   const section = useRef<HTMLElement>(null);
+  const checks = useSourceChecks(
+    { data, result: r, snapshot },
+    !(hidden || updating)
+  );
+  const liveStress = useLiveStress();
   const costs =
     Number(fields.capital) === r.capital &&
     roundTripCost(fields) === (r.costUsd ?? 0)
@@ -221,6 +228,14 @@ export function ReplayResults({
               book={book}
               costs={costs}
               data={data}
+              paired={pairedInputs({
+                pool: r.pool,
+                moves: book?.paired,
+                budget: liveStress.value.budget,
+                paired: liveStress.value.paired,
+                opportunity: checks.opportunity,
+                retention: checks.selection.percent,
+              })}
               result={r}
               snapshot={snapshot}
             />
@@ -263,6 +278,7 @@ export function ReplayResults({
       )}
       {!(hidden || updating) && (
         <ReplaySources
+          checks={checks}
           data={data}
           paired={book?.paired}
           result={r}
@@ -274,6 +290,7 @@ export function ReplayResults({
           baseSymbol={data.baseToken.symbol}
           book={book}
           fields={fields}
+          liveStress={liveStress}
           quoteSymbol={data.quoteToken.symbol}
           resize={resize}
           result={r}

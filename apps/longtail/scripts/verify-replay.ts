@@ -7,8 +7,13 @@ async function verify(path: string) {
     throw new Error("Expected a replay JSON file of at most 16 MiB.");
   }
   const file: unknown = JSON.parse(await readFile(path, "utf8"));
-  const { original: result, sharedExit } = await readReplayEvidence(file);
+  const {
+    original: result,
+    sharedExit,
+    pairedRisk,
+  } = await readReplayEvidence(file);
   const displayed = sharedExit ?? result;
+  const fixed = pairedRisk?.fixedFees;
   const usd = (n: number) =>
     n.toLocaleString("en-US", { style: "currency", currency: "USD" });
   console.log(
@@ -22,6 +27,18 @@ async function verify(path: string) {
       ...(sharedExit
         ? [
             `At pool prices · Net P&L ${usd(result.pnl)} · LP vs. holding ${usd(result.finalValue - result.holdValue)}`,
+          ]
+        : []),
+      ...(pairedRisk
+        ? [
+            `${pairedRisk.total} paired ${pairedRisk.days}-day scenarios verified. No fees · 95th-percentile loss ${usd(pairedRisk.noFees.tail.loss)} · Worst loss ${usd(pairedRisk.noFees.worst.loss)}`,
+          ]
+        : []),
+      ...(fixed
+        ? [
+            `Matched holding after costs · ${fixed.covered}/${fixed.total} at fixed ${usd(fixed.fees)} · ${fixed.halfCovered}/${fixed.total} at half fees`,
+            ...(fixed.grossFees ? ["Gross fees assume no protocol cut."] : []),
+            ...(fixed.unknownImpact ? ["Price impact unknown."] : []),
           ]
         : []),
       evidenceCaveat,

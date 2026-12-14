@@ -7,6 +7,7 @@ import {
 } from "@fabriq/longtail-contracts";
 import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
 import { atSharedClose } from "../../longtail/lib/exit-valuation";
+import { pairedReport } from "../../longtail/lib/paired-evidence";
 import {
   type createReplayEvidence,
   evidenceCaveat,
@@ -47,7 +48,7 @@ async function readCapture(path: string) {
     throw new Error("Missing or oversized replay file.");
   }
   const evidence: Evidence = await Bun.file(path).json();
-  const { snapshot, baseMint, quoteMint, sharedExit } =
+  const { snapshot, baseMint, quoteMint, sharedExit, pairedRisk } =
     await readReplayEvidence(evidence);
   const query = new URLSearchParams(simulationQuery(evidence.payload.input));
   const input = simulationInput(query);
@@ -74,6 +75,7 @@ async function readCapture(path: string) {
     quoteMint,
     input,
     costs,
+    paired: pairedRisk?.input,
     sharedClose: sharedExit?.mark,
     snapshot,
     ...restoreReplay(snapshot),
@@ -199,10 +201,25 @@ function reprice(input: Window["input"], selected: Window, detailed: boolean) {
   }
   try {
     const result = replay(input, selected.market, selected.data);
+    // Gross fee weights depend on the original range. A new range can reuse
+    // the token returns but cannot reuse the in-range volume fractions.
+    const sameRange =
+      input.range?.low === selected.input.range?.low &&
+      input.range?.high === selected.input.range?.high;
+    const paired = selected.paired && {
+      ...selected.paired,
+      volume: sameRange ? selected.paired.volume : undefined,
+    };
     return json({
       ...result,
       mode: "offline",
       costs,
+      pairedRisk: pairedReport(
+        result,
+        selected.snapshot,
+        paired,
+        costs?.fixedUsd
+      ),
       sharedExit:
         selected.sharedClose && atSharedClose(result, selected.sharedClose),
       evidenceSha256: selected.sha256,

@@ -68,19 +68,27 @@ function usePage(
   return saved?.key === key ? saved.page : undefined;
 }
 
-function useSourceChecks({ result, data, snapshot }: Props) {
+export function useSourceChecks(
+  { result, data, snapshot }: Props,
+  active: boolean
+) {
   const { start, end, pool } = result;
   const { base } = data;
   const { dex, feeBps } = data.market;
   const { interval, until, expected } = diagnosticWindow(start, end);
   const single = interval === "1m";
   const includesEntry = single && expected < 400;
-  const last = usePage(pool, "1m", end, 70);
-  const first = usePage(pool, "1m", includesEntry ? undefined : start, 160);
+  const last = usePage(pool, "1m", active ? end : undefined, 70);
+  const first = usePage(
+    pool,
+    "1m",
+    !active || includesEntry ? undefined : start,
+    160
+  );
   const wider = usePage(
     pool,
     interval,
-    single || !snapshot ? undefined : until,
+    !active || single || !snapshot ? undefined : until,
     320
   );
   const page = single ? last : wider;
@@ -110,7 +118,15 @@ function useSourceChecks({ result, data, snapshot }: Props) {
     () => volumeOpportunity(page, snapshot, result, audit),
     [page, snapshot, result, audit]
   );
-  return { entry, exit, audit, opportunity };
+  const [custom, setCustom] = useState<{
+    snapshot?: ReplaySnapshot;
+    percent?: number;
+  }>();
+  const selection = {
+    percent: custom?.snapshot === snapshot ? custom?.percent : undefined,
+    set: (percent?: number) => setCustom({ snapshot, percent }),
+  };
+  return { entry, exit, audit, opportunity, selection };
 }
 
 function Summary({ label, replay, reference }: Check) {
@@ -286,9 +302,11 @@ function SolanaLedger({ snapshot, result, data }: Props) {
   );
 }
 
-export function ReplaySources(props: Props) {
+export function ReplaySources(
+  props: Props & { checks: ReturnType<typeof useSourceChecks> }
+) {
   const { result: r, data } = props;
-  const { entry, exit, audit, opportunity } = useSourceChecks(props);
+  const { entry, exit, audit, opportunity, selection } = props.checks;
   const gap = audit?.largest;
   const mark = alternateMark(r, exit);
   const checks = [
@@ -305,6 +323,7 @@ export function ReplaySources(props: Props) {
           opportunity={opportunity}
           paired={props.paired}
           result={r}
+          selection={selection}
           snapshot={props.snapshot}
         />
       )}

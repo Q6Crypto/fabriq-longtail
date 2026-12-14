@@ -14,6 +14,8 @@ import {
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
 import { atSharedClose, type SharedClose } from "./exit-valuation";
+import { type PairedInputs, pairedReport } from "./paired-evidence";
+import { SOL_MARKET } from "./paired-history";
 import {
   profiles,
   type Recommendations,
@@ -33,6 +35,7 @@ export type ReplayExport = {
   rangePool?: string;
   costs?: { fixedUsd: number; swapBps: number };
   sharedClose?: SharedClose;
+  paired?: PairedInputs;
   result: SimulationResult;
   snapshot: ReplaySnapshot;
   book?: Recommendations;
@@ -164,6 +167,7 @@ function record({
   rangePool,
   costs,
   sharedClose,
+  paired,
 }: ReplayExport) {
   if (
     data.pool !== result.pool ||
@@ -197,10 +201,16 @@ function record({
     preset: matchingPreset(result, book),
     result: summarize(result),
     sharedExit: sharedClose && atSharedClose(result, sharedClose),
+    pairedRisk: pairedReport(result, snapshot, paired, costs?.fixedUsd),
     snapshot: exportSnapshot(snapshot),
     notes: [
       "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
       "Every P&L mark reserves the round-trip cost once. Drawdown starts from the original deposit.",
+      ...(paired
+        ? [
+            "Paired USD returns are fractions ending on the given UTC day. Loss sizing earns no fees. Fixed-fee counts hold replay fee income constant and compare the same price moves at half fees. Actual historical fee income varies.",
+          ]
+        : []),
       ...(sharedClose
         ? [
             "The selected venue card uses sharedExit. The result field preserves this pool’s own closing prices. Both valuations use the same balances, fees and costs.",
@@ -331,7 +341,10 @@ function matches(actual: unknown, expected: unknown): boolean {
       typeof actual === "object" &&
       Object.entries(expected).every(([key, value]) => {
         const stored = Reflect.get(actual, key);
-        return key === "time" || key === "start" || key === "end"
+        return key === "time" ||
+          key === "start" ||
+          key === "end" ||
+          key === "day"
           ? stored === value
           : matches(stored, value);
       })
@@ -413,7 +426,39 @@ export async function readReplayEvidence(value: unknown) {
   // Verify v1 against its actual closing-only costs before returning the
   // consistent net curve used by the current UI. Final balances are identical.
   const original = legacyCloseCosts ? replay(input, market, data) : calculated;
-  return { original, snapshot, baseMint, quoteMint, sharedExit };
+  const pairedRisk = checkPaired(file.payload, original, snapshot);
+  return { original, snapshot, baseMint, quoteMint, sharedExit, pairedRisk };
+}
+
+function checkPaired(
+  payload: Evidence["payload"],
+  result: SimulationResult,
+  snapshot: ReplaySnapshot
+) {
+  const { pairedRisk, quoteMint, baseMint, sources, input } = payload;
+  if (pairedRisk === undefined) {
+    return;
+  }
+  const assumptions = pairedRisk.input;
+  if (
+    quoteMint !== SOL_MARKET.base ||
+    baseMint === SOL_MARKET.base ||
+    assumptions.basePool !== (sources.rangePool ?? result.pool)
+  ) {
+    throw new Error("Paired history does not match the token pair.");
+  }
+  const checked = pairedReport(
+    result,
+    snapshot,
+    assumptions,
+    input.costs?.fixedUsd
+  );
+  if (!matches(pairedRisk, checked)) {
+    throw new Error(
+      "Recorded risk results differ from the paired price scenarios."
+    );
+  }
+  return checked;
 }
 
 export async function verifyReplayEvidence(value: unknown) {

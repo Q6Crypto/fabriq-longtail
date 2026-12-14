@@ -2,7 +2,6 @@ import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { ChevronDown, Shield } from "lucide-react";
 import { useMemo, useState } from "react";
-import type { ScenarioControl } from "../app/example/scenario";
 import { pct, tone, usdAmount } from "../lib/data";
 import { pairedOutcomes } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
@@ -254,21 +253,29 @@ function BudgetControls({
   );
 }
 
-function useStressSettings(control?: ScenarioControl) {
-  const [local, update] = useState({
-    paired: undefined as PairedChoice | undefined,
+export function useLiveStress() {
+  const [value, update] = useState<{
+    paired?: PairedChoice;
+    move: number;
+    budget: string;
+    choice: DropChoice;
+  }>({
     move: 0,
     budget: "",
-    choice: "intraday" as DropChoice,
+    choice: "intraday",
   });
-  const { move, budget, choice, paired } = control?.value ?? local;
-  const change = (patch: Partial<typeof local>) => {
-    if (control) {
-      control.change(patch);
-    } else {
-      update((current) => ({ ...current, ...patch }));
-    }
+  return {
+    value,
+    change: (patch: Partial<typeof value>) =>
+      update((current) => ({ ...current, ...patch })),
   };
+}
+
+function stressSettings({
+  value: settings,
+  change,
+}: ReturnType<typeof useLiveStress>) {
+  const { move, budget, choice, paired } = settings;
   return {
     move,
     paired,
@@ -293,7 +300,7 @@ function useScenarios(
     book: Recommendations;
     quoteSymbol: string;
   },
-  { budget, paired, choice, move }: ReturnType<typeof useStressSettings>
+  { budget, paired, choice, move }: ReturnType<typeof stressSettings>
 ) {
   const joint = useMemo(
     () =>
@@ -449,6 +456,7 @@ function HistoryNote({
 
 export function StressSizing({
   control,
+  id,
   result,
   snapshot,
   book,
@@ -460,9 +468,10 @@ export function StressSizing({
   book: Recommendations;
   result: SimulationResult;
   snapshot: ReplaySnapshot;
-  control?: ScenarioControl;
+  control: ReturnType<typeof useLiveStress>;
+  id?: string;
 }) {
-  const settings = useStressSettings(control);
+  const settings = stressSettings(control);
   const { move, budget, choice, setMove, setBudget, select, paired, pair } =
     settings;
   const scenarios = useScenarios(
@@ -479,7 +488,6 @@ export function StressSizing({
   ) {
     return null;
   }
-  const id = control ? "budget" : undefined;
   return (
     <details className="risk-size" id={id}>
       <SizeSummary

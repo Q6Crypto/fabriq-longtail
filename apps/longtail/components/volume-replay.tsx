@@ -1,7 +1,6 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
 import {
   feeRate,
   holdingTone,
@@ -12,13 +11,14 @@ import {
 } from "../lib/data";
 import { coverageAtFees, type PairedMove } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
+import { quoteCost } from "../lib/quote-cost";
 import type { Reference } from "../lib/replay-sources";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
 import "./volume-replay.css";
 
 type Props = {
   paired?: readonly PairedMove[];
-  selection?: { percent?: number; set: (next?: number) => void };
+  selection: { percent?: number; set: (next?: number) => void };
   result: SimulationResult;
   snapshot: ReplaySnapshot;
   exit?: Reference;
@@ -87,41 +87,41 @@ function VolumePreview({
     </summary>
   );
 }
-function useRetention(selection: Props["selection"], observed?: number) {
-  const [local, set] = useState<number>();
-  return {
-    percent: selection?.percent ?? local ?? observed ?? 100,
-    change: selection?.set ?? set,
-  };
-}
 function Coverage({
   result,
   snapshot,
   paired,
-  source,
+  opportunity,
+  percent,
   fees,
-}: Pick<Props, "result" | "snapshot" | "paired"> & {
-  source: string;
+}: Pick<Props, "result" | "snapshot" | "paired" | "opportunity"> & {
+  percent: number;
   fees: number;
 }) {
   const coverage =
-    paired && source === "CoinGecko"
+    paired && opportunity.source === "CoinGecko"
       ? coverageAtFees(result, snapshot, paired, fees)
       : undefined;
   if (!coverage) {
     return null;
   }
+  const unknown =
+    quoteCost(result, snapshot, opportunity.rate)?.impactUsd === undefined;
   return (
     <p className="volume-match">
-      With the same estimated fees, the LP would have matched or beaten holding
-      in{" "}
-      <b>
-        {coverage.covered} of {coverage.total}
-      </b>{" "}
-      earlier {coverage.days}-day price scenarios. Median fees required ·{" "}
-      <b>{usdAmount(coverage.median)}</b>. Both tokens use CoinGecko daily
-      closes.
+      <b>Fixed-fee stress test</b> · Fees and range stay fixed across{" "}
+      {coverage.total} earlier {coverage.days}-day CoinGecko price moves. The LP
+      matches holding after costs in <b>{coverage.covered}</b> scenarios at{" "}
+      {usdAmount(fees)}, and <b>{coverage.halfCovered}</b> at half fees (
+      {usdAmount(fees / 2)}). Median fees needed ·{" "}
+      <b>{usdAmount(coverage.median)}</b>.
       {coverage.days > 1 && " Windows overlap."}
+      {percent === 100 && (
+        <span className="sim-warning"> Gross fees assume no protocol cut.</span>
+      )}
+      {unknown === true && (
+        <span className="sim-warning"> Price impact unknown.</span>
+      )}
     </p>
   );
 }
@@ -135,7 +135,8 @@ export function VolumeReplay({
   exit,
   observations,
 }: Props) {
-  const { percent, change } = useRetention(selection, opportunity.lpPercent);
+  const percent = selection.percent ?? opportunity.lpPercent ?? 100;
+  const change = selection.set;
   const estimate = volumeResult(result, snapshot, opportunity, {
     retention: percent / 100,
     exit,
@@ -199,10 +200,11 @@ export function VolumeReplay({
         />
         <Coverage
           fees={estimate.fees}
+          opportunity={opportunity}
           paired={paired}
+          percent={percent}
           result={result}
           snapshot={snapshot}
-          source={source}
         />
         <div className="volume-effects">
           <div>

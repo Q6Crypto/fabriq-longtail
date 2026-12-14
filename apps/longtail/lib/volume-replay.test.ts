@@ -177,13 +177,7 @@ test("traded candle ranks, quote-aware volume and a holding reversal reproduce o
     volumeResult(
       cases[name],
       day.snapshot,
-      {
-        ...dayVolume,
-        grossBySample: dayVolume.bands[name],
-        source: "CoinGecko",
-        interval: "5m",
-        omittedMinutes: 0,
-      },
+      { grossBySample: dayVolume.bands[name] },
       {
         retention,
         exit: {

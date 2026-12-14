@@ -1,5 +1,6 @@
 import type { FeeCases } from "../app/example/fee-coverage";
 import { usdAmount } from "../lib/data";
+import { money } from "../lib/pnl-plot";
 import type { Profile } from "../lib/range-recommendations";
 import "./fee-coverage.css";
 
@@ -7,55 +8,88 @@ type Props = {
   rows: FeeCases;
   selected: Profile;
   choose: (profile: Profile) => void;
+  swapBps: number;
 };
 
-export function FeeCoverage({ rows, selected, choose }: Props) {
+function CoverageBar({
+  row,
+  half = false,
+}: {
+  row: FeeCases[number];
+  half?: boolean;
+}) {
+  const amount = half ? row.fees / 2 : row.fees;
+  const count = half ? row.halfCovered : row.covered;
+  return (
+    <span className="fee-rate-row">
+      <span>
+        {half ? "Half" : "Fixed"} · {usdAmount(amount)}
+      </span>
+      <b>
+        {count} / {row.total}
+      </b>
+      <span className="fee-track">
+        <i style={{ width: `${(100 * count) / row.total}%` }} />
+      </span>
+    </span>
+  );
+}
+
+export function FeeCoverage({ rows, selected, choose, swapBps }: Props) {
   const current = rows.find((row) => row.profile === selected);
   if (!current) {
     return null;
   }
+  const gross = current.percent === 100;
   return (
     <div className="fee-coverage">
-      <h2>Would those fees cover other days’ price moves?</h2>
+      <h2>Would the LP still match holding at half the fees?</h2>
       <p>
-        Test the opening position against {current.total} earlier daily moves in
-        both tokens. Each range keeps its estimated fees from the replay day.
-        Actual fees on those days could differ.
+        Apply {current.total} past price moves to each range’s opening balances.
+        Count the scenarios where fixed fees cover impermanent loss and costs
+        versus holding. Both positions can still lose money.
+      </p>
+      <p className="fee-context">
+        <span>
+          Replay day · {current.profile}{" "}
+          <b>{money(current.versusHolding)} vs. holding</b> using Fabriq fees
+        </span>
+        {gross ? (
+          <strong>
+            Gross fees · Assumes LPs keep 100% with no protocol cut
+          </strong>
+        ) : (
+          <span>Scenario · {current.percent}% of fees to LPs</span>
+        )}
       </p>
       <div className="fee-cases">
-        {rows.map(({ profile, fees, covered, total, median, tail }) => (
+        {rows.map((row) => (
           <button
-            aria-pressed={profile === selected}
-            key={profile}
-            onClick={() => choose(profile)}
+            aria-pressed={row.profile === selected}
+            key={row.profile}
+            onClick={() => choose(row.profile)}
             type="button"
           >
-            <span>
-              <b>{profile}</b>
-              <strong>
-                {covered} / {total} covered
-              </strong>
+            <span className="fee-case-name">
+              <b>{row.profile}</b>
+              {gross === true && <strong>Gross fees</strong>}
             </span>
-            <span className="fee-track">
-              <i style={{ width: `${(100 * covered) / total}%` }} />
+            {row.unknownImpact === true && (
+              <span className="fee-caution">
+                Price impact unknown · {swapBps} bps assumed
+              </span>
+            )}
+            <CoverageBar row={row} />
+            <CoverageBar half row={row} />
+            <span>
+              Median required <b>{usdAmount(row.median)}</b>
             </span>
             <span>
-              Replay fees <b>{usdAmount(fees)}</b>
-            </span>
-            <span>
-              Median required <b>{usdAmount(median)}</b>
-            </span>
-            <span>
-              95th percentile <b>{usdAmount(tail)}</b>
+              95th percentile <b>{usdAmount(row.tail)}</b>
             </span>
           </button>
         ))}
       </div>
-      <p>
-        A covered scenario matches or beats holding after costs, even when both
-        positions lose money. The 95th percentile shows the fees needed to match
-        holding in at least 95% of these scenarios.
-      </p>
       <p>
         <a
           href="https://www.coingecko.com/en/api"
@@ -64,7 +98,9 @@ export function FeeCoverage({ rows, selected, choose }: Props) {
         >
           Powered by CoinGecko API
         </a>{" "}
-        · Daily closes and replay volume · {current.percent}% to LPs assumed
+        · Daily USD closes move both tokens. Fees use the replay day’s volume
+        for every scenario. These counts measure sensitivity to price changes.
+        Actual daily fee income varies.
       </p>
     </div>
   );

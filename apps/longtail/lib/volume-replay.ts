@@ -154,7 +154,7 @@ export function volumeOpportunity(
 export function volumeResult(
   r: SimulationResult,
   snapshot: ReplaySnapshot,
-  opportunity: Opportunity,
+  opportunity: Pick<Opportunity, "grossBySample">,
   scenario: { retention: number; exit?: Reference }
 ) {
   const { retention, exit } = scenario;
