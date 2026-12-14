@@ -1,0 +1,147 @@
+import { deepEqual, equal, ok } from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import type { PoolCandles } from "@fabriq/longtail-contracts";
+import {
+  type ReplaySnapshot,
+  replay,
+  restoreReplay,
+} from "@fabriq/longtail-contracts/replay";
+import { checkExample, defaults, recalculate } from "../app/example/day";
+import { rangeRanks } from "./day-book";
+import { dayVolume } from "./day-volume";
+import { checkWindow } from "./replay-sources";
+import { volumeOpportunity, volumeResult } from "./volume-replay";
+
+const minute = 60_000;
+const start = Date.UTC(2026, 11, 12);
+const market = {
+  address: "pool",
+  base: "base",
+  dex: "raydium_cpmm",
+  feeBps: 25,
+};
+function fixture() {
+  const snapshot: ReplaySnapshot = {
+    version: 1,
+    start,
+    end: start + 2 * minute,
+    requested: 2,
+    status: "complete",
+    samples: [
+      { slot: 0, price: 100, liquidity: 45 },
+      { slot: 1, price: 100, liquidity: 95 },
+    ],
+    market: { dex: market.dex, baseDecimals: 6, quoteDecimals: 6 },
+    rows: [
+      [100, 0, 0, 1, 0, 9000],
+      [100, 0, 0, 1, 20, 9000],
+      [100, 0, 0, 1, 20, 9000],
+    ].flat(),
+    estimatedPriceMinutes: 0,
+    hourlyFeeMinutes: 0,
+  };
+  const page: PoolCandles = {
+    pool: "pool",
+    base: "base",
+    interval: "1m",
+    source: "CoinGecko",
+    fetchedAt: snapshot.end,
+    bars: [0, 1].map((i) => ({
+      time: start + i * minute,
+      low: 100,
+      high: 100,
+      open: 100,
+      close: 100,
+      volume: 4000 * (i + 1),
+    })),
+  };
+  const restored = restoreReplay(snapshot);
+  const result = replay(
+    { pool: "pool", minutes: 2, capital: 100, costUsd: 0.05, range: null },
+    restored.market,
+    restored.data
+  );
+  const estimate = () =>
+    volumeOpportunity(
+      page,
+      snapshot,
+      result,
+      checkWindow(page, snapshot, market, result)
+    );
+  return { snapshot, page, result, estimate };
+}
+test("gross opportunity uses the active depth before each candle, independently of indexed fees", () => {
+  const { estimate, result, snapshot } = fixture();
+  const opportunity = estimate();
+  ok(opportunity);
+  deepEqual(opportunity.grossBySample, [10, 20]);
+  // Position depth 5. Fees before protocol cut = 10 * 5/50 + 20 * 5/100.
+  const trial = volumeResult(result, snapshot, opportunity, {
+    retention: 0.75,
+  });
+  ok(trial);
+  equal(trial.fees, 1.5);
+  ok(Math.abs(trial.net - 1.45) < 1e-9);
+  ok(Math.abs(trial.vsHold - 1.45) < 1e-9);
+  equal(trial.independentExit, false);
+  equal(
+    volumeResult(result, snapshot, opportunity, { retention: 1.1 }),
+    undefined
+  );
+});
+test("zero depth earns nothing and missing observations never borrow future depth", () => {
+  const { estimate, snapshot, page } = fixture();
+  snapshot.samples[0].liquidity = 0;
+  deepEqual(estimate()?.grossBySample, [0, 20]);
+  snapshot.samples[0].liquidity = null;
+  equal(estimate(), undefined);
+  snapshot.samples.shift();
+  equal(estimate(), undefined);
+  page.bars.shift();
+  equal(estimate(), undefined);
+});
+test("traded candle ranks, quote-aware volume and a holding reversal reproduce offline", async () => {
+  const day = await checkExample(
+    JSON.parse(
+      readFileSync(new URL("../public/pump-day.json", import.meta.url), "utf8")
+    )
+  );
+  const profiles = recalculate(day, defaults);
+  deepEqual(
+    Object.values(rangeRanks).map((r) => [r.steps, r.count]),
+    [
+      [7, 122],
+      [17, 203],
+      [21, 258],
+    ]
+  );
+  const testRange = (name: "Aggressive" | "Balanced", retention: number) =>
+    volumeResult(
+      profiles[name],
+      day.snapshot,
+      {
+        ...dayVolume,
+        grossBySample: dayVolume.bands[name],
+        source: "CoinGecko",
+        interval: "5m",
+        omittedMinutes: 0,
+      },
+      {
+        retention,
+        exit: {
+          status: "Traded",
+          source: "CoinGecko",
+          close: dayVolume.exitClose,
+        },
+      }
+    );
+  const wide = testRange("Balanced", 1);
+  const tight = testRange("Aggressive", 0.5);
+  ok(wide && tight && tight.independentExit);
+  equal(wide.fees.toFixed(2), "9.31");
+  equal(wide.vsHold.toFixed(2), "6.55");
+  equal(tight.vsHold.toFixed(2), "-0.65");
+  ok(tight.required > 0.59 && tight.required < 0.591);
+  ok(profiles.Aggressive.finalValue > profiles.Aggressive.holdValue);
+});

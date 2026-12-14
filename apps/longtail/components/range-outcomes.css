@@ -1,3 +1,6 @@
+.risk-line b {
+  white-space: nowrap;
+}
 .risk-block,
 .range-outcomes {
   font-size: 12px;
@@ -131,52 +134,4 @@ button.outcome-columns[aria-pressed="true"] b {
 .risk-note {
   margin-top: 5px;
   line-height: 1.5;
-}
-.risk-size {
-  margin-top: 10px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-  line-height: 1.55;
-}
-.risk-size summary {
-  cursor: pointer;
-  color: #e6e6ed;
-}
-.risk-size summary span {
-  color: var(--orange);
-  margin-left: 8px;
-  display: inline-block;
-}
-.risk-size p {
-  margin: 8px 0;
-}
-.risk-order {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.risk-order input,
-.risk-order button {
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 8px 10px;
-  font-size: 12px;
-}
-.risk-order input {
-  color: #fff;
-  width: 110px;
-  background: #101014;
-}
-.risk-order button {
-  color: var(--orange);
-  background: #ff690e12;
-  border-color: #ff690e55;
-}
-.risk-order button:disabled {
-  opacity: 0.65;
-  cursor: default;
-}
-.risk-order button:enabled:hover {
-  border-color: var(--orange);
 }

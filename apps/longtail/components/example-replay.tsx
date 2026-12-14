@@ -20,19 +20,37 @@ import {
   recalculate,
   type Settings,
 } from "../app/example/day";
-import { shortUtcTime, tone, usd } from "../lib/data";
+import { rangePercent, shortUtcTime, tone, usd } from "../lib/data";
 import { dayBook } from "../lib/day-book";
+import { dayVolume } from "../lib/day-volume";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { setupPath } from "../lib/shared-setup";
 import { Brand, Venue } from "./common";
+import { EntryWindows } from "./entry-windows";
+import { ExamplePrice } from "./example-price";
 import { PnlChart } from "./pnl-chart";
+import { RangeEvidence } from "./range-evidence";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
+import { StressSizing } from "./stress-sizing";
+import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
 const filePath = "/pump-day.json";
 
-function Readout({ result }: { result: SimulationResult }) {
+function magnitude(amount: number) {
+  return Math.abs(amount) < 0.01 ? "less than $0.01" : usd(Math.abs(amount));
+}
+
+function Readout({
+  result,
+  snapshot,
+  widest,
+}: {
+  result: SimulationResult;
+  snapshot: Day["snapshot"];
+  widest: SimulationResult;
+}) {
   const delta = result.finalValue - result.holdValue;
   const held = result.holdValue - result.capital;
   return (
@@ -52,18 +70,19 @@ function Readout({ result }: { result: SimulationResult }) {
           Impermanent loss<strong>{money(result.impermanentLoss)}</strong>
         </div>
         <div>
-          In range<strong>{(result.inRange * 100).toFixed(1)}%</strong>
+          In range<strong>{rangePercent(result.inRange)}</strong>
         </div>
       </div>
+      <ExamplePrice result={result} snapshot={snapshot} widest={widest} />
       <PnlChart points={result.pnlSeries} />
       <p className="example-story">
         Holding the same tokens {held < 0 ? "lost" : "gained"}{" "}
-        <b>{usd(Math.abs(held))}</b>. After fees and costs, the LP finished{" "}
+        <b>{magnitude(held)}</b>. After fees and costs, the LP finished{" "}
         {Math.abs(delta) < 1e-9 ? (
           "level with holding"
         ) : (
           <b className={tone(delta)}>
-            {usd(Math.abs(delta))} {delta > 0 ? "ahead" : "behind"}
+            {magnitude(delta)} {delta > 0 ? "ahead" : "behind"}
           </b>
         )}
         .
@@ -212,6 +231,7 @@ function Explorer({ day }: { day: Day }) {
   const [profile, select] = useState<Profile>("Balanced");
   const [draft, setDraft] = useState(defaults);
   const [active, setActive] = useState(defaults);
+  const [revision, restart] = useState(0);
   const outcomes = useMemo(() => recalculate(day, active), [day, active]);
   const result = outcomes[profile];
   const fields = exampleFields(active, profile);
@@ -228,6 +248,7 @@ function Explorer({ day }: { day: Day }) {
     setDraft(defaults);
     setActive(defaults);
     select("Balanced");
+    restart((key) => key + 1);
   }
   const { Aggressive: tight, Balanced: middle } = outcomes;
   return (
@@ -254,7 +275,22 @@ function Explorer({ day }: { day: Day }) {
         </Link>
       </div>
       <div className="example-workspace">
-        <Readout result={result} />
+        <Readout
+          result={result}
+          snapshot={day.snapshot}
+          widest={outcomes.Conservative}
+        />
+        <StressSizing
+          baseSymbol="PUMP"
+          book={dayBook}
+          fields={exampleFields(draft, profile)}
+          initialBudget="25"
+          key={revision}
+          quoteSymbol="SOL"
+          resize={(capital) => edit({ capital })}
+          result={result}
+          snapshot={day.snapshot}
+        />
         <Controls
           draft={draft}
           edit={edit}
@@ -277,16 +313,39 @@ function Explorer({ day }: { day: Day }) {
         />
         <p className="example-insight">
           The tighter Aggressive range stayed active for{" "}
-          <b>{(tight.inRange * 100).toFixed(1)}%</b> of the day. It earned{" "}
+          <b>{rangePercent(tight.inRange)}</b> of the day. It earned{" "}
           <b>{usd(tight.fees)}</b> in fees compared with{" "}
           <b>{usd(middle.fees)}</b> for Balanced.
         </p>
+        <RangeEvidence />
+        <VolumeReplay
+          exit={{
+            source: "CoinGecko",
+            status: "Traded",
+            close: dayVolume.exitClose,
+          }}
+          key={revision}
+          opportunity={{
+            grossBySample: dayVolume.bands[profile],
+            rate: dayVolume.rate,
+            interval: "5m",
+            source: "CoinGecko",
+            traded: dayVolume.traded,
+            total: dayVolume.total,
+            volume: dayVolume.volume,
+            omittedMinutes: 0,
+          }}
+          result={result}
+          snapshot={day.snapshot}
+        />
+        <EntryWindows result={result} snapshot={day.snapshot} />
       </section>
       <ReplayRisk
         book={dayBook}
         fields={fields}
         resize={(capital) => edit({ capital })}
         result={result}
+        showSizing={false}
         snapshot={day.snapshot}
       />
       <SnapshotNote {...day} />

@@ -1,0 +1,101 @@
+import type { SimulationResult } from "@fabriq/longtail-contracts";
+import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
+import { useState } from "react";
+import { feeRate, tone, usd } from "../lib/data";
+import { money } from "../lib/pnl-plot";
+import type { Reference } from "../lib/replay-sources";
+import { type Opportunity, volumeResult } from "../lib/volume-replay";
+import "./volume-replay.css";
+
+type Props = {
+  result: SimulationResult;
+  snapshot: ReplaySnapshot;
+  exit?: Reference;
+  opportunity: Opportunity;
+};
+
+function threshold(required: number) {
+  if (required > 1) {
+    return "Even all gross fees would fall short of holding.";
+  }
+  if (required === 0) {
+    return "No fees needed to match holding.";
+  }
+  return `LPs need to keep at least ${(Math.ceil(required * 1000) / 10).toFixed(1)}% of gross fees to match holding.`;
+}
+export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
+  const [percent, change] = useState(100);
+  const estimate = volumeResult(result, snapshot, opportunity, {
+    retention: percent / 100,
+    exit,
+  });
+  if (!estimate) {
+    return null;
+  }
+  const { source, volume, rate, interval, traded, total, omittedMinutes } =
+    opportunity;
+  const reversed = (result.finalValue - result.holdValue) * estimate.vsHold < 0;
+  return (
+    <section aria-label={`${source} volume scenario`} className="volume-replay">
+      <div className="volume-head">
+        <h3>{source} volume scenario</h3>
+        <span>
+          {usd(volume, true)} traded · {feeRate(rate)} fee tier
+        </span>
+      </div>
+      <p>What if fees followed candle volume? {threshold(estimate.required)}</p>
+      <div className="volume-scenario">
+        <label>
+          Share kept by LPs <strong>{percent}%</strong>
+          <input
+            aria-label="Share of gross fees kept by LPs"
+            aria-valuetext={`${percent} percent`}
+            max={100}
+            min={0}
+            onChange={(event) => change(event.currentTarget.valueAsNumber)}
+            step={1}
+            type="range"
+            value={percent}
+          />
+        </label>
+        <div aria-live="polite" className="volume-result">
+          <span>
+            Your fees<b>{money(estimate.fees)}</b>
+          </span>
+          <span>
+            Net P&amp;L
+            <b className={tone(estimate.net)}>{money(estimate.net)}</b>
+          </span>
+          <span>
+            Vs. holding
+            <b className={tone(estimate.vsHold)}>{money(estimate.vsHold)}</b>
+          </span>
+        </div>
+      </div>
+      {reversed === true && (
+        <p className="sim-warning">
+          This assumption reverses the comparison with holding.
+        </p>
+      )}
+      <details>
+        <summary>How this estimate differs from indexed fees</summary>
+        <p>
+          We use {traded} traded candles across {total} complete {interval}{" "}
+          intervals. Each candle’s USD volume earns the current fee tier,
+          weighted by overlap with the range at the opening quote price and your
+          share of the last sampled active liquidity. We assume uniform movement
+          in log price. The slider sets the portion available to LPs before your
+          individual share. 100% excludes any protocol cut.
+        </p>
+        <p>
+          {estimate.independentExit
+            ? `The ${source} closing price revalues both sets of exit tokens.`
+            : "No traded closing mark was available, so the replay exit price stays fixed."}{" "}
+          Token quantities, quote prices and round-trip costs stay fixed.{" "}
+          {omittedMinutes > 0 &&
+            `Partial edge intervals exclude ${omittedMinutes} minutes of fees.`}
+        </p>
+      </details>
+    </section>
+  );
+}

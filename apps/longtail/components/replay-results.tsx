@@ -2,11 +2,12 @@ import type { PoolChart, SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { Clock3, Database } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { pct, time, tone, usd } from "../lib/data";
+import { pct, rangePercent, time, tone, usd } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
 import type { FormValues } from "../lib/simulation";
 import { duration, snapshotSummary } from "../lib/simulation";
+import { EntryWindows } from "./entry-windows";
 import { PnlChart } from "./pnl-chart";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
 import { ReplayDownload } from "./replay-download";
@@ -143,7 +144,7 @@ export function ReplaySummary({
       <Delta label="IL" value={result.impermanentLoss} />
       <div>
         <small>In range</small>
-        <strong>{(result.inRange * 100).toFixed(1)}%</strong>
+        <strong>{rangePercent(result.inRange)}</strong>
       </div>
     </div>
   );
@@ -210,7 +211,7 @@ export function ReplayResults({
         <div className="sim-net">
           <small>Estimated net P&amp;L</small>
           <strong className={tone(r.pnl)}>
-            {money(r.pnl)} <span>{pct((r.pnl / r.capital) * 100)}</span>
+            <b>{money(r.pnl)}</b> <span>{pct((r.pnl / r.capital) * 100)}</span>
           </strong>
         </div>
         <Delta label="Holding P&L" value={r.holdValue - r.capital} />
@@ -219,13 +220,15 @@ export function ReplayResults({
         <Delta label="LP vs. holding" value={r.finalValue - r.holdValue} />
         <div>
           <small>Time in range</small>
-          <strong>{(r.inRange * 100).toFixed(1)}%</strong>
+          <strong>{rangePercent(r.inRange)}</strong>
         </div>
       </div>
       {Number.isFinite(r.maxDrawdown) && (
         <ReplayRisk
+          baseSymbol={data.baseToken.symbol}
           book={book}
           fields={fields}
+          quoteSymbol={data.quoteToken.symbol}
           resize={resize}
           result={r}
           snapshot={snapshot}
@@ -271,6 +274,7 @@ export function ReplayResults({
         />
       )}
       <Evidence result={r} />
+      <EntryWindows result={r} snapshot={snapshot} />
       {!(hidden || updating) && (
         <ReplaySources data={data} result={r} snapshot={snapshot} />
       )}

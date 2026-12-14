@@ -20,6 +20,8 @@ import {
   type WindowCheck,
 } from "../lib/replay-sources";
 import { getHistory } from "../lib/use-pool-chart";
+import { volumeOpportunity } from "../lib/volume-replay";
+import { VolumeReplay } from "./volume-replay";
 import "./replay-sources.css";
 
 type Props = {
@@ -102,7 +104,11 @@ function useSourceChecks({ result, data, snapshot }: Props) {
       );
     }
   }, [snapshot, page, pool, base, dex, feeBps, start, end]);
-  return { entry, exit, audit };
+  const opportunity = useMemo(
+    () => volumeOpportunity(page, snapshot, result, audit),
+    [page, snapshot, result, audit]
+  );
+  return { entry, exit, audit, opportunity };
 }
 
 function Summary({ label, replay, reference }: Check) {
@@ -280,7 +286,7 @@ function SolanaLedger({ snapshot, result, data }: Props) {
 
 export function ReplaySources(props: Props) {
   const { result: r, data } = props;
-  const { entry, exit, audit } = useSourceChecks(props);
+  const { entry, exit, audit, opportunity } = useSourceChecks(props);
   const gap = audit?.largest;
   const mark = alternateMark(r, exit);
   const checks = [
@@ -290,73 +296,84 @@ export function ReplaySources(props: Props) {
   const source = audit?.source ?? entry?.source ?? exit?.source ?? data.source;
   const gecko = source === "CoinGecko";
   return (
-    <details className="replay-sources">
-      <summary>
-        <strong>{source} price check</strong>
-        {checks.map((check) => (
-          <Summary {...check} key={check.label} />
-        ))}
-        <WindowSummary audit={audit} />
-        {Boolean(mark?.flips) && (
-          <span className="sim-warning">Holding verdict changes</span>
-        )}
-        <span className="audit-slots">Solana slots</span>
-        <ChevronDown aria-hidden size={15} />
-      </summary>
-      <table aria-label="Entry, exit and largest price difference in USD">
-        <thead>
-          <tr>
-            <th scope="col">Time (UTC)</th>
-            <th scope="col">Replay / Fabriq</th>
-            <th scope="col">{source} close</th>
-            <th scope="col">Difference</th>
-          </tr>
-        </thead>
-        <tbody>
-          {checks.map((check) => (
-            <PriceRow
-              {...check}
-              key={check.label}
-              label={`${check.label} · 1m`}
-            />
-          ))}
-          {gap !== undefined && (
-            <PriceRow
-              at={gap.at}
-              label={`Max USD gap · ${audit?.interval}`}
-              reference={{ status: "Traded", source, close: gap.close }}
-              replay={gap.observed}
-            />
-          )}
-        </tbody>
-      </table>
-      {audit ? <WindowDetails audit={audit} /> : null}
-      {mark !== undefined && (
-        <p>
-          At the {exit?.source} exit close, estimated net P&amp;L is{" "}
-          <b>{money(mark.net)}</b> and LP vs. holding is{" "}
-          <b>{money(mark.versusHolding)}</b>. This revalues both sets of tokens
-          with the same base price and keeps the quote, costs and fees fixed.
-        </p>
+    <>
+      {opportunity !== undefined && props.snapshot !== undefined && (
+        <VolumeReplay
+          exit={exit}
+          opportunity={opportunity}
+          result={r}
+          snapshot={props.snapshot}
+        />
       )}
-      <p>
-        Powered by{" "}
-        <a
-          href={
-            gecko
-              ? "https://www.coingecko.com/en/api"
-              : "https://www.geckoterminal.com"
-          }
-          rel="noreferrer"
-          target="_blank"
-        >
-          {gecko ? "CoinGecko API" : "GeckoTerminal"}
-        </a>
-        . Entry and exit use the exact minute ending at each boundary. The
-        largest absolute gap uses traded closes within the replay. The headline
-        uses the original pool marks.
-      </p>
-      <SolanaLedger {...props} />
-    </details>
+      <details className="replay-sources">
+        <summary>
+          <strong>{source} price check</strong>
+          {checks.map((check) => (
+            <Summary {...check} key={check.label} />
+          ))}
+          <WindowSummary audit={audit} />
+          {Boolean(mark?.flips) && (
+            <span className="sim-warning">Holding verdict changes</span>
+          )}
+          <span className="audit-slots">Solana slots</span>
+          <ChevronDown aria-hidden size={15} />
+        </summary>
+        <table aria-label="Entry, exit and largest price difference in USD">
+          <thead>
+            <tr>
+              <th scope="col">Time (UTC)</th>
+              <th scope="col">Replay / Fabriq</th>
+              <th scope="col">{source} close</th>
+              <th scope="col">Difference</th>
+            </tr>
+          </thead>
+          <tbody>
+            {checks.map((check) => (
+              <PriceRow
+                {...check}
+                key={check.label}
+                label={`${check.label} · 1m`}
+              />
+            ))}
+            {gap !== undefined && (
+              <PriceRow
+                at={gap.at}
+                label={`Max USD gap · ${audit?.interval}`}
+                reference={{ status: "Traded", source, close: gap.close }}
+                replay={gap.observed}
+              />
+            )}
+          </tbody>
+        </table>
+        {audit ? <WindowDetails audit={audit} /> : null}
+        {mark !== undefined && (
+          <p>
+            At the {exit?.source} exit close, estimated net P&amp;L is{" "}
+            <b>{money(mark.net)}</b> and LP vs. holding is{" "}
+            <b>{money(mark.versusHolding)}</b>. This revalues both sets of
+            tokens with the same base price and keeps the quote, costs and fees
+            fixed.
+          </p>
+        )}
+        <p>
+          Powered by{" "}
+          <a
+            href={
+              gecko
+                ? "https://www.coingecko.com/en/api"
+                : "https://www.geckoterminal.com"
+            }
+            rel="noreferrer"
+            target="_blank"
+          >
+            {gecko ? "CoinGecko API" : "GeckoTerminal"}
+          </a>
+          . Entry and exit use the exact minute ending at each boundary. The
+          largest absolute gap uses traded closes within the replay. The
+          headline uses the original pool marks.
+        </p>
+        <SolanaLedger {...props} />
+      </details>
+    </>
   );
 }

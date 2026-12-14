@@ -1,0 +1,45 @@
+.range-evidence {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #b5b5c3;
+}
+.range-evidence summary {
+  cursor: pointer;
+  color: #e6e6ef;
+  font-weight: 550;
+}
+.range-evidence summary:hover {
+  color: #ff945f;
+}
+.range-evidence p {
+  margin-top: 10px;
+}
+.range-coverage {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+  margin: 14px 0;
+}
+.range-coverage b,
+.range-coverage span {
+  display: block;
+}
+.range-coverage b {
+  color: #eeeef4;
+}
+.range-coverage meter {
+  width: 100%;
+}
+.range-coverage meter::-webkit-meter-optimum-value {
+  background: #a9bded;
+}
+.range-coverage meter::-webkit-meter-bar {
+  background: #35353c;
+  border: 0;
+}
+.range-coverage meter::-moz-meter-bar {
+  background: #a9bded;
+}

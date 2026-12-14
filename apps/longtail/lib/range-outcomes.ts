@@ -10,7 +10,8 @@ import { profiles, type Recommendations } from "./range-recommendations";
 export function edgeScenario(
   r: SimulationResult,
   snapshot: ReplaySnapshot,
-  shock?: number
+  baseDrawdown?: number,
+  quoteChange = 0
 ) {
   const { entryQuoteUsd: quote, range } = r;
   if (!range) {
@@ -31,12 +32,28 @@ export function edgeScenario(
     value(position.amounts(price), price) * quote -
     r.capital -
     (r.costUsd ?? 0);
+  // Both shocks are measured against USD at entry. Rebalance inventory
+  // at the new native ratio, then value the resulting tokens in USD once.
+  const nextQuote = quote * (1 + quoteChange);
+  const stressedPrice =
+    baseDrawdown !== undefined &&
+    baseDrawdown >= 0 &&
+    baseDrawdown < 1 &&
+    Number.isFinite(nextQuote) &&
+    nextQuote > 0
+      ? (r.entryPrice * (1 - baseDrawdown)) / nextQuote
+      : undefined;
+  const inventory =
+    stressedPrice === undefined ? undefined : position.amounts(stressedPrice);
   return {
     low: mark(position.effective.low),
     high: mark(position.effective.high),
+    inventory,
     adverse:
-      shock && shock < 1 && shock > 0
-        ? mark((r.entryPrice / quote) * (1 - shock))
+      inventory && stressedPrice !== undefined
+        ? value(inventory, stressedPrice) * nextQuote -
+          r.capital -
+          (r.costUsd ?? 0)
         : undefined,
   };
 }

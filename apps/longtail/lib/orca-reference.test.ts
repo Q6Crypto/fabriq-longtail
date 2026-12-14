@@ -33,12 +33,12 @@ function position(
   budget: bigint
 ) {
   function inventory(units: bigint, p: bigint, deposit = false) {
-    ok(lower <= p && p < upper);
+    const bounded = limitPrice(p, lower, upper);
     const divide = (n: bigint, d: bigint) =>
       deposit ? (n + d - 1n) / d : n / d;
     return {
-      lamports: divide(units * (upper - p) * q, upper * p),
-      microPump: divide(units * (p - lower), q),
+      lamports: divide(units * (upper - bounded) * q, upper * bounded),
+      microPump: divide(units * (bounded - lower), q),
     };
   }
   // Find the maximum integer liquidity affordable after rounding both
@@ -149,4 +149,91 @@ test("Orca PUMP/SOL native inventory and opening-depth fees reconcile the saved 
   equal(result.inRange, 1);
   near(poolFees, result.poolFees);
   near(Number(fees) / 1e12, result.fees, 1e-9);
+});
+
+function limitPrice(p: bigint, lower: bigint, upper: bigint) {
+  if (p < lower) {
+    return lower;
+  }
+  return p > upper ? upper : p;
+}
+
+// Native Q64 sqrt prices go the other way to the displayed PUMP price.
+// Measure eligible log distance using clipped endpoints on this axis.
+function eligible(a: bigint, b: bigint, lower: bigint, upper: bigint) {
+  if (a === b) {
+    return Number(a > lower && a <= upper);
+  }
+  const span = (first: bigint, last: bigint) =>
+    Math.log(Number(last) / Number(first));
+  return (
+    span(limitPrice(a, lower, upper), limitPrice(b, lower, upper)) / span(a, b)
+  );
+}
+
+type Depth = { slot: number; price: number; liquidity: number };
+function accrue(fee: number, portion: number, prior: Depth, units: bigint) {
+  const depth = BigInt(Math.round(prior.liquidity * Math.sqrt(1e15)));
+  ok(depth > 0n);
+  return (BigInt(Math.round(fee * portion * 1e12)) * units) / (depth + units);
+}
+
+test("independent native-unit replay of all 1440 minutes reconciles partial crossings and drawdown", () => {
+  const path = new URL("../public/pump-day.json", import.meta.url);
+  const { input, result, snapshot } = JSON.parse(
+    readFileSync(path, "utf8")
+  ).payload;
+  const rows: number[] = snapshot.rows;
+  const points: Depth[] = snapshot.samples;
+  const prices = new Map(points.map((sample) => [sample.slot, sample.price]));
+  const { lower } = bracket(input.range.high, rows[3]);
+  const { upper } = bracket(input.range.low, rows[3]);
+  const lp = position(
+    lower,
+    upper,
+    sqrtPrice(points[0].price),
+    BigInt(Math.floor((input.capital * 1e9) / rows[3]))
+  );
+  let price = rows[0];
+  let sol = rows[3];
+  let earned = 0n;
+  let peak = input.capital;
+  let worst = 0;
+  let timeInRange = 0;
+  let partial = 0;
+  let total = 0;
+  const values = [0];
+  for (let t = 1; t <= 1440; t++) {
+    const i = t * 6;
+    price = rows[i] || price;
+    sol = rows[i + 3] || sol;
+    const portion = eligible(
+      sqrtPrice(rows[i + 2] || price),
+      sqrtPrice(rows[i + 1] || price),
+      lower,
+      upper
+    );
+    partial += Number(portion > 0 && portion < 1);
+    timeInRange += portion;
+    const prior = points.findLast((p) => p.slot < t);
+    ok(prior);
+    earned += accrue(rows[i + 4], portion, prior, lp.liquidity);
+    const mark = prices.get(t) ?? price;
+    const { lamports, microPump } = lp.withdraw(sqrtPrice(mark));
+    const principal =
+      (Number(lamports) / 1e9 + (mark * Number(microPump)) / 1e6) * sol;
+    total =
+      principal + Number(earned) / 1e12 - (t === 1440 ? input.costUsd : 0);
+    peak = Math.max(total, peak);
+    worst = Math.max(worst, 1 - total / peak);
+    values.push(total - input.capital);
+  }
+  ok(partial > 0);
+  near(timeInRange / 1440, result.inRange, 1e-9);
+  near(worst, result.maxDrawdown, 1e-9);
+  near(Number(earned) / 1e12, result.fees, 1e-8);
+  near(total, result.finalValue);
+  for (const point of result.pnlSeries) {
+    near(values[(point.time - snapshot.start) / 60_000], point.pnl);
+  }
 });

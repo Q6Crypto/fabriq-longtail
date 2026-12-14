@@ -548,6 +548,13 @@
 .sim-net strong {
   font-size: 22px;
 }
+.sim-net strong b,
+.sim-metrics > div:not(.sim-net) strong {
+  white-space: nowrap;
+}
+.sim-net strong b {
+  font-weight: inherit;
+}
 .sim-net strong span {
   font-size: 13px;
   letter-spacing: 0;

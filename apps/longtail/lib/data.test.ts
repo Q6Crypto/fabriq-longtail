@@ -6,10 +6,19 @@ import {
   feeRate,
   marketIndex,
   poolSpacing,
+  rangePercent,
   rowsFor,
   tabs,
   usd,
 } from "./data";
+
+test("partial time in range stays distinct from all or none", () => {
+  equal(rangePercent(1), "100.0%");
+  equal(rangePercent(0.9995), ">99.9%");
+  equal(rangePercent(0.0001), "<0.1%");
+  equal(rangePercent(0), "0.0%");
+  equal(rangePercent(0.8712), "87.1%");
+});
 
 import { applyChanges } from "./use-market";
 

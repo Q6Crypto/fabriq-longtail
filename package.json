@@ -11,6 +11,8 @@
     "dev": "bun run --cwd apps/longtail dev",
     "test": "bun test apps/longtail/lib apps/longtail/app/example apps/longtail-api/src apps/longtail-worker/src",
     "check-types": "bun run --filter \"@fabriq/longtail*\" check-types",
-    "verify-replay": "bun apps/longtail/scripts/verify-replay.ts"
+    "verify-replay": "bun apps/longtail/scripts/verify-replay.ts",
+    "verify-ranges": "bun apps/longtail/scripts/verify-ranges.ts",
+    "dev:replay": "bun apps/longtail-worker/src/offline-api.ts"
   }
 }

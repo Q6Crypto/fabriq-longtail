@@ -6,10 +6,13 @@ export function money(n: number) {
     return "$0.00";
   }
   const magnitude = Math.abs(n);
+  if (magnitude < 0.01) {
+    return n > 0 ? "+<1¢" : "−<1¢";
+  }
   const display =
-    magnitude >= 0.01 && magnitude < 1
+    magnitude < 1
       ? `$${magnitude.toFixed(2)}`
-      : usd(magnitude);
+      : usd(magnitude, magnitude >= 100_000);
   return (n > 0 ? "+" : "−") + display;
 }
 

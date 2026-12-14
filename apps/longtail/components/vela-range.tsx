@@ -17,7 +17,10 @@ export type RangeControls = {
   onRangeChange?: (next: PoolRange) => void;
 };
 
-type Props = Required<RangeControls> & { axis: RangeAxis };
+type Props = Required<RangeControls> & {
+  axis: RangeAxis;
+  effective?: PoolRange;
+};
 
 export function useRangeAxis() {
   const [axis, setAxis] = useState<RangeAxis>();
@@ -48,13 +51,15 @@ function clamp(y: number) {
 function Handle({
   axis,
   range,
+  effective,
   onRangeChange,
   bound,
   y,
 }: Props & { bound: keyof PoolRange; y: number }) {
   const drag = useRef<{ offset: number; pointer: number } | null>(null);
   const label = bound === "high" ? "Upper" : "Lower";
-  const value = range[bound];
+  const value = (effective ?? range)[bound];
+  const caption = effective ? "Effective at entry" : "Requested";
   const display = axisPrice(value, {
     fallback: () => String(Number(value.toPrecision(6))),
   });
@@ -98,14 +103,16 @@ function Handle({
       {!outside && <span className="range-line" style={{ top }} />}
       <button
         aria-keyshortcuts="ArrowUp ArrowDown"
-        aria-label={`${label} liquidity limit, $${value}. Drag or use up and down arrows.`}
+        aria-label={`${label} liquidity limit, $${value}. ${caption}. Drag or use up and down arrows.`}
         className="range-handle"
         onKeyDown={(event) => {
           if (event.key === "ArrowUp" || event.key === "ArrowDown") {
             event.preventDefault();
             event.stopPropagation();
             const step = event.shiftKey ? 0.01 : 0.001;
-            update(value * (1 + (event.key === "ArrowUp" ? step : -step)));
+            update(
+              range[bound] * (1 + (event.key === "ArrowUp" ? step : -step))
+            );
           }
         }}
         onLostPointerCapture={() => {
@@ -116,7 +123,7 @@ function Handle({
         style={{
           top: `clamp(16px, ${top}, calc(100% - var(--range-bottom, 16px)))`,
         }}
-        title={`${label} limit · $${value} · Drag or use ↑ ↓`}
+        title={`${label} limit · ${caption} $${value} · Drag or use ↑ ↓`}
         type="button"
       >
         <span>
@@ -130,7 +137,8 @@ function Handle({
 }
 
 export function VelaRange(props: Props) {
-  const { axis, range } = props;
+  const { axis } = props;
+  const range = props.effective ?? props.range;
   const low = pricePosition(axis, range.low);
   const high = pricePosition(axis, range.high);
   const first = clamp(Math.min(low, high));

@@ -5,6 +5,7 @@ import {
   getAddressEncoder,
   getProgramDerivedAddress,
 } from "@solana/addresses";
+import { orcaExample } from "../../longtail/lib/orca-example";
 import type { MarketData } from "./comparisons";
 import { decodeOrcaPosition } from "./orca-position";
 
@@ -46,6 +47,37 @@ function account(bytes: Buffer) {
   const data: [string, string] = [bytes.toString("base64"), "base64"];
   return { owner, data };
 }
+
+test("the PUMP/SOL example reproduces the public mainnet Whirlpool and position at slot 481547184", async () => {
+  // Solana mainnet getMultipleAccounts([pool, position]) at confirmed
+  // commitment, base64 dataSlice { offset: 0, length: 216 }. Future reads
+  // can have different liquidity or report that the position has closed.
+  const context = { slot: 481_547_184 };
+  const whirlpool = account(
+    Buffer.from(
+      "P5XRDOGAYwkT5EH4ORPKaLBjT7Al/eqohzfoQRDRJV41ezN33e4czf8QABAAQAYUBZqF1j6PJQIAAAAAAAAAAADHFvknIGHj7QQAAAAAAAAAoXwAAEAoVwAAAAAAHxLh1AAAAAAGm4hX/quBhPtof2NGGMA12sQ53BrrO1WYoPAAAAAAAZ+1u17SW3D3Q654wskUF32lQYPjFlNz2gT/dOBWPBoGVbEdbnitYwYAAAAAAAAAAAxF99+NnnKVYoSTP22Yt1cDLoPfhGBPteEX//YdWxL5HNkA",
+      "base64"
+    )
+  );
+  const position = account(
+    Buffer.from(
+      "qryP5HpA99CgiLqrLe0uP/OPax1CHnJdDCxAWO8Yb0V1+iIh9IY5ieuuE5214PimI0j2tWl7VWq0ftof69oC1ZIFpR1tRoNoTYGei2sBAAAAAAAAAAAAALB4AACQfAAA6sWEKtJTSgEAAAAAAAAAAEVVAAAAAAAAGO30U8R5xB8AAAAAAAAAAG18RQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+      "base64"
+    )
+  );
+  expect(
+    await decodeOrcaPosition(market, orcaExample.position, {
+      context,
+      value: [whirlpool, position, null],
+    })
+  ).toEqual(orcaExample);
+  expect(
+    await decodeOrcaPosition(market, orcaExample.asset, {
+      context,
+      value: [whirlpool, null, position],
+    })
+  ).toEqual(orcaExample);
+});
 async function fixture() {
   const [id] = await getProgramDerivedAddress({
     programAddress: owner,

@@ -5,6 +5,7 @@ import {
 } from "@fabriq/longtail-contracts";
 import { useState } from "react";
 import { api, short } from "../lib/data";
+import { orcaExample } from "../lib/orca-example";
 import type { FormValues } from "../lib/simulation";
 import "./orca-import.css";
 
@@ -19,6 +20,7 @@ export function OrcaImport({ data, quote, change, paper }: Props) {
   const [busy, setBusy] = useState(false);
   const [match, setMatch] = useState<ImportedPosition>();
   const [problem, setProblem] = useState("");
+  const saved = match === orcaExample;
   if (data.market.dex !== "orca_whirlpool" || !(quote > 0)) {
     return null;
   }
@@ -88,10 +90,25 @@ export function OrcaImport({ data, quote, change, paper }: Props) {
           {busy ? "Reading…" : "Look up"}
         </button>
       </div>
+      {data.pool === orcaExample.pool && !saved && (
+        <button
+          className="orca-example"
+          disabled={busy}
+          onClick={() => {
+            setAddress(orcaExample.position);
+            setProblem("");
+            setMatch(orcaExample);
+          }}
+          type="button"
+        >
+          Try a mainnet example
+        </button>
+      )}
       {Boolean(problem) && <p role="alert">{problem}</p>}
-      {match !== undefined && (
+      {match?.pool === data.pool && (
         <>
-          <p>
+          <p aria-live="polite">
+            {saved ? "Saved example" : "Confirmed on Solana"} ·{" "}
             <a
               href={`https://explorer.solana.com/address/${match.position}`}
               rel="noreferrer"
@@ -99,7 +116,14 @@ export function OrcaImport({ data, quote, change, paper }: Props) {
             >
               {short(match.position)} ↗
             </a>{" "}
-            · slot {match.slot}
+            ·{" "}
+            <a
+              href={`https://explorer.solana.com/block/${match.slot}`}
+              rel="noreferrer"
+              target="_blank"
+            >
+              slot {match.slot}
+            </a>
             <br />
             Ticks {match.lower} to {match.upper}
             <br />
@@ -107,8 +131,14 @@ export function OrcaImport({ data, quote, change, paper }: Props) {
             {Number(match.nativeRange.high.toPrecision(7))}{" "}
             {data.quoteToken.symbol} per {data.baseToken.symbol}
           </p>
+          {saved ? (
+            <p>
+              This position may have changed or closed. Select Look up to check
+              its current state.
+            </p>
+          ) : null}
           <p>
-            Copy this active range using your deposit and{" "}
+            Copy these ticks using your deposit and{" "}
             {paper ? "current" : "entry"} quote price. The owner’s balances and
             returns stay separate.
           </p>

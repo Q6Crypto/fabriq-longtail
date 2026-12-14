@@ -537,6 +537,7 @@ export function VelaChart({
             onRangeChange !== undefined && (
               <VelaRange
                 axis={axis}
+                effective={outcome?.effectiveRange ?? undefined}
                 onRangeChange={onRangeChange}
                 range={range}
               />

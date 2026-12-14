@@ -1,7 +1,7 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { useMemo } from "react";
-import { tone, usd } from "../lib/data";
+import { rangePercent, tone, usd } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { edgeScenario, profileOutcomes } from "../lib/range-outcomes";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
@@ -12,6 +12,9 @@ import "./range-outcomes.css";
 
 type Props = { result: SimulationResult; snapshot?: ReplaySnapshot };
 function dollars(value: number) {
+  if (value > 0 && value < 0.01) {
+    return "<$0.01";
+  }
   return value >= 0.01 && value < 1 ? `$${value.toFixed(2)}` : usd(value);
 }
 export function ReplayRisk({
@@ -20,12 +23,15 @@ export function ReplayRisk({
   book,
   fields,
   resize,
-}: Props & SizingProps & { book?: Recommendations }) {
+  baseSymbol,
+  quoteSymbol,
+  showSizing = true,
+}: Props & SizingProps & { book?: Recommendations; showSizing?: boolean }) {
   const preset = matchingPreset(r, book);
   const custom = r.range
     ? "Custom range · may reflect hindsight"
     : "Full range";
-  const edges = snapshot && edgeScenario(r, snapshot, book?.closeDrawdown);
+  const edges = snapshot && edgeScenario(r, snapshot);
   const source = preset
     ? `${preset.source} · ${preset.matchingProfile} based on pre-entry candles`
     : custom;
@@ -87,15 +93,20 @@ export function ReplayRisk({
         {source} · Fees assume sampled depth and uniform movement within each
         minute.
       </div>
-      {book !== undefined && edges?.adverse !== undefined && (
-        <StressSizing
-          adverse={edges.adverse}
-          book={book}
-          fields={fields}
-          resize={resize}
-          result={r}
-        />
-      )}
+      {Boolean(showSizing) &&
+        book !== undefined &&
+        snapshot !== undefined &&
+        edges !== undefined && (
+          <StressSizing
+            baseSymbol={baseSymbol}
+            book={book}
+            fields={fields}
+            quoteSymbol={quoteSymbol}
+            resize={resize}
+            result={r}
+            snapshot={snapshot}
+          />
+        )}
     </div>
   );
 }
@@ -153,7 +164,7 @@ export function RangeOutcomes({
               <b>{name}</b>
               <small>{(width * 100).toFixed(2)}% wide</small>
             </span>
-            <span data-label="In range">{(row.inRange * 100).toFixed(1)}%</span>
+            <span data-label="In range">{rangePercent(row.inRange)}</span>
             <span data-label="LP fees">{dollars(row.fees)}</span>
             <span className={tone(row.impermanentLoss)} data-label="IL">
               {money(row.impermanentLoss)}

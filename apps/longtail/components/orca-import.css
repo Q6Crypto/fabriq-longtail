@@ -41,6 +41,17 @@
 .orca-import button:disabled {
   opacity: 0.55;
 }
+.orca-import .orca-example {
+  color: #ff9c68;
+  background: none;
+  padding: 8px 0;
+  border: 0;
+}
+.orca-import .orca-example:hover,
+.orca-import a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .orca-import [role="alert"] {
   color: var(--red);
 }

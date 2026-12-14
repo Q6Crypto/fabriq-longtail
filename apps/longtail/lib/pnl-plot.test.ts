@@ -38,7 +38,8 @@ test("small USD moves remain visible on positive and negative plots", () => {
     ok(Math.abs(plot.y(change) - plot.zero) > 80);
     ok(plot.ticks.includes(0));
     equal(new Set(plot.ticks.map(scaleLabel)).size, plot.ticks.length);
-    ok(money(change).startsWith(change < 0 ? "−$" : "+$"));
+    equal(money(change), change < 0 ? "−<1¢" : "+<1¢");
   }
   equal(money(0), "$0.00");
+  equal(money(-0.01), "−$0.01");
 });

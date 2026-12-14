@@ -22,6 +22,7 @@ import {
   feeRate,
   pct,
   poolSpacing,
+  rangePercent,
   short,
   shortUtcTime,
   time,
@@ -247,9 +248,7 @@ function PoolReturns({
         {money(outcome.impermanentLoss)}
       </td>
       <td className="peer-range" data-label="In range">
-        {outcome.effectiveRange
-          ? `${(outcome.inRange * 100).toFixed(1)}%`
-          : "Full range"}
+        {outcome.effectiveRange ? rangePercent(outcome.inRange) : "Full range"}
       </td>
       <td
         className="peer-drawdown"
