@@ -46,7 +46,7 @@ export type Discovery = {
 export type RankedPool = Pick<
   Pool,
   "address" | "base" | "quote" | "dex" | "volume" | "tvl" | "binStep" | "feeBps"
-> & { quoteSymbol: string };
+> & { quoteSymbol: string; archived?: boolean };
 export type PoolRanking = { asOf: number; pools: RankedPool[] };
 export type TokenTopPools = {
   base: string;
@@ -57,6 +57,8 @@ export type TokenTopPools = {
 };
 export type ComparisonRun = PoolRanking & {
   run: string;
+  /** Pair activity over 24 full hours ending no later than entry. */
+  beforeEntry?: PoolRanking;
   /** Ranked before limiting to ten. Older workers only send all-quote pools. */
   pairPools?: RankedPool[];
 };

@@ -75,6 +75,18 @@
 .entry-windows dd:not(.gain, .loss) {
   color: #e4e4ed;
 }
+.entry-one-sided {
+  display: inline-block;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #ff8c2817;
+  color: #ffc180;
+  font-size: 11px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
 @container (width < 940px) {
   .entry-windows ol {
     grid-template-columns: repeat(2, minmax(0, 1fr));

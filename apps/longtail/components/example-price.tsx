@@ -6,6 +6,32 @@ import {
 import { useId, useMemo } from "react";
 import { rangePercent } from "../lib/data";
 
+const calendar = new Intl.DateTimeFormat("en-US", {
+  timeZone: "UTC",
+  month: "short",
+  day: "numeric",
+});
+
+function PriceTimes({ start, end }: Pick<ReplaySnapshot, "start" | "end">) {
+  return (
+    <div className="example-times">
+      {[0, 0.25, 0.5, 0.75, 1].map((fraction) => {
+        const at = start + (end - start) * fraction;
+        const iso = new Date(at).toISOString();
+        return (
+          <time dateTime={iso} key={at} style={{ left: `${fraction * 100}%` }}>
+            {(at === start || at === end) && (
+              <span>{calendar.format(at)} </span>
+            )}
+            {iso.slice(11, 16)}
+          </time>
+        );
+      })}
+      <b>UTC</b>
+    </div>
+  );
+}
+
 // The snapshot's prices are already SOL per PUMP. Keep the same time and
 // price axes across all three choices so only the active region changes.
 function priceLine(snapshot: ReplaySnapshot, low: number, high: number) {
@@ -95,6 +121,7 @@ export function ExamplePrice({
         <span style={{ top: `${top}%` }}>{high.toFixed(7)}</span>
         <span style={{ top: `${bottom}%` }}>{low.toFixed(7)}</span>
       </div>
+      <PriceTimes end={snapshot.end} start={snapshot.start} />
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { PoolChart, SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { Clock3, Database } from "lucide-react";
 import { useEffect, useRef } from "react";
-import { pct, rangePercent, time, tone, usd } from "../lib/data";
+import { pct, rangePercent, time, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
 import type { FormValues } from "../lib/simulation";
@@ -10,6 +10,7 @@ import { duration, snapshotSummary } from "../lib/simulation";
 import { EntryWindows } from "./entry-windows";
 import { PnlChart } from "./pnl-chart";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
+import { ReplayCoverage } from "./replay-coverage";
 import { ReplayDownload } from "./replay-download";
 import { ReplaySources } from "./replay-sources";
 import { ShareSetup } from "./share-setup";
@@ -52,17 +53,7 @@ function Evidence({ result: r }: { result: SimulationResult }) {
       )}
       {c.missingFeesUsd > 0 && (
         <span className="sim-warning">
-          {usd(c.missingFeesUsd)} of pool fees excluded for missing depth
-        </span>
-      )}
-      {Boolean(c.carriedMinutes) && (
-        <span className="sim-warning">
-          Carried prices · {duration(c.carriedMinutes ?? 0)}
-        </span>
-      )}
-      {c.estimatedPriceMinutes > 0 && (
-        <span>
-          Reserve price estimates · {duration(c.estimatedPriceMinutes)}
+          {usdAmount(c.missingFeesUsd)} of pool fees excluded for missing depth
         </span>
       )}
       {c.hourlyFeeMinutes > 0 && (
@@ -223,6 +214,7 @@ export function ReplayResults({
           <strong>{rangePercent(r.inRange)}</strong>
         </div>
       </div>
+      <ReplayCoverage result={r} snapshot={snapshot} />
       {Number.isFinite(r.maxDrawdown) && (
         <ReplayRisk
           baseSymbol={data.baseToken.symbol}
@@ -255,13 +247,13 @@ export function ReplayResults({
       </div>
       <div className="replay-totals">
         <span>
-          Final LP value <b>{usd(r.finalValue)}</b>
+          Final LP value <b>{usdAmount(r.finalValue)}</b>
         </span>
         <span>
-          Hold value <b>{usd(r.holdValue)}</b>
+          Hold value <b>{usdAmount(r.holdValue)}</b>
         </span>
         <span>
-          Deposit <b>{usd(r.capital)}</b>
+          Deposit <b>{usdAmount(r.capital)}</b>
         </span>
       </div>
       <PositionDetails data={data} result={r} />
@@ -274,7 +266,12 @@ export function ReplayResults({
         />
       )}
       <Evidence result={r} />
-      <EntryWindows result={r} snapshot={snapshot} />
+      <EntryWindows
+        baseSymbol={data.baseToken.symbol}
+        quoteSymbol={data.quoteToken.symbol}
+        result={r}
+        snapshot={snapshot}
+      />
       {!(hidden || updating) && (
         <ReplaySources data={data} result={r} snapshot={snapshot} />
       )}

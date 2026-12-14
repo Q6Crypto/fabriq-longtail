@@ -10,7 +10,8 @@ export function hasClickhouse() {
 
 export async function query<T>(
   sql: string,
-  params: Record<string, string> = {}
+  params: Record<string, string> = {},
+  timeoutMs = 18_000
 ): Promise<T[]> {
   const url = new URL(setting("URL") ?? "");
   if (!readQuery.test(sql)) {
@@ -38,7 +39,7 @@ export async function query<T>(
       "X-ClickHouse-Key": setting("PASSWORD") ?? "",
     },
     body: sql,
-    signal: AbortSignal.timeout(18_000),
+    signal: AbortSignal.timeout(timeoutMs),
     redirect: "error",
   });
   if (!response.ok) {

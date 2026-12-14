@@ -11,9 +11,27 @@ import { checkExample, defaults, recalculate } from "../app/example/day";
 import { rangeRanks } from "./day-book";
 import { dayVolume } from "./day-volume";
 import { checkWindow } from "./replay-sources";
-import { volumeOpportunity, volumeResult } from "./volume-replay";
+import {
+  sampledLpPercent,
+  volumeOpportunity,
+  volumeResult,
+} from "./volume-replay";
 
 const minute = 60_000;
+
+test("only a consistent historical Orca protocol rate sets the scenario default", () => {
+  const { snapshot } = fixture();
+  for (const point of snapshot.samples) {
+    point.protocolFeeRate = 1300;
+  }
+  equal(sampledLpPercent(snapshot), undefined);
+  snapshot.market.dex = "orca_whirlpool";
+  equal(sampledLpPercent(snapshot), 87);
+  snapshot.samples[1].protocolFeeRate = 1100;
+  equal(sampledLpPercent(snapshot), undefined);
+  snapshot.samples[1].protocolFeeRate = undefined;
+  equal(sampledLpPercent(snapshot), undefined);
+});
 const start = Date.UTC(2026, 11, 12);
 const market = {
   address: "pool",
@@ -137,11 +155,18 @@ test("traded candle ranks, quote-aware volume and a holding reversal reproduce o
       }
     );
   const wide = testRange("Balanced", 1);
+  equal(testRange("Balanced", 0.87)?.fees.toFixed(2), "8.10");
   const tight = testRange("Aggressive", 0.5);
   ok(wide && tight && tight.independentExit);
   equal(wide.fees.toFixed(2), "9.31");
   equal(wide.vsHold.toFixed(2), "6.55");
   equal(tight.vsHold.toFixed(2), "-0.65");
   ok(tight.required > 0.59 && tight.required < 0.591);
+  const mixed = testRange("Aggressive", 0.57);
+  ok(mixed);
+  equal(mixed.feesOnly.toFixed(2), "0.14");
+  equal(mixed.vsHold.toFixed(2), "-0.15");
+  equal(mixed.priceEffect.toFixed(2), "-0.29");
+  equal(Math.ceil(mixed.feesRequired * 1000) / 10, 55.1);
   ok(profiles.Aggressive.finalValue > profiles.Aggressive.holdValue);
 });

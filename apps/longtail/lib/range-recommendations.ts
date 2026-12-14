@@ -15,6 +15,7 @@ export type Profile = (typeof profiles)[number];
 const minimumBars = 12;
 type Band = { low: string; high: string; width: number };
 export type Recommendations = {
+  stress?: { worst: number; drops: number[] };
   closeDrawdown: number;
   interval: ChartInterval;
   windowMinutes: number;
@@ -24,6 +25,33 @@ export type Recommendations = {
   count: number;
   source: PoolCandles["source"];
 };
+
+// 31 complete daily closes yield 30 non-overlapping one-day returns.
+// A missing trade must never become a zero-loss observation.
+export function dailyStress(
+  page: PoolCandles,
+  market: { address: string; base: string },
+  entry: number
+) {
+  if (
+    page.pool !== market.address ||
+    page.base !== market.base ||
+    page.interval !== "1d" ||
+    page.source !== "CoinGecko"
+  ) {
+    return;
+  }
+  const cutoff = recommendationCutoff(entry, "1d");
+  const day = intervalMs["1d"];
+  const bars = tradedBars(page.bars, cutoff, day, 31 * day);
+  if (bars.length !== 31 || page.fetchedAt < cutoff) {
+    return;
+  }
+  const drops = bars
+    .slice(1)
+    .map((bar, index) => Math.max(0, 1 - bar.close / bars[index].close));
+  return { worst: Math.max(...drops), drops };
+}
 
 // Keep the entire observation window in one page, with enough closes for
 // the short presets and no dependency on the user's visible chart interval.

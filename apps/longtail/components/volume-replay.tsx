@@ -1,7 +1,7 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { useState } from "react";
-import { feeRate, tone, usd } from "../lib/data";
+import { feeRate, tone, usd, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Reference } from "../lib/replay-sources";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
@@ -16,15 +16,16 @@ type Props = {
 
 function threshold(required: number) {
   if (required > 1) {
-    return "Even all gross fees would fall short of holding.";
+    return "unreachable";
   }
   if (required === 0) {
-    return "No fees needed to match holding.";
+    return "0%";
   }
-  return `LPs need to keep at least ${(Math.ceil(required * 1000) / 10).toFixed(1)}% of gross fees to match holding.`;
+  return `${(Math.ceil(required * 1000) / 10).toFixed(1)}%`;
 }
 export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
-  const [percent, change] = useState(100);
+  const [custom, change] = useState<number>();
+  const percent = custom ?? opportunity.lpPercent ?? 100;
   const estimate = volumeResult(result, snapshot, opportunity, {
     retention: percent / 100,
     exit,
@@ -35,6 +36,7 @@ export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
   const { source, volume, rate, interval, traded, total, omittedMinutes } =
     opportunity;
   const reversed = (result.finalValue - result.holdValue) * estimate.vsHold < 0;
+  const observed = opportunity.lpPercent;
   return (
     <section aria-label={`${source} volume scenario`} className="volume-replay">
       <div className="volume-head">
@@ -43,7 +45,11 @@ export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
           {usd(volume, true)} traded · {feeRate(rate)} fee tier
         </span>
       </div>
-      <p>What if fees followed candle volume? {threshold(estimate.required)}</p>
+      <p>
+        What share of gross fees would LPs need to keep to match holding?
+        {omittedMinutes > 0 &&
+          ` Excludes fees from ${omittedMinutes} minutes in partial candles.`}
+      </p>
       <div className="volume-scenario">
         <label>
           Share kept by LPs <strong>{percent}%</strong>
@@ -53,7 +59,9 @@ export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
             max={100}
             min={0}
             onChange={(event) => change(event.currentTarget.valueAsNumber)}
-            step={1}
+            step={
+              observed !== undefined && !Number.isInteger(observed) ? 0.01 : 1
+            }
             type="range"
             value={percent}
           />
@@ -72,9 +80,48 @@ export function VolumeReplay({ result, snapshot, opportunity, exit }: Props) {
           </span>
         </div>
       </div>
+      <p className="volume-match">
+        {observed === undefined ? (
+          "Protocol share unknown. 100% assumes no protocol cut."
+        ) : (
+          <>
+            Orca samples · <b>{observed}% to LPs</b>{" "}
+            {custom !== undefined && custom !== observed && (
+              <button onClick={() => change(undefined)} type="button">
+                Restore {observed}%
+              </button>
+            )}{" "}
+            ·
+          </>
+        )}{" "}
+        Your fees at {percent}% · {usdAmount(estimate.fees)} modeled vs.{" "}
+        {usdAmount(result.fees)} indexed estimate.
+      </p>
+      <div className="volume-effects">
+        <div>
+          <span>Change fees only</span>
+          <b className={tone(estimate.feesOnly)}>
+            {money(estimate.feesOnly)} vs. holding
+          </b>
+          <span>Break-even share · {threshold(estimate.feesRequired)}</span>
+        </div>
+        {estimate.independentExit === true && (
+          <div>
+            <span>Also use {source}’s exit price</span>
+            <b className={tone(estimate.vsHold)}>
+              {money(estimate.vsHold)} vs. holding
+            </b>
+            <span>Break-even share · {threshold(estimate.required)}</span>
+          </div>
+        )}
+      </div>
       {reversed === true && (
         <p className="sim-warning">
-          This assumption reverses the comparison with holding.
+          {estimate.feesOnly * estimate.vsHold < 0
+            ? "The exit price flips the result."
+            : "The fee assumption flips the result."}{" "}
+          {estimate.independentExit === true &&
+            `The price change contributes ${money(estimate.priceEffect)} vs. holding.`}
         </p>
       )}
       <details>

@@ -1,6 +1,7 @@
 import { type Pool, supportsRanges } from "@fabriq/longtail-contracts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  dailyStress,
   type Recommendations,
   recommendationCutoff,
   recommendationWindow,
@@ -9,6 +10,43 @@ import {
 import { getHistory } from "./use-pool-chart";
 
 type Result = Recommendations | "insufficient" | "unavailable";
+
+function useDailyLosses(address: string, base: string, entry?: number) {
+  const before =
+    entry === undefined ? undefined : recommendationCutoff(entry, "1d");
+  const key = `${address}/${base}/${before}`;
+  const [history, save] = useState<{
+    key: string;
+    stress: Recommendations["stress"];
+  }>();
+  useEffect(() => {
+    if (before === undefined || history?.key === key) {
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      const page = await getHistory(
+        address,
+        "1d",
+        controller.signal,
+        before
+      ).catch(() => null);
+      if (!controller.signal.aborted) {
+        save({
+          key,
+          stress: page
+            ? dailyStress(page, { address, base }, before)
+            : undefined,
+        });
+      }
+    }, 300);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [key, before, address, base, history?.key]);
+  return history?.key === key ? history.stress : undefined;
+}
 
 function remember(
   cache: Map<string, Recommendations>,
@@ -91,11 +129,20 @@ export function useRangeRecommendations(
     };
   }, [address, base, dex, binStep, before, windowMinutes, key, response?.key]);
   const result = response?.key === key ? response.result : undefined;
+  const stress = useDailyLosses(address, base, before);
+  const book = useMemo(() => {
+    if (typeof result !== "object") {
+      return;
+    }
+    return stress && result.source === "CoinGecko"
+      ? { ...result, stress }
+      : result;
+  }, [result, stress]);
   function retry() {
     setResponse(undefined);
   }
   return {
-    book: typeof result === "object" ? result : undefined,
+    book,
     status:
       typeof result === "object"
         ? "ready"

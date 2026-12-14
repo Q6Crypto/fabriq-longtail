@@ -17,6 +17,7 @@ import {
 // Store aggregate fee opportunity by sampled active depth. No pool OHLCV
 // array is required to change the capital or retention assumption offline.
 export type Opportunity = {
+  lpPercent?: number;
   grossBySample: readonly number[];
   volume: number;
   rate: number;
@@ -26,6 +27,21 @@ export type Opportunity = {
   total: number;
   omittedMinutes: number;
 };
+
+export function sampledLpPercent(snapshot: ReplaySnapshot) {
+  const first = snapshot.samples[0]?.protocolFeeRate;
+  if (
+    snapshot.market.dex !== "orca_whirlpool" ||
+    first === undefined ||
+    !Number.isInteger(first) ||
+    first < 0 ||
+    first > 10_000 ||
+    !snapshot.samples.every((s) => s.protocolFeeRate === first)
+  ) {
+    return;
+  }
+  return (10_000 - first) / 100;
+}
 function opportunitiesByDepth(
   page: PoolCandles,
   snapshot: ReplaySnapshot,
@@ -119,6 +135,7 @@ export function volumeOpportunity(
   }
   return {
     grossBySample,
+    lpPercent: sampledLpPercent(snapshot),
     volume: audit.volume,
     rate: audit.fees.feeBps,
     interval: page.interval,
@@ -176,11 +193,16 @@ export function volumeResult(
   const fees = grossShare * retention;
   const mark = alternateMark(r, exit);
   const netBefore = (mark?.net ?? r.pnl) - r.fees;
-  const vsBefore = (mark?.versusHolding ?? r.finalValue - r.holdValue) - r.fees;
+  const indexed = r.finalValue - r.holdValue;
+  const feesOnly = indexed - r.fees;
+  const vsBefore = (mark?.versusHolding ?? indexed) - r.fees;
   return {
     fees,
     net: netBefore + fees,
     vsHold: vsBefore + fees,
+    feesOnly: feesOnly + fees,
+    priceEffect: vsBefore - feesOnly,
+    feesRequired: feesOnly >= 0 ? 0 : -feesOnly / grossShare,
     independentExit: !!mark,
     required: vsBefore >= 0 ? 0 : -vsBefore / grossShare,
   };

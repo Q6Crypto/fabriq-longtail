@@ -7,9 +7,23 @@ import {
 } from "@fabriq/longtail-contracts";
 import { type FormValues, roundTripCost, splitLookback } from "./simulation";
 
+const costTolerance = 1e-9;
+
+// Trim floating-point noise from the derived total only in share URLs.
+function sharedCost(value: number, capital: number) {
+  const shorter = Number(value.toPrecision(15));
+  const tolerance = Math.min(costTolerance, Number.EPSILON * value);
+  return shorter <= capital && Math.abs(shorter - value) <= tolerance
+    ? String(shorter)
+    : String(value);
+}
+
 export function setupPath(result: SimulationResult, fields: FormValues) {
   const params = new URLSearchParams(simulationQuery(result));
   params.delete("pool");
+  if (result.costUsd !== undefined) {
+    params.set("costUsd", sharedCost(result.costUsd, result.capital));
+  }
   if (result.costUsd && roundTripCost(fields) === result.costUsd) {
     params.set("fixed", String(Number(fields.overhead || 0)));
     params.set("bps", String(Number(fields.swapBps || 0)));
@@ -38,7 +52,10 @@ export function readSetup(
     lookback: splitLookback(order.minutes),
   };
   const cost = roundTripCost(fields);
-  if (cost === undefined || Math.abs(cost - (order.costUsd ?? 0)) > 1e-9) {
+  if (
+    cost === undefined ||
+    Math.abs(cost - (order.costUsd ?? 0)) > costTolerance
+  ) {
     return;
   }
   return { fields, end: order.end };

@@ -71,9 +71,9 @@
 }
 .outcome-columns small {
   font-size: 11px;
-  margin-left: 8px;
   color: var(--muted);
-  display: inline-block;
+  display: block;
+  margin-top: 2px;
 }
 button.outcome-columns {
   font-family: inherit;
@@ -97,12 +97,6 @@ button.outcome-columns[aria-pressed="true"] b {
   margin-top: 9px;
   line-height: 1.5;
 }
-@media (max-width: 1040px) {
-  .outcome-columns small {
-    display: block;
-    margin: 2px 0 0;
-  }
-}
 @media (max-width: 760px) {
   .risk-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -121,7 +115,13 @@ button.outcome-columns[aria-pressed="true"] b {
   .outcome-columns span:first-child {
     grid-column: 1 / -1;
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
+    gap: 4px;
+    align-items: baseline;
+  }
+  .outcome-columns small {
+    margin-top: 0;
   }
   .outcome-columns span[data-label]::before {
     content: attr(data-label);

@@ -13,11 +13,16 @@ import {
 
 // Deliberately independent of the worker entry point, database and RPC clients.
 const pool = "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW";
+const binPool = "HbjYfcWZBjCBYTJpZkLGxqArVmZVu3mQcRudb6Wg1sVh";
 const base = "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn";
 const quote = "So11111111111111111111111111111111111111112";
 type Evidence = Awaited<ReturnType<typeof createReplayEvidence>>;
 
-async function readWindow(file: Bun.BunFile, minutes: number) {
+async function readWindow(
+  file: Bun.BunFile,
+  minutes: number,
+  expectedPool = pool
+) {
   if (!(await file.exists()) || file.size > 2 * 1024 * 1024) {
     throw new Error("Missing or oversized replay file.");
   }
@@ -25,7 +30,7 @@ async function readWindow(file: Bun.BunFile, minutes: number) {
   await verifyReplayEvidence(evidence);
   const { input, snapshot, baseMint, quoteMint } = evidence.payload;
   if (
-    input.pool !== pool ||
+    input.pool !== expectedPool ||
     input.minutes !== minutes ||
     baseMint !== base ||
     quoteMint !== quote
@@ -49,7 +54,15 @@ async function frozenWindows(root: string) {
     ? publicHour
     : Bun.file(join(root, "apps/longtail/docs/example-replay.json"));
   const day = Bun.file(join(root, "apps/longtail/public/pump-day.json"));
-  return Promise.all([readWindow(hour, 60), readWindow(day, 1440)]);
+  const publicBins = Bun.file(join(root, "docs/dlmm-replay.json"));
+  const bins = (await publicBins.exists())
+    ? publicBins
+    : Bun.file(join(root, "apps/longtail/docs/dlmm-replay.json"));
+  return Promise.all([
+    readWindow(hour, 60),
+    readWindow(day, 1440),
+    readWindow(bins, 15, binPool),
+  ]);
 }
 
 function json(body: unknown, status = 200) {
@@ -70,14 +83,15 @@ function simulate(params: URLSearchParams, windows: Window[]) {
       400
     );
   }
-  if (input.pool !== pool) {
+  if (input.pool !== pool && input.pool !== binPool) {
     return json(
-      { error: "Only the frozen PUMP/SOL pool is available offline." },
+      { error: "Only the saved PUMP/SOL pools are available offline." },
       404
     );
   }
   const selected = windows.find(
-    ({ snapshot }) =>
+    ({ snapshot, input: captured }) =>
+      captured.pool === input.pool &&
       snapshot.end - snapshot.start === input.minutes * 60_000 &&
       (input.end === undefined || input.end === snapshot.end)
   );
@@ -85,7 +99,7 @@ function simulate(params: URLSearchParams, windows: Window[]) {
     return json(
       {
         error:
-          "Use one of the two recorded windows in /v1/example. Peer comparisons need the live API.",
+          "Use a recorded pool and window from /v1/example. Peer comparisons need the live API.",
       },
       422
     );
@@ -124,12 +138,12 @@ export async function offlineHandler(root = join(import.meta.dir, "../../..")) {
       return json({
         mode: "offline",
         pair: "PUMP/SOL",
-        pool,
         usage:
-          "Open either URL. Edit capital, costUsd, low or high in USD. Append &replay=1 to include the historical input rows. Each duration has one fixed UTC close.",
+          "Choose a replay URL. Edit capital, costUsd, low or high in USD. Append &replay=1 to include the historical input rows. Each duration has one fixed UTC close.",
         evidenceCaveat,
         examples: windows.map(({ input, snapshot, sha256, path }) => ({
           input,
+          venue: snapshot.market.dex,
           startUtc: new Date(snapshot.start).toISOString(),
           endUtc: new Date(snapshot.end).toISOString(),
           sha256,
@@ -160,7 +174,7 @@ if (import.meta.main) {
     }
   } catch {
     console.error(
-      "Could not start the offline API. Check the two verified replay files and port 3042."
+      "Could not start the offline API. Check the verified replay files and port 3042."
     );
     process.exitCode = 1;
   }

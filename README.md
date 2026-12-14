@@ -2,7 +2,9 @@
 
 **Would the fees have paid for the risk?** Longtail lets Solana liquidity providers compare ranges and pools against simply holding the same tokens. Try the decision with a historical deposit, then track a paper position without connecting a wallet.
 
-[Try the interactive example](https://longtail.fabriq.trade/example) · [Open Discovery](https://longtail.fabriq.trade) · [Load this setup with fresh data](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW?minutes=1440&capital=1000&end=1797278400000&costUsd=1.6500000000000001&low=0.00236513954&high=0.00249736032&fixed=0.05&bps=16)
+In the PUMP/SOL example a $1,000 LP **lost $12.50 and still beat holding by $5.55**. None of four shorter entries beat holding by more than one basis point. The difference between those results is the decision this tool helps you investigate.
+
+[Try the interactive example](https://longtail.fabriq.trade/example) · [Open Discovery](https://longtail.fabriq.trade) · [Load this setup with fresh data](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW?minutes=1440&capital=1000&end=1797278400000&costUsd=1.65&low=0.00236513954&high=0.00249736032&fixed=0.05&bps=16)
 
 ![The 24-hour interactive PUMP/SOL example with editable costs and range outcomes](docs/example.png)
 
@@ -26,25 +28,34 @@ bun run check-types
 bun run test
 bun run verify-replay apps/longtail/public/pump-day.json
 bun run verify-replay docs/example-replay.json
+bun run verify-replay docs/dlmm-replay.json
 ```
 
-To try the backend offline, run `bun run dev:replay`. Open [the local replay index](http://127.0.0.1:3042/v1/example) and follow either simulation URL. Change `capital` or the range in the query to rerun the shared pricing engine on the saved day or hour. Check [health](http://127.0.0.1:3042/health) to identify this mode. It serves only those two captured windows. Discovery and live feeds still use the hosted API.
+To try the backend offline, run `bun run dev:replay`. Open [the local replay index](http://127.0.0.1:3042/v1/example) and choose any simulation URL. Change `capital` or the range in the query to rerun the shared pricing engine on the saved Orca day, Orca hour or Meteora quarter hour. Check [health](http://127.0.0.1:3042/health) to identify this mode. It serves only those three captured windows. Discovery and live feeds still use the hosted API.
 
-For an optional online check, run `bun run verify-ranges`. Two read-only calls to the hosted candles endpoint reproduce the pre-entry sample digest, range choices, drawdown and the replay day’s volume estimates. A later provider correction can change this check. The two offline replay files stay fixed.
+For an optional online check, run `bun run verify-ranges`. Three read-only calls to the hosted candles endpoint reproduce the pre-entry sample digest, range choices, drawdown, 30 prior daily returns and the replay day’s volume estimates. A later provider correction can change this check. The three offline replay files stay fixed.
 
 ## One decision in three minutes
 
-1. **Start with a real pool.** [Open the saved PUMP/SOL replay](https://longtail.fabriq.trade/example) on Orca. The fixed window runs from 13 December at 20:00 UTC to 14 December 2026 at 20:00 UTC. It uses 285 traded CoinGecko candles from the previous day and 100 historical account samples. Among the 1,440 minutes, 483 carried the last mark and 57 used estimated prices. The example verifies its saved file locally without consuming provider credits.
-2. **Follow the money.** Balanced earned $8.18 in estimated fees. After $0.99 of impermanent loss and $1.65 in assumed costs it beat holding by **$5.55**. The overall position still lost $12.50 as its tokens fell. Figures are independently rounded.
-3. **Find the tipping point.** Switch to Aggressive. The orange sections of the price chart show why it only stayed in range for 29.7% of the day. Indexed fees of $6.10 put it $2.16 ahead of holding. Under **CoinGecko volume scenario**, reduce the share kept by LPs to 50%. Now it trails by $0.65. Try the $25 loss budget with SOL flat and again with SOL down 10%. Actual losses can be larger.
-4. **Compare venues.** [Open the live setup](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW?minutes=1440&capital=1000&end=1797278400000&costUsd=1.6500000000000001&low=0.00236513954&high=0.00249736032&fixed=0.05&bps=16) and choose **Run simulation**. Check the violet USD limits as SOL moves. Sort Same pair by drawdown, then select CoinGecko for an independent shortlist. Explore the price checks, volume estimates and sampled Solana slots. Current rankings and updated fee rollups can change live results.
-5. **Follow a position.** Supply an active Orca position address or position NFT mint under **Import an Orca range** after a backtest or in Paper trading. This optional read-only lookup copies the native range. You can also use the presets, open a paper position and close it from [Portfolio](https://longtail.fabriq.trade/portfolio). No signature is required.
+1. **Would you have been better off holding?** [Open the saved PUMP/SOL replay](https://longtail.fabriq.trade/example). Leave Balanced selected. It earned $8.18 in fees, lost $0.99 to impermanent loss and paid $1.65 in assumed costs. After independent rounding it beat holding by $5.55, even though the position lost $12.50.
+2. **Would a tighter range have helped?** Choose Aggressive. Orange marks time outside the range. It stayed active only 29.7% of the day versus 87.1% for Balanced. Its estimated $6.10 of fees put it $2.16 ahead of holding.
+3. **What changes that answer?** In the CoinGecko volume scenario, lower the LP share from 87% to 57%. Changing fees alone leaves Aggressive $0.14 ahead. Using the CoinGecko exit price too puts it $0.15 behind. The margin depends on both assumptions.
+
+The fixed window runs from 13 Dec at 20:00 UTC to 14 Dec 2026 at 20:00 UTC. It uses 100 historical pool snapshots. Of 1,440 minutes, 483 carried the last mark and 57 used reserve estimates. The saved example runs locally without consuming provider credits.
+
+### Explore further
+
+- Open the live setup above and run a simulation. Compare same-pair venues by drawdown, select **Before entry** to see historical activity or choose **CoinGecko** for an independent shortlist.
+- **Size by loss budget** repeats the biggest drop in pre-entry closes. Where 31 consecutive traded daily closes are available, test the worst of 30 completed UTC days (15.20% in this example) or enter a custom drop. The count shows how often the daily loss met or exceeded the selected value. A daily return and an intraday peak-to-trough drawdown measure different risks. Deposits assume no earned fees and fixed plus proportional costs. Actual losses can exceed the budget.
+- In Paper trading, copy a real Orca range or use a preset. Open a paper position and follow it in [Portfolio](https://longtail.fabriq.trade/portfolio).
 
 ![Results include fees, impermanent loss, net return, downside and the three range outcomes](docs/outcome.png)
 
 ## How CoinGecko API is used
 
 ![A PUMP/SOL backtest showing the effective USD bounds moving with SOL](docs/pool.png)
+
+**Orca fee reconciliation.** For the saved day, the [Whirlpool protocol fee rate](https://github.com/orca-so/whirlpools/blob/main/programs/whirlpool/src/state/whirlpool.rs) was 1,300 out of 10,000 at both sampled endpoints. With 87% kept by LPs, CoinGecko volume implies $8.10 of Balanced fees versus the indexed estimate of $8.18. Live Orca replays use a consistent sampled protocol cut when available. Other cases start at a labeled 100% gross scenario. The indexed figure already excludes protocol fees.
 
 **A second way to estimate P&L.** The volume scenario replaces indexed fees with an independent calculation. Each complete candle contributes its USD volume times the stated fee tier, its estimated fraction in range and the simulated position's share of the latest active depth available at candle open. We convert highs and lows with the opening quote price, assume uniform log-price movement and let you adjust how much of the gross fee goes to LPs. The break-even percentage is the LP retention needed to match holding. It is a scenario, not an observed pool setting. The headline retains indexed LP fees.
 
@@ -76,10 +87,14 @@ A second [one-hour fixture](docs/example-replay.json) tests an economically marg
 
 ## Reading the estimates
 
+**An independent on-chain fee check.** The [raw account captures](docs/orca-growth.json) cover a real position between [slot 481522403](https://explorer.solana.com/block/481522403) and [slot 481534296](https://explorer.solana.com/block/481534296). Over those 43 minutes the position remained unchanged. The [test](apps/longtail-worker/src/orca-growth.test.ts) reconstructs fee growth inside both ticks from the pool and tick arrays. The interval accrued 0.003053342 SOL and 89.753395 PUMP, worth $0.38779 at exit. The minute estimate was $0.38781. This position already counted toward active liquidity. A new position of the same size would have diluted its own share to about $0.38685. This checks one in-range interval. It does not establish general accuracy or a realized withdrawal.
+
+**A different venue and a loss against holding.** The [Meteora DLMM replay](docs/dlmm-replay.json) spans [slot 481438417](https://explorer.solana.com/block/481438417) to [slot 481442626](https://explorer.solana.com/block/481442626). Estimated fees of $0.69 were less than the $2.79 impermanent loss and $2.05 of costs. The position lost $12.17 and trailed holding by $4.15. The [independent bin calculation](apps/longtail/lib/dlmm-reference.test.ts) checks all 16 valuations.
+
 - **Fees** use indexed LP fee flow, estimated time in range and the proposed share of active liquidity. Depth carries forward until the next sample. Verified zero depth earns zero. When depth is unavailable we disclose the TVL fallback or excluded fee flow. Crossings assume uniform movement in log price. Older hourly fees are allocated to minutes by activity. Carried prices and reserve estimates are reported separately.
 - **Net P&L** equals the closing value of both tokens plus estimated fees, minus deposit and round-trip costs. New setups assume half the deposit swaps each way at the pool’s displayed rate, or zero when the rate is unavailable. Enter network fees and unrecovered rent in USD, plus combined swap fees, impact and slippage in basis points of the deposit. We deduct the total once at close. There is no execution quote, compounding, rebalancing or incentive income.
 - **Impermanent loss** is the closing principal less the value of holding the opening balances. Fees to match holding cover that shortfall plus costs, floored at zero. Drawdown uses every minute before chart downsampling. The half-fee and boundary scenarios are sensitivity checks. Boundary P&L holds the quote price fixed and excludes earned fees.
-- **Pool selection** uses today's indexed universe and current 24-hour rankings, even for historical windows. Delisted pools may be missing. This creates selection and survivorship bias. A fixed setup link can re-fetch revised history. Use the saved JSON for an exact replay.
+- **Pool selection** defaults to today's indexed universe and current 24-hour rankings, even for historical windows. **Before entry** ranks same-pair pools by USD swaps in the 24 completed UTC hours ending at or before entry. This includes retained markets outside today's Discovery. Liquidity is the last reserve value recorded in that period. Historical fee tiers are omitted. The tab is unavailable when no prior activity can be retrieved. Delisted pools may be missing. This creates selection and survivorship bias. A fixed setup link can re-fetch revised history. Use the saved JSON for an exact replay.
 - **Entry sensitivity** splits one replay into four equal, consecutive positions using the same native range. Each gets a fresh deposit, its own opening inventory and one round of costs. Up to three trailing minutes are omitted for equal lengths. These are shorter holding periods, not four independent market regimes. The saved Balanced position beat holding over 24 hours, but no six-hour window led by more than one basis point.
 - **Paper positions** live in IndexedDB on this browser. Clearing site data removes them. When the app is open, it catches up from the last checkpoint and settles completed minutes with the same depth-share model. The unsettled interval uses a provisional trailing fee estimate. Closing saves the displayed valuation, including any provisional fees. Paper P&L reserves the configured round-trip costs once, including while open. Older saved positions without costs keep a zero budget.
 

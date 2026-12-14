@@ -20,7 +20,7 @@ import {
   recalculate,
   type Settings,
 } from "../app/example/day";
-import { rangePercent, shortUtcTime, tone, usd } from "../lib/data";
+import { rangePercent, shortUtcTime, tone, usd, usdAmount } from "../lib/data";
 import { dayBook } from "../lib/day-book";
 import { dayVolume } from "../lib/day-volume";
 import { money } from "../lib/pnl-plot";
@@ -32,15 +32,12 @@ import { ExamplePrice } from "./example-price";
 import { PnlChart } from "./pnl-chart";
 import { RangeEvidence } from "./range-evidence";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
+import { ReplayCoverage } from "./replay-coverage";
 import { StressSizing } from "./stress-sizing";
 import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
 const filePath = "/pump-day.json";
-
-function magnitude(amount: number) {
-  return Math.abs(amount) < 0.01 ? "less than $0.01" : usd(Math.abs(amount));
-}
 
 function Readout({
   result,
@@ -73,16 +70,18 @@ function Readout({
           In range<strong>{rangePercent(result.inRange)}</strong>
         </div>
       </div>
+      <ReplayCoverage result={result} snapshot={snapshot} />
       <ExamplePrice result={result} snapshot={snapshot} widest={widest} />
       <PnlChart points={result.pnlSeries} />
       <p className="example-story">
         Holding the same tokens {held < 0 ? "lost" : "gained"}{" "}
-        <b>{magnitude(held)}</b>. After fees and costs, the LP finished{" "}
+        <b>{usdAmount(Math.abs(held))}</b>. After fees and costs, the LP
+        finished{" "}
         {Math.abs(delta) < 1e-9 ? (
           "level with holding"
         ) : (
           <b className={tone(delta)}>
-            {magnitude(delta)} {delta > 0 ? "ahead" : "behind"}
+            {usdAmount(Math.abs(delta))} {delta > 0 ? "ahead" : "behind"}
           </b>
         )}
         .
@@ -186,7 +185,7 @@ function Controls({
         </p>
       ) : (
         <div className="between example-total">
-          Round-trip costs <b>{usd(result.costUsd ?? 0)}</b>
+          Round-trip costs <b>{usdAmount(result.costUsd ?? 0)}</b>
         </div>
       )}
     </section>
@@ -214,10 +213,21 @@ function SnapshotNote({ original: r }: Day) {
           supplied {r.helius.samples} historical pool snapshots.
         </p>
         <p>
-          {r.coverage.carriedMinutes} minutes carried forward the last mark.{" "}
-          {r.coverage.estimatedPriceMinutes} used estimated prices. The checksum
-          and replay confirm arithmetic consistency. They cannot authenticate
-          the data sources.
+          The checksum and replay confirm arithmetic consistency. They cannot
+          authenticate the data sources.
+        </p>
+        <p>
+          <a
+            href="https://github.com/Q6Crypto/fabriq-longtail/blob/main/apps/longtail-worker/src/orca-growth.test.ts"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Check the model against Orca
+          </a>{" "}
+          · One existing position, 19:17–20:00 UTC on 14 Dec. On-chain fee
+          growth was worth $0.38779 at exit. The minute model estimated
+          $0.38781. This fixed check covers one in-range position, separate from
+          your simulated deposit.
         </p>
       </div>
       <a className="outline" download href={filePath}>
@@ -314,8 +324,8 @@ function Explorer({ day }: { day: Day }) {
         <p className="example-insight">
           The tighter Aggressive range stayed active for{" "}
           <b>{rangePercent(tight.inRange)}</b> of the day. It earned{" "}
-          <b>{usd(tight.fees)}</b> in fees compared with{" "}
-          <b>{usd(middle.fees)}</b> for Balanced.
+          <b>{usdAmount(tight.fees)}</b> in fees compared with{" "}
+          <b>{usdAmount(middle.fees)}</b> for Balanced.
         </p>
         <RangeEvidence />
         <VolumeReplay
@@ -327,6 +337,7 @@ function Explorer({ day }: { day: Day }) {
           key={revision}
           opportunity={{
             grossBySample: dayVolume.bands[profile],
+            lpPercent: 87,
             rate: dayVolume.rate,
             interval: "5m",
             source: "CoinGecko",
@@ -338,7 +349,12 @@ function Explorer({ day }: { day: Day }) {
           result={result}
           snapshot={day.snapshot}
         />
-        <EntryWindows result={result} snapshot={day.snapshot} />
+        <EntryWindows
+          baseSymbol="PUMP"
+          quoteSymbol="SOL"
+          result={result}
+          snapshot={day.snapshot}
+        />
       </section>
       <ReplayRisk
         book={dayBook}

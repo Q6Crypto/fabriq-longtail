@@ -38,7 +38,19 @@ const Aggressive = rank(40, 1);
 const Balanced = rank(70, Aggressive.steps + 1);
 const Conservative = rank(90, Balanced.steps + 1);
 export const rangeRanks = { Aggressive, Balanced, Conservative };
+const drops = [
+  0.012_712_906_350_640_374, 0.150_059_269_509_280_28, 0,
+  0.041_495_192_297_830_72, 0.011_124_447_755_253_342, 0.072_813_726_777_848_03,
+  0, 0.080_698_433_086_281_33, 0.033_758_868_432_866_57, 0,
+  0.030_060_680_795_927_164, 0.035_260_872_732_353_565, 0,
+  0.000_062_996_832_835_948_7, 0, 0.017_528_154_631_087_81, 0, 0, 0,
+  0.023_657_594_471_944_043, 0.078_322_700_739_174_02, 0.152_030_712_513_863_35,
+  0.004_296_172_457_121_772, 0, 0.016_395_999_621_334_423, 0, 0,
+  0.053_064_258_884_956_03, 0.010_594_860_882_399_137,
+  0.001_272_536_654_754_685_7,
+];
 export const dayBook: Recommendations = {
+  stress: { worst: Math.max(...drops), drops },
   bands: {
     Conservative: Conservative.band,
     Balanced: Balanced.band,

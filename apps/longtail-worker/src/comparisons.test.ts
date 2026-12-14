@@ -8,7 +8,8 @@ import type {
 } from "@fabriq/longtail-contracts";
 import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
 import { getAddressDecoder } from "@solana/addresses";
-import { comparisonPeer, registerComparison } from "./comparisons";
+import { comparisonPeer, getMarket, registerComparison } from "./comparisons";
+import { priorRanking, rankingTime } from "./pre-entry";
 import { comparisonResponse, simulationResponse } from "./simulation";
 import type { SimulationHistory } from "./simulation-history";
 import { createTopPoolsReader, topPoolsResponse } from "./top-pools";
@@ -23,6 +24,65 @@ const address = (i: number) =>
   getAddressDecoder().decode(new Uint8Array(32).fill(i));
 const base = address(220);
 const quote = address(221);
+
+test("a historical shortlist closes before entry and pins retained peers outside today's Discovery", () => {
+  const selected = pool(51, 600);
+  const other = pool(52, 25);
+  const archived = pool(53, 10);
+  const data = catalog([selected, other]);
+  const pair = getMarket(data, selected.address);
+  if (!pair) {
+    throw new Error("Missing pair");
+  }
+  const window = { minutes: 91, endMs: end, feesAsOfMs: end };
+  const at = rankingTime(window);
+  expect(at).toBe(end - 120 * minute);
+  expect(rankingTime({ ...window, minutes: 60 })).toBe(end - 60 * minute);
+  const row = {
+    address: archived.address,
+    dex: 5,
+    volume: 1400,
+    tvl: 0,
+    binStep: 4,
+  };
+  const ranking = priorRanking(
+    [
+      row,
+      row,
+      { ...row, address: other.address, volume: 100, tvl: 7800 },
+      { ...row, address: selected.address, volume: 0 },
+    ],
+    at,
+    data,
+    pair
+  );
+  expect(
+    ranking.pools.map((p) => [p.address, p.volume, p.tvl, p.feeBps, p.archived])
+  ).toEqual([
+    [archived.address, 1400, null, null, true],
+    [other.address, 100, 7800, null, false],
+  ]);
+  const result = registerComparison(data, selected, window, ranking);
+  expect(result.beforeEntry).toEqual(ranking);
+  expect(result.pairPools?.some((p) => p.address === archived.address)).toBe(
+    false
+  );
+  const prior = comparisonPeer(
+    new URLSearchParams({ run: result.run, pool: archived.address })
+  );
+  expect(prior?.window).toEqual(window);
+  expect(prior?.pair.market).toMatchObject({
+    address: archived.address,
+    dex: "orca_whirlpool",
+    base,
+    quote,
+    binStep: 4,
+  });
+  expect(prior?.pair.quote).toEqual(pair.quote);
+  expect(
+    comparisonPeer(new URLSearchParams({ run: result.run, pool: address(54) }))
+  ).toBeUndefined();
+});
 
 function pool(i: number, volume: number, dex = "orca_whirlpool"): Pool {
   return {

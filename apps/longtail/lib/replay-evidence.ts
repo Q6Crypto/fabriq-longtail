@@ -142,6 +142,7 @@ function exportSnapshot(snapshot: ReplaySnapshot): ReplaySnapshot {
       liquidity: sample.liquidity,
       binValue: sample.binValue,
       binBaseFraction: sample.binBaseFraction,
+      protocolFeeRate: sample.protocolFeeRate,
     })),
   };
 }

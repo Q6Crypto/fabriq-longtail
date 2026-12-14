@@ -2,6 +2,19 @@ import type { Discovery, Pool, Token } from "@fabriq/longtail-contracts";
 export const api =
   process.env.NEXT_PUBLIC_LONGTAIL_API ?? "https://longtail-api.fabriq.trade";
 export const pageSize = 25;
+const currency = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+});
+export function usdAmount(n: number) {
+  if (!Number.isFinite(n)) {
+    return "—";
+  }
+  if (n !== 0 && Math.abs(n) < 0.01) {
+    return n < 0 ? "−<$0.01" : "<$0.01";
+  }
+  return currency.format(n);
+}
 export function rangePercent(fraction: number) {
   if (fraction > 0 && fraction < 0.001) {
     return "<0.1%";

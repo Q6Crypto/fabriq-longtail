@@ -23,6 +23,8 @@ export type AccountSample = {
   liquidity: number | null;
   binValue?: number;
   binBaseFraction?: number;
+  /** Orca protocol share of swap fees in basis points. Absent if unknown. */
+  protocolFeeRate?: number;
 };
 
 type Coverage = Pick<
@@ -58,6 +60,19 @@ export type ReplaySnapshot = Coverage &
 const fields = 6;
 const minute = 60_000;
 
+function checkedProtocolFeeRate(rate?: number, market?: PositionMarket) {
+  if (
+    rate !== undefined &&
+    ((market && market.dex !== "orca_whirlpool") ||
+      !Number.isInteger(rate) ||
+      rate < 0 ||
+      rate > 10_000)
+  ) {
+    throw new Error("Invalid Orca protocol fee rate.");
+  }
+  return rate;
+}
+
 export function encodeMinutes(
   points: SimulationPoint[],
   observations: AccountSample[]
@@ -87,6 +102,7 @@ export function encodeMinutes(
         liquidity: sample.liquidity,
         binValue: sample.binValue,
         binBaseFraction: sample.binBaseFraction,
+        protocolFeeRate: checkedProtocolFeeRate(sample.protocolFeeRate),
       });
     }
   }
@@ -109,6 +125,9 @@ export function decodeMinutes(snapshot: ReplaySnapshot): SimulationPoint[] {
     !(rows[0] > 0 && rows[3] > 0)
   ) {
     throw new Error("Invalid replay snapshot.");
+  }
+  for (const sample of samples) {
+    checkedProtocolFeeRate(sample.protocolFeeRate, snapshot.market);
   }
   const points: SimulationPoint[] = [];
   // Historical samples are always picked from monotonically increasing

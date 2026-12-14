@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { Candle, PoolCandles } from "@fabriq/longtail-contracts";
 import {
   closeDrawdown,
+  dailyStress,
   profiles,
   recommendationCutoff,
   recommendationWindow,
@@ -37,6 +38,25 @@ function page(bars: Candle[]): PoolCandles {
 }
 
 const hour = Array.from({ length: 12 }, (_, i) => candle(i + 1));
+
+test("30-day stress needs 31 traded closes and excludes the UTC day containing entry", () => {
+  const midnight = recommendationCutoff(cutoff, "1d");
+  const bars = Array.from({ length: 32 }, (_, i) =>
+    candle(0, {
+      time: midnight - (31 - i) * 86_400_000,
+      low: 0.01,
+      close: i === 31 ? 0.01 : 1,
+    })
+  );
+  bars[14].close = 0.75;
+  const history: PoolCandles = { ...page(bars), interval: "1d" };
+  const stress = dailyStress(history, pool, cutoff);
+  equal(stress?.drops.length, 30);
+  equal(stress?.worst, 0.25);
+  equal(stress?.drops.filter((n) => n > 0).length, 1);
+  bars[4].volume = 0;
+  equal(dailyStress(history, pool, cutoff), undefined);
+});
 
 test("stress decline compares closes with earlier peaks, not later highs or intrabar wicks", () => {
   equal(

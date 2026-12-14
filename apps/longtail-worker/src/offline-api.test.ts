@@ -14,7 +14,7 @@ type Example = { input: SimulationInput; url: string; sha256: string };
 const { examples }: { examples: Example[] } =
   await request("/v1/example").json();
 
-test("the offline server binds to loopback and both issued URLs reproduce the checked-in PUMP/SOL histories", async () => {
+test("the offline server binds to loopback and all issued URLs reproduce the checked-in PUMP/SOL histories", async () => {
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: handler });
   try {
     const health = await fetch(new URL("/health", server.url));
@@ -22,7 +22,7 @@ test("the offline server binds to loopback and both issued URLs reproduce the ch
     const index = await fetch(new URL("/v1/example", server.url));
     const listing: { examples: Example[] } = await index.json();
     expect(listing.examples.map((row) => row.input.minutes)).toEqual([
-      60, 1440,
+      60, 1440, 15,
     ]);
     for (const { url, input, sha256 } of listing.examples) {
       expect(new URL(url).origin).toBe(server.url.origin);
@@ -78,6 +78,9 @@ test("unsupported windows, bad inputs, external hosts and writes fail locally", 
   expect(run({ costUsd: input.capital + 1 })).toBe(400);
   expect(run({ range: { low: 2, high: 1 } })).toBe(400);
   expect(run({ minutes: 61 })).toBe(422);
+  expect(run({ pool: examples[2].input.pool })).toBe(422);
+  const invalid = simulationQuery({ ...examples[2].input, range: null });
+  expect(request(`/v1/simulation?${invalid}`).status).toBe(422);
   expect(run({ end: Number(input.end) - 60_000 })).toBe(422);
   expect(request(`${url}&pool=${input.pool}`).status).toBe(400);
   expect(request(`${url}&compare=1`).status).toBe(422);

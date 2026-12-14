@@ -148,6 +148,7 @@ test("decodes Q64 price and active liquidity in both directions, reuses the same
     updatedSlot: slot - 8,
     price: 62.5,
     liquidity: 10 ** 10 / 10 ** 7.5,
+    protocolFeeRate: 0,
   });
   const flipped = await history({ ...pool, base: usdc, quote: sol }, 6, 9, {
     slots: [slot],
@@ -155,6 +156,24 @@ test("decodes Q64 price and active liquidity in both directions, reuses the same
   expect(flipped.samples[0].price).toBeCloseTo(1 / 62.5, 10);
   expect(flipped.reads).toBe(0);
   expect(calls.length).toBe(1);
+});
+test("preserves each Whirlpool protocol rate by slot and rejects invalid basis points", async () => {
+  const { history, calls } = mock((_, when) => {
+    const state = whirlpool();
+    state.writeUInt16LE(1600, 45);
+    state.writeUInt16LE([0, 1300, 10_000, 10_001][when - slot], 47);
+    return response(orca, state, when);
+  });
+  const slots = many.slice(0, 4);
+  const direct = await history(pool, 9, 6, { slots });
+  const flipped = await history({ ...pool, base: usdc, quote: sol }, 6, 9, {
+    slots,
+  });
+  expect(direct.status).toBe("partial");
+  for (const { samples } of [direct, flipped]) {
+    expect(samples.map((s) => s.protocolFeeRate)).toEqual([0, 1300, 10_000]);
+  }
+  expect(calls).toHaveLength(slots.length);
 });
 test("caps historical reads at 100 and coalesces concurrent calls", async () => {
   const { history, calls } = mock((_, when) =>
@@ -224,6 +243,7 @@ test("rejects unverified owners, mints, discriminators, truncated data, and futu
 test("decodes Raydium CLMM bigint sqrt price and liquidity", async () => {
   const data = Buffer.alloc(1544);
   data.write("f7ede3f5d7c3de46", 0, "hex");
+  data.writeUInt16LE(1300, 47);
   write(data, 73, sol);
   write(data, 105, usdc);
   data.writeBigUInt64LE(5n, 245);
@@ -235,6 +255,7 @@ test("decodes Raydium CLMM bigint sqrt price and liquidity", async () => {
     slots: [slot],
   });
   expect(result.samples[0].price).toBe(4000);
+  expect(result.samples[0].protocolFeeRate).toBeUndefined();
   expect(result.samples[0].liquidity).toBe((5 * 2 ** 64) / 10 ** 7.5);
 });
 test("Meteora DLMM PRO zero active liquidity is a verified observation, not missing history", async () => {

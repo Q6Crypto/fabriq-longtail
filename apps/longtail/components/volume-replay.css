@@ -9,7 +9,7 @@
 }
 .example-comparison .volume-replay {
   margin-top: 16px;
-  padding-bottom: 0;
+  padding-bottom: 16px;
 }
 .volume-head,
 .volume-scenario,
@@ -68,6 +68,38 @@
 }
 .volume-replay summary:hover {
   color: #ff9362;
+}
+.volume-effects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px 15px;
+  margin: 10px 0;
+}
+.volume-match b {
+  color: #eeeef5;
+}
+.volume-match button {
+  color: #ff945f;
+  font-size: inherit;
+  font-weight: 600;
+  margin-inline: 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.volume-effects > div {
+  padding-left: 12px;
+  border-left: 2px solid #494951;
+}
+.volume-effects > div:last-child {
+  border-color: #a9bded;
+}
+.volume-effects b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+}
+.volume-replay .sim-warning {
+  margin: 8px 0;
 }
 @container (max-width: 355px) {
   .volume-result b {

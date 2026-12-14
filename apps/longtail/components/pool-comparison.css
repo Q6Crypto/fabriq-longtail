@@ -66,6 +66,10 @@
 .peer-scope button[aria-pressed="true"] span {
   color: #ff935e;
 }
+.peer-history-note {
+  line-height: 1.5;
+  max-width: 116ch;
+}
 .peer-source {
   line-height: 1.5;
   max-width: 105ch;
@@ -156,7 +160,11 @@
   background: #ff651e0d;
   box-shadow: inset 3px 0 var(--orange);
 }
-.pool-comparison tr[data-current="false"]:is(:hover, :focus-within) {
+.pool-comparison
+  tr[data-current="false"]:not([data-archived="true"]):is(
+    :hover,
+    :focus-within
+  ) {
   background: var(--raised);
 }
 .pool-comparison tfoot :is(th, td) {
@@ -200,13 +208,20 @@
 .pool-comparison tr:is(:hover, :focus-within) .peer-pair svg {
   color: var(--orange);
 }
-.peer-badge {
-  color: #ff935e;
-  background: #ff651e1c;
+.peer-badge,
+.peer-archived {
   padding: 1px 5px;
   font-size: 10px;
   font-weight: 600;
   border-radius: 4px;
+}
+.peer-badge {
+  color: #ff935e;
+  background: #ff651e1c;
+}
+.peer-archived {
+  color: #c6c7d6;
+  background: #2b2c34;
 }
 .pool-comparison table small {
   font-size: 11px;
@@ -271,6 +286,10 @@
   .peer-scope {
     flex: 1 1 300px;
     max-width: 350px;
+  }
+  .peer-scope[data-count="4"] {
+    flex-basis: 400px;
+    max-width: 460px;
   }
   .peer-scope button {
     flex: 1 0 auto;
@@ -370,7 +389,8 @@
   }
 }
 @container (width < 520px) {
-  .peer-scope {
+  .peer-scope,
+  .peer-scope[data-count="4"] {
     flex-basis: 100%;
     max-width: none;
   }
@@ -384,6 +404,12 @@
   .pool-comparison td.peer-hold {
     grid-column: 9 / -1;
     grid-row: 3;
+  }
+}
+@container (width < 435px) {
+  .peer-scope[data-count="4"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @container (width < 340px) {

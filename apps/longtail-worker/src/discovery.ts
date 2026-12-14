@@ -39,7 +39,7 @@ LEFT JOIN (SELECT id, symbol, name, image_url
 LEFT JOIN (SELECT id, name, symbol, asset_name, asset_symbol, logo_url
            FROM longtail_token_assets FINAL WHERE _deleted = 0) c ON c.id = ids.mint`;
 
-const DEXES: Record<number, string> = {
+export const DEXES: Record<number, string> = {
   1: "meteora_damm_v2",
   2: "meteora_dlmm",
   3: "heaven",

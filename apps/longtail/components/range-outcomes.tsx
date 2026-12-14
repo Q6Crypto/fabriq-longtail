@@ -1,22 +1,17 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { useMemo } from "react";
-import { rangePercent, tone, usd } from "../lib/data";
+import { rangePercent, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { edgeScenario, profileOutcomes } from "../lib/range-outcomes";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
+import { widthAtAnchor } from "../lib/replay-coverage";
 import { matchingPreset } from "../lib/replay-evidence";
 import { duration } from "../lib/simulation";
 import { type SizingProps, StressSizing } from "./stress-sizing";
 import "./range-outcomes.css";
 
 type Props = { result: SimulationResult; snapshot?: ReplaySnapshot };
-function dollars(value: number) {
-  if (value > 0 && value < 0.01) {
-    return "<$0.01";
-  }
-  return value >= 0.01 && value < 1 ? `$${value.toFixed(2)}` : usd(value);
-}
 export function ReplayRisk({
   result: r,
   snapshot,
@@ -44,11 +39,11 @@ export function ReplayRisk({
         <div>
           Max drawdown
           <strong>
-            {(100 * r.maxDrawdown).toFixed(2)}% · {dollars(r.maxDrawdownUsd)}
+            {(100 * r.maxDrawdown).toFixed(2)}% · {usdAmount(r.maxDrawdownUsd)}
           </strong>
         </div>
         <div>
-          Fees to match holding<strong>{dollars(r.breakEvenFees)}</strong>
+          Fees to match holding<strong>{usdAmount(r.breakEvenFees)}</strong>
         </div>
         <div>
           Vs. hold at half fees
@@ -56,7 +51,9 @@ export function ReplayRisk({
         </div>
         <div>
           Round-trip costs
-          <strong>{r.costUsd ? dollars(r.costUsd) : "Excluded · $0"}</strong>
+          <strong>
+            {r.costUsd ? usdAmount(r.costUsd) : "Excluded · $0.00"}
+          </strong>
         </div>
       </div>
       <div className="risk-line">
@@ -66,7 +63,7 @@ export function ReplayRisk({
           ) : (
             <>
               {vsHold > 0 ? "LP beat holding by " : "Holding beat LP by "}
-              <b className={tone(vsHold)}>{dollars(Math.abs(vsHold))}</b>
+              <b className={tone(vsHold)}>{usdAmount(Math.abs(vsHold))}</b>
             </>
           )}
           {r.costUsd
@@ -139,7 +136,7 @@ export function RangeOutcomes({
         </span>
       </div>
       <div className="outcome-columns">
-        <span>Range</span>
+        <span>Width · requested → effective</span>
         <span>In range</span>
         <span>LP fees</span>
         <span>IL</span>
@@ -147,7 +144,7 @@ export function RangeOutcomes({
         <span>Vs. holding</span>
         <span>Net P&amp;L</span>
       </div>
-      {rows.map(({ name, width, result: row }) => {
+      {rows.map(({ name, result: row }) => {
         const active =
           r.range?.low === row.range?.low && r.range?.high === row.range?.high;
         const delta = row.finalValue - row.holdValue;
@@ -162,10 +159,13 @@ export function RangeOutcomes({
           >
             <span>
               <b>{name}</b>
-              <small>{(width * 100).toFixed(2)}% wide</small>
+              <small>
+                {widthAtAnchor(row.range, book.anchor)} →{" "}
+                {widthAtAnchor(row.effectiveRange, book.anchor)}
+              </small>
             </span>
             <span data-label="In range">{rangePercent(row.inRange)}</span>
-            <span data-label="LP fees">{dollars(row.fees)}</span>
+            <span data-label="LP fees">{usdAmount(row.fees)}</span>
             <span className={tone(row.impermanentLoss)} data-label="IL">
               {money(row.impermanentLoss)}
             </span>
@@ -182,8 +182,10 @@ export function RangeOutcomes({
         );
       })}
       <p>
-        Select a range to apply it. Each uses the same deposit and costs. The
-        starting token mix changes, so each row has its own holding benchmark.
+        Select a range to apply it. Requested → effective widths use the same
+        pre-entry close, before and after {r.model === "bins" ? "bin" : "tick"}{" "}
+        rounding. Each row compares the same deposit and costs with holding its
+        own starting tokens.
       </p>
     </div>
   );

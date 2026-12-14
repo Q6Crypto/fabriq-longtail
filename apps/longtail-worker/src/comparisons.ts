@@ -2,6 +2,7 @@ import {
   type ComparisonRun,
   type Discovery,
   type Pool,
+  type PoolRanking,
   rankPools,
   type Token,
   type TokenTopPools,
@@ -32,10 +33,36 @@ type Batch = {
 // replay. Pin the market metadata and UTC window across discovery refreshes.
 const batches = new Map<string, Batch>();
 
+function addHistoricalPeers(
+  peers: Map<string, MarketData>,
+  snapshot: Discovery,
+  market: Pool,
+  beforeEntry?: PoolRanking
+) {
+  const selected = getMarket(snapshot, market.address);
+  if (beforeEntry && selected) {
+    for (const pool of beforeEntry.pools) {
+      if (
+        pool.address !== market.address &&
+        pool.base === market.base &&
+        pool.quote === market.quote &&
+        !peers.has(pool.address)
+      ) {
+        peers.set(pool.address, {
+          base: selected.base,
+          quote: selected.quote,
+          market: { ...pool, fees: null, categories: [] },
+        });
+      }
+    }
+  }
+}
+
 export function registerComparison(
   snapshot: Discovery,
   market: Pool,
-  window: ReplayWindow
+  window: ReplayWindow,
+  beforeEntry?: PoolRanking
 ): ComparisonRun {
   const ranking = rankPools(snapshot, market.base);
   const pairPools = rankPools(snapshot, market.base, market.quote).pools;
@@ -50,6 +77,7 @@ export function registerComparison(
       peers.set(pool.address, pair);
     }
   }
+  addHistoricalPeers(peers, snapshot, market, beforeEntry);
   const now = Date.now();
   for (const [key, batch] of batches) {
     if (batch.expires > now && batches.size < 256) {
@@ -65,7 +93,7 @@ export function registerComparison(
     started: new Set(),
     expires: now + 300_000,
   });
-  return { ...ranking, pairPools, run };
+  return { ...ranking, pairPools, run, beforeEntry };
 }
 
 // Attach at most one provider shortlist to this exact replay. A later

@@ -11,8 +11,10 @@ import {
 } from "../lib/day-book";
 import { dayVolume } from "../lib/day-volume";
 import {
+  dailyStress,
   type Profile,
   profiles,
+  recommendationCutoff,
   recommendRanges,
 } from "../lib/range-recommendations";
 import { checkWindow } from "../lib/replay-sources";
@@ -73,7 +75,21 @@ for (const b of bars) {
 }
 deepStrictEqual(counts, stepCounts);
 deepStrictEqual(drawdowns, blockDrawdowns);
-deepStrictEqual(recommendRanges(pool, page, dayBook.asOf), dayBook);
+const { stress, ...expected } = dayBook;
+deepStrictEqual(recommendRanges(pool, page, dayBook.asOf), expected);
+const daily = new URL(url);
+daily.searchParams.set("interval", "1d");
+daily.searchParams.set(
+  "before",
+  String(recommendationCutoff(dayBook.asOf, "1d"))
+);
+const days = await (
+  await fetch(daily, { signal: AbortSignal.timeout(20_000) })
+).json();
+deepStrictEqual(dailyStress(days, pool, dayBook.asOf), stress);
+console.log(
+  "Verified 30 daily losses from consecutive pre-entry CoinGecko closes."
+);
 
 const day = await checkExample(
   JSON.parse(

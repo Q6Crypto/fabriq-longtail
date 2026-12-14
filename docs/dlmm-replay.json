@@ -1,0 +1,268 @@
+{
+  "sha256": "8c571664ca8cd710e7bad50adb5935fac97e909b420cb1a1e8dc8389fcbb0366",
+  "payload": {
+    "format": "fabriq-longtail-replay-v1",
+    "network": "solana-mainnet-beta",
+    "baseMint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
+    "quoteMint": "So11111111111111111111111111111111111111112",
+    "input": {
+      "pool": "HbjYfcWZBjCBYTJpZkLGxqArVmZVu3mQcRudb6Wg1sVh",
+      "capital": 1000,
+      "costUsd": 2.05,
+      "range": { "low": 0.00248, "high": 0.00252 },
+      "minutes": 15,
+      "end": 1797258480000
+    },
+    "sources": {
+      "candles": "CoinGecko",
+      "minuteMarksAndFees": "Fabriq",
+      "historicalAccounts": "Helius"
+    },
+    "preset": null,
+    "result": {
+      "model": "bins",
+      "start": 1797257580000,
+      "end": 1797258480000,
+      "effectiveRange": {
+        "low": 0.002478796107642865,
+        "high": 0.0025237730549781826
+      },
+      "entry": { "base": 239646.74848005877, "quote": 6.97146864094765 },
+      "exit": { "base": 401014.76822429575, "quote": 0 },
+      "entryPrice": 0.0024986860469717216,
+      "exitPrice": 0.00246671499382498,
+      "entryQuoteUsd": 57.54856459,
+      "exitQuoteUsd": 57.4973868,
+      "poolFees": 22.168446168291855,
+      "fees": 0.6909704445142131,
+      "impermanentLoss": -2.7923151856825825,
+      "holdValue": 991.981456709802,
+      "finalValue": 987.8301119686337,
+      "pnl": -12.169888031366327,
+      "versusHolding": -4.151344741168373,
+      "inRange": 0.6,
+      "maxDrawdown": 0.014218642216437913,
+      "maxDrawdownUsd": 14.24819288963431,
+      "breakEvenFees": 4.842315185682582,
+      "coverage": {
+        "estimatedPriceMinutes": 1,
+        "carriedMinutes": 5,
+        "hourlyFeeMinutes": 0,
+        "tvlFeeShare": 0,
+        "missingFeesUsd": 0
+      },
+      "helius": {
+        "status": "complete",
+        "requested": 16,
+        "samples": 16,
+        "depthSamples": 16,
+        "zeroDepthSamples": 0
+      },
+      "pnlSeries": [
+        { "time": 1797257580000, "pnl": 0 },
+        { "time": 1797257640000, "pnl": 2.078304858267984 },
+        { "time": 1797257700000, "pnl": 2.078304858267984 },
+        { "time": 1797257760000, "pnl": -0.3909124594890727 },
+        { "time": 1797257820000, "pnl": -1.0370638945461224 },
+        { "time": 1797257880000, "pnl": -2.3040007112875855 },
+        { "time": 1797257940000, "pnl": -2.3040007112875855 },
+        { "time": 1797258000000, "pnl": -2.3040007112875855 },
+        { "time": 1797258060000, "pnl": -4.64583572574611 },
+        { "time": 1797258120000, "pnl": -4.64583572574611 },
+        { "time": 1797258180000, "pnl": -8.499069421633521 },
+        { "time": 1797258240000, "pnl": -7.544339119647816 },
+        { "time": 1797258300000, "pnl": -9.0911776422206 },
+        { "time": 1797258360000, "pnl": -9.0911776422206 },
+        { "time": 1797258420000, "pnl": -10.119888031366372 },
+        { "time": 1797258480000, "pnl": -12.169888031366327 }
+      ]
+    },
+    "snapshot": {
+      "version": 1,
+      "start": 1797257580000,
+      "end": 1797258480000,
+      "market": {
+        "dex": "meteora_dlmm",
+        "binStep": 20,
+        "baseDecimals": 6,
+        "quoteDecimals": 9
+      },
+      "requested": 16,
+      "status": "complete",
+      "estimatedPriceMinutes": 1,
+      "hourlyFeeMinutes": 0,
+      "carriedMinutes": 5,
+      "rows": [
+        0.00004341873797849528, 0, 0, 57.54856459, 0, 942803.3286209162, 0, 0,
+        0, 57.66816805, 6.12222243273692e-7, 944530.9865221933, 0, 0, 0, 0, 0,
+        944530.9865221933, 0.0000432455826655026, 0, 0.00004333207383083361,
+        57.66587002, 4.2119878909884605, 944112.3521000352, 0, 0, 0, 57.6185505,
+        4.205493049667039, 942728.5255778112, 0.00004315926413722815, 0, 0,
+        57.62694614, 4.355115332021416, 942221.9670100965, 0, 0, 0, 0, 0,
+        942221.9670100965, 0, 0, 0, 0, 0, 942221.9670100965,
+        0.000043073117901425296, 0, 0, 57.585, 4.292554624533882,
+        940794.7535934129, 0, 0, 0, 0, 0, 940794.7535934129,
+        0.000042901340932332246, 0, 0.00004298714361419691, 57.59159814000001,
+        4.65584329323394, 939879.7083813692, 0, 0, 0, 57.64709258,
+        0.01046231318525162, 940764.4775150463, 0.00004290172678156114, 0, 0,
+        57.557181390000004, 0, 938850.2004465361, 0, 0, 0, 0, 0,
+        938850.2004465361, 0.000042901340932332246, 0, 0, 57.4973868,
+        0.4355516746023408, 938306.5540052782, 0, 0, 0, 0, 0.001437377837284325,
+        938556.1557402976
+      ],
+      "samples": [
+        {
+          "slot": 0,
+          "chainSlot": 481438417,
+          "updatedSlot": 481436078,
+          "price": 0.00004341873797849528,
+          "liquidity": null,
+          "binValue": 42.956084880274084,
+          "binBaseFraction": 0.9999998628366619
+        },
+        {
+          "slot": 1,
+          "chainSlot": 481438698,
+          "updatedSlot": 481438579,
+          "price": 0.00004341873797849528,
+          "liquidity": null,
+          "binValue": 42.95608488028367,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 2,
+          "chainSlot": 481438982,
+          "updatedSlot": 481438579,
+          "price": 0.00004341873797849528,
+          "liquidity": null,
+          "binValue": 42.95608488028367,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 3,
+          "chainSlot": 481439261,
+          "updatedSlot": 481439178,
+          "price": 0.0000432455826655026,
+          "liquidity": null,
+          "binValue": 40.38763768465142,
+          "binBaseFraction": 1.8187870960254717e-7
+        },
+        {
+          "slot": 4,
+          "chainSlot": 481439542,
+          "updatedSlot": 481439403,
+          "price": 0.0000432455826655026,
+          "liquidity": null,
+          "binValue": 40.387637684680016,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 5,
+          "chainSlot": 481439823,
+          "updatedSlot": 481439771,
+          "price": 0.00004315926413722815,
+          "liquidity": null,
+          "binValue": 41.601643161843555,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 6,
+          "chainSlot": 481440104,
+          "updatedSlot": 481439771,
+          "price": 0.00004315926413722815,
+          "liquidity": null,
+          "binValue": 41.601643161843555,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 7,
+          "chainSlot": 481440377,
+          "updatedSlot": 481439771,
+          "price": 0.00004315926413722815,
+          "liquidity": null,
+          "binValue": 41.601643161843555,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 8,
+          "chainSlot": 481440655,
+          "updatedSlot": 481440393,
+          "price": 0.000043073117901425296,
+          "liquidity": null,
+          "binValue": 40.91157212717898,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 9,
+          "chainSlot": 481440937,
+          "updatedSlot": 481440393,
+          "price": 0.000043073117901425296,
+          "liquidity": null,
+          "binValue": 40.91157212717898,
+          "binBaseFraction": 1
+        },
+        {
+          "slot": 10,
+          "chainSlot": 481441218,
+          "updatedSlot": 481441142,
+          "price": 0.000042901340932332246,
+          "liquidity": null,
+          "binValue": 33.18618638164196,
+          "binBaseFraction": 0.1297585420668905
+        },
+        {
+          "slot": 11,
+          "chainSlot": 481441503,
+          "updatedSlot": 481441300,
+          "price": 0.000042901340932332246,
+          "liquidity": null,
+          "binValue": 33.1861863816522,
+          "binBaseFraction": 0.1267513165651901
+        },
+        {
+          "slot": 12,
+          "chainSlot": 481441783,
+          "updatedSlot": 481441517,
+          "price": 0.000042901340932332246,
+          "liquidity": null,
+          "binValue": 33.1861863816522,
+          "binBaseFraction": 0.1267513165651901
+        },
+        {
+          "slot": 13,
+          "chainSlot": 481442067,
+          "updatedSlot": 481441517,
+          "price": 0.000042901340932332246,
+          "liquidity": null,
+          "binValue": 33.1861863816522,
+          "binBaseFraction": 0.1267513165651901
+        },
+        {
+          "slot": 14,
+          "chainSlot": 481442348,
+          "updatedSlot": 481442312,
+          "price": 0.000042901340932332246,
+          "liquidity": null,
+          "binValue": 33.18618638171828,
+          "binBaseFraction": 0.00041764993900926544
+        },
+        {
+          "slot": 15,
+          "chainSlot": 481442626,
+          "updatedSlot": 481442406,
+          "price": 0.000042901340932332246,
+          "liquidity": null,
+          "binValue": 33.18618638216997,
+          "binBaseFraction": 8.895779525792993e-8
+        }
+      ]
+    },
+    "notes": [
+      "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
+      "Rows contain six numbers per minute including the opening mark. Price, low, high, quote USD, pool LP fees USD and TVL USD. Zero prices repeat the last close, zero extremes use the close and zero TVL means unknown.",
+      "Sample slot is the zero-based minute index. chainSlot and updatedSlot, when available, are Solana slots.",
+      "This is a historical estimate. Depth is sampled, partial range crossings are approximated, and TVL may stand in for missing depth. Preset metadata summarizes earlier candles and is not independently verified.",
+      "The checksum detects accidental changes. Anyone can edit and rehash this unsigned file. Replaying the math cannot authenticate the original market data."
+    ]
+  }
+}

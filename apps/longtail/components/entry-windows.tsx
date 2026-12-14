@@ -1,7 +1,7 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { useMemo } from "react";
-import { rangePercent, shortUtcTime, time, tone, usd } from "../lib/data";
+import { rangePercent, shortUtcTime, time, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { duration } from "../lib/simulation";
 import { type Subperiod, subperiods } from "../lib/subperiods";
@@ -18,8 +18,20 @@ function comparison(row: Subperiod) {
   return delta > 0 ? "Ahead" : "Behind";
 }
 
-function EntryCard({ row }: { row: Subperiod }) {
+type Symbols = { baseSymbol?: string; quoteSymbol?: string };
+
+function singleAsset({ entry }: Subperiod, symbols: Symbols) {
+  if (entry.base > 0 && entry.quote === 0) {
+    return symbols.baseSymbol?.trim() || "Base token";
+  }
+  if (entry.quote > 0 && entry.base === 0) {
+    return symbols.quoteSymbol?.trim() || "Quote token";
+  }
+}
+
+function EntryCard({ row, symbols }: { row: Subperiod; symbols: Symbols }) {
   const status = comparison(row);
+  const asset = singleAsset(row, symbols);
   const delta = row.finalValue - row.holdValue;
   const color = status === "Ahead" || status === "Behind" ? tone(delta) : "";
   return (
@@ -53,6 +65,9 @@ function EntryCard({ row }: { row: Subperiod }) {
           </dd>
         </div>
       </dl>
+      {asset !== undefined && (
+        <span className="entry-one-sided">{asset} only at entry</span>
+      )}
     </li>
   );
 }
@@ -81,7 +96,8 @@ function WindowVerdict({ rows }: { rows: Subperiod[] }) {
 export function EntryWindows({
   result,
   snapshot,
-}: {
+  ...symbols
+}: Symbols & {
   result: SimulationResult;
   snapshot?: ReplaySnapshot;
 }) {
@@ -100,12 +116,13 @@ export function EntryWindows({
       <p>
         Four consecutive positions use{" "}
         {result.range ? "the same native price range" : "full-range liquidity"}.{" "}
-        Each runs for {duration(rows[0].minutes)} with {usd(result.capital)} and{" "}
-        {usd(result.costUsd ?? 0)} in round-trip costs.
+        Each runs for {duration(rows[0].minutes)} with{" "}
+        {usdAmount(result.capital)} and {usdAmount(result.costUsd ?? 0)} in
+        round-trip costs.
       </p>
       <ol>
         {rows.map((row) => (
-          <EntryCard key={row.start} row={row} />
+          <EntryCard key={row.start} row={row} symbols={symbols} />
         ))}
       </ol>
       <p>

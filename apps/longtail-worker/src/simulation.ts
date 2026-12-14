@@ -18,6 +18,7 @@ import {
   registerComparison,
 } from "./comparisons";
 import { readHeliusHistory } from "./helius-history";
+import { preEntryRanking } from "./pre-entry";
 import { createReplayQueue, type HistoryRequest } from "./replay-queue";
 import {
   InsufficientHistory,
@@ -123,6 +124,11 @@ async function runSimulation(
       endMs: input.end ?? settled,
       feesAsOfMs: settled,
     };
+    const compare =
+      params.get("compare") === "1" && params.get("replay") === "1";
+    const listing = compare
+      ? preEntryRanking(snapshot, pair, window)
+      : undefined;
     const history = await cachedHistory({ pair, window });
     if (!history) {
       return fail("The replay service is busy. Try again shortly.", 429);
@@ -132,10 +138,9 @@ async function runSimulation(
     if (params.get("replay") === "1") {
       return Response.json({
         ...result,
-        comparison:
-          params.get("compare") === "1"
-            ? registerComparison(snapshot, pair.market, window)
-            : undefined,
+        comparison: compare
+          ? registerComparison(snapshot, pair.market, window, await listing)
+          : undefined,
         snapshot: captureReplay(venue, history),
       });
     }

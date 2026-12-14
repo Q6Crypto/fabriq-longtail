@@ -10,7 +10,15 @@ import {
   rowsFor,
   tabs,
   usd,
+  usdAmount,
 } from "./data";
+
+test("amounts round to cents independently of token price precision", () => {
+  equal(usdAmount(0.512_68), "$0.51");
+  equal(usdAmount(0.448), "$0.45");
+  equal(usdAmount(0.0001), "<$0.01");
+  equal(usdAmount(0), "$0.00");
+});
 
 test("partial time in range stays distinct from all or none", () => {
   equal(rangePercent(1), "100.0%");

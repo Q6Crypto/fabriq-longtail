@@ -7,6 +7,7 @@ import {
 } from "@solana/addresses";
 import { orcaExample } from "../../longtail/lib/orca-example";
 import type { MarketData } from "./comparisons";
+import { createHeliusHistory } from "./helius-history";
 import { decodeOrcaPosition } from "./orca-position";
 
 const owner = address("whirLbMiicVdio4qvUfM5KAg6Ct8VwpYzGff3uctyCc");
@@ -48,17 +49,40 @@ function account(bytes: Buffer) {
   return { owner, data };
 }
 
+// Solana mainnet getMultipleAccounts([pool, position]) at confirmed
+// commitment, base64 dataSlice { offset: 0, length: 216 }. Future reads
+// can have different liquidity or report that the position has closed.
+const capturedContext = { slot: 481_547_184 };
+const capturedWhirlpool = account(
+  Buffer.from(
+    "P5XRDOGAYwkT5EH4ORPKaLBjT7Al/eqohzfoQRDRJV41ezN33e4czf8QABAAQAYUBZqF1j6PJQIAAAAAAAAAAADHFvknIGHj7QQAAAAAAAAAoXwAAEAoVwAAAAAAHxLh1AAAAAAGm4hX/quBhPtof2NGGMA12sQ53BrrO1WYoPAAAAAAAZ+1u17SW3D3Q654wskUF32lQYPjFlNz2gT/dOBWPBoGVbEdbnitYwYAAAAAAAAAAAxF99+NnnKVYoSTP22Yt1cDLoPfhGBPteEX//YdWxL5HNkA",
+    "base64"
+  )
+);
+test("the captured PUMP/SOL Whirlpool retains 87% of swap fees for LPs at slot 481547184", async () => {
+  // Reuse the captured bytes inside a synthetic historical RPC envelope.
+  const read = createHeliusHistory({
+    key: "fixture",
+    send: () =>
+      Promise.resolve(
+        Response.json({
+          result: {
+            context: capturedContext,
+            value: { ...capturedWhirlpool, lastUpdatedAt: capturedContext },
+          },
+        })
+      ),
+  });
+  const history = await read(market.market, 6, 9, {
+    slots: [capturedContext.slot],
+  });
+  expect(history.status).toBe("complete");
+  const rate = history.samples[0].protocolFeeRate;
+  expect(rate).toBe(1300);
+  expect(rate !== undefined && 1 - rate / 10_000).toBe(0.87);
+});
+
 test("the PUMP/SOL example reproduces the public mainnet Whirlpool and position at slot 481547184", async () => {
-  // Solana mainnet getMultipleAccounts([pool, position]) at confirmed
-  // commitment, base64 dataSlice { offset: 0, length: 216 }. Future reads
-  // can have different liquidity or report that the position has closed.
-  const context = { slot: 481_547_184 };
-  const whirlpool = account(
-    Buffer.from(
-      "P5XRDOGAYwkT5EH4ORPKaLBjT7Al/eqohzfoQRDRJV41ezN33e4czf8QABAAQAYUBZqF1j6PJQIAAAAAAAAAAADHFvknIGHj7QQAAAAAAAAAoXwAAEAoVwAAAAAAHxLh1AAAAAAGm4hX/quBhPtof2NGGMA12sQ53BrrO1WYoPAAAAAAAZ+1u17SW3D3Q654wskUF32lQYPjFlNz2gT/dOBWPBoGVbEdbnitYwYAAAAAAAAAAAxF99+NnnKVYoSTP22Yt1cDLoPfhGBPteEX//YdWxL5HNkA",
-      "base64"
-    )
-  );
   const position = account(
     Buffer.from(
       "qryP5HpA99CgiLqrLe0uP/OPax1CHnJdDCxAWO8Yb0V1+iIh9IY5ieuuE5214PimI0j2tWl7VWq0ftof69oC1ZIFpR1tRoNoTYGei2sBAAAAAAAAAAAAALB4AACQfAAA6sWEKtJTSgEAAAAAAAAAAEVVAAAAAAAAGO30U8R5xB8AAAAAAAAAAG18RQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -67,14 +91,14 @@ test("the PUMP/SOL example reproduces the public mainnet Whirlpool and position 
   );
   expect(
     await decodeOrcaPosition(market, orcaExample.position, {
-      context,
-      value: [whirlpool, position, null],
+      context: capturedContext,
+      value: [capturedWhirlpool, position, null],
     })
   ).toEqual(orcaExample);
   expect(
     await decodeOrcaPosition(market, orcaExample.asset, {
-      context,
-      value: [whirlpool, null, position],
+      context: capturedContext,
+      value: [capturedWhirlpool, null, position],
     })
   ).toEqual(orcaExample);
 });

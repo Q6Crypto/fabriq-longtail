@@ -18,6 +18,8 @@ export type AccountSample = {
   /** Active DLMM bin reserves in quote tokens, at this bin's price. */
   binValue?: number;
   binBaseFraction?: number;
+  /** Orca protocol share of swap fees, in raw basis points. */
+  protocolFeeRate?: number;
 };
 export type HeliusHistory = {
   samples: AccountSample[];
@@ -45,7 +47,13 @@ type Layout = {
   name: string | null;
   mints: [number, number];
 } & (
-  | { kind: "sqrt"; capital: number; sqrt: number; scale?: number }
+  | {
+      kind: "sqrt";
+      capital: number;
+      sqrt: number;
+      scale?: number;
+      protocolFeeOffset?: number;
+    }
   | { kind: "vault"; vaults: [number, number] }
   | { kind: "bins" }
   | { kind: "reserve" }
@@ -73,6 +81,9 @@ const layouts: Record<string, Layout> = {
     name: "Whirlpool",
     kind: "sqrt",
     mints: [101, 181],
+    // Orca Whirlpool.protocol_fee_rate follows fee_rate. Its denominator
+    // is 10,000 (programs/whirlpool/src/math/token_math.rs).
+    protocolFeeOffset: 47,
     capital: 49,
     sqrt: 65,
   },
@@ -316,12 +327,21 @@ async function snapshot(ctx: PoolContext, layout: Layout, slot: number) {
   }
   const point = { ...ctx, slot, account, reversed };
   switch (layout.kind) {
-    case "sqrt":
-      return oriented(
+    case "sqrt": {
+      const sample = oriented(
         point,
         (Number(u128(data, layout.sqrt)) / q64) ** 2,
         Number(u128(data, layout.capital)) / (layout.scale ?? 1)
       );
+      if (layout.protocolFeeOffset !== undefined) {
+        const rate = data.readUInt16LE(layout.protocolFeeOffset);
+        if (rate > 10_000) {
+          return null;
+        }
+        sample.protocolFeeRate = rate;
+      }
+      return sample;
+    }
     case "bins":
       return bins(point);
     case "vault":

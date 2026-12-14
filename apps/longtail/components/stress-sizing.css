@@ -52,6 +52,49 @@
   max-width: 78ch;
   margin-block: 12px;
 }
+.stress-drop {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  max-width: 470px;
+}
+.stress-drop label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 86px;
+  align-items: center;
+  gap: 8px;
+  color: #d1d1dd;
+  overflow-wrap: anywhere;
+}
+.stress-drop input {
+  width: 100%;
+  font-size: 16px;
+  color: white;
+  min-height: 38px;
+  background: #101014;
+}
+.stress-drop input[aria-invalid="true"] {
+  border-color: #ffa86c;
+}
+.stress-shortcuts {
+  display: flex;
+  gap: 5px;
+  margin-top: 8px;
+}
+.stress-shortcuts button {
+  flex: 1;
+  text-wrap: balance;
+  font-size: 11px;
+}
+.stress-drop p {
+  margin: 8px 0 12px;
+}
+.stress-frequency {
+  color: #c6c6d4;
+}
+.stress-frequency b {
+  color: #ffb589;
+}
 .stress-moves {
   margin: 0;
   padding: 0;
@@ -70,6 +113,7 @@
   padding: 0;
   margin-bottom: 5px;
 }
+.stress-shortcuts button,
 .stress-moves button,
 .risk-order button {
   border-radius: 6px;
@@ -79,12 +123,14 @@
   color: #e0e0eb;
   background: var(--raised);
 }
+.stress-shortcuts [aria-pressed="true"],
 .stress-moves [aria-pressed="true"],
 .risk-order button:enabled {
   background: #ff690e12;
   border-color: #ff690e55;
   color: #ff995e;
 }
+.stress-shortcuts button:hover,
 .stress-moves button:hover,
 .risk-order button:enabled:hover {
   border-color: var(--orange);

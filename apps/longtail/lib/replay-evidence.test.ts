@@ -1,8 +1,16 @@
-import { deepEqual, equal, match, ok, rejects } from "node:assert/strict";
+import {
+  deepEqual,
+  equal,
+  match,
+  ok,
+  rejects,
+  throws,
+} from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
 import type { PoolChart } from "@fabriq/longtail-contracts";
 import {
+  captureReplay,
   type ReplaySnapshot,
   replay,
   restoreReplay,
@@ -21,6 +29,7 @@ const start = 1_800_000_000_000;
 const hashPattern = /^[0-9a-f]{64}$/;
 const checksumError = /SHA-256/;
 const resultError = /differ/;
+const rateError = /Invalid Orca protocol fee rate/;
 const windowError = /do not match/;
 const book: Recommendations = {
   closeDrawdown: 0.12,
@@ -179,6 +188,7 @@ test("portable replay verifies all balances offline and omits unrelated live dat
   });
   const encoded = JSON.stringify(file);
   ok(!encoded.includes(extra.sessionToken));
+  ok(!encoded.includes("protocolFeeRate"));
   match(file.sha256, hashPattern);
   equal(file.payload.preset?.matchingProfile, "Balanced");
   equal(file.payload.preset?.interval, "1m");
@@ -192,6 +202,44 @@ test("portable replay verifies all balances offline and omits unrelated live dat
   equal(verified.costUsd, 1.25);
   equal(verified.pnl, props.result.pnl);
   deepEqual(verified.pnlSeries, props.result.pnlSeries);
+});
+
+test("Orca protocol rates survive capture, export and offline verification without changing earned fees", async () => {
+  const props = fixture();
+  const { market, data } = restoreReplay(props.snapshot);
+  data.helius.samples[0].protocolFeeRate = 1300;
+  data.helius.samples[1].protocolFeeRate = 0;
+  const snapshot = captureReplay(market, data);
+  const file = await createReplayEvidence({ ...props, snapshot });
+  const parsed = JSON.parse(JSON.stringify(file));
+  const restored = restoreReplay(parsed.payload.snapshot);
+  deepEqual(
+    restored.data.helius.samples.map((s) => s.protocolFeeRate),
+    [1300, 0]
+  );
+  equal((await verifyReplayEvidence(parsed)).fees, props.result.fees);
+});
+
+test("invalid or non-Orca protocol shares fail even with a matching checksum", async () => {
+  const props = fixture();
+  const { market, data } = restoreReplay(props.snapshot);
+  for (const rate of [-1, 1.5, 10_001]) {
+    data.helius.samples[0].protocolFeeRate = rate;
+    throws(() => captureReplay(market, data), rateError);
+    props.snapshot.samples[0].protocolFeeRate = rate;
+    await rejects(
+      verifyReplayEvidence(await createReplayEvidence(props)),
+      rateError
+    );
+  }
+  const other = fixture(true);
+  other.snapshot.samples = [
+    { ...props.snapshot.samples[0], protocolFeeRate: 1300 },
+  ];
+  await rejects(
+    verifyReplayEvidence(await createReplayEvidence(other)),
+    rateError
+  );
 });
 
 test("a checksum alone cannot make altered fee or P&L numbers verify", async () => {

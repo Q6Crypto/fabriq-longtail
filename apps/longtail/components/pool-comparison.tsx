@@ -13,6 +13,7 @@ import {
   type ComparisonKey,
   type ComparisonSort,
   comparisonColumns,
+  initialSort,
   nextSort,
   sortPools,
   vsHolding,
@@ -41,7 +42,7 @@ type SortControls = {
   sortBy: (key: ComparisonKey) => void;
 };
 
-type Scope = "pair" | "all" | "provider";
+type Scope = "pair" | "before" | "all" | "provider";
 const empty: RankedPool[] = [];
 const drawdownHint =
   "Largest drop in position value from a previous peak during the replay. Lower is better.";
@@ -136,23 +137,24 @@ function PoolName({
   pool,
   current,
   rank,
+  historical,
 }: {
   base: string;
   pool: RankedPool;
   current: boolean;
   rank?: number;
+  historical: boolean;
 }) {
   const pair = `${base} / ${pool.quoteSymbol}`;
   const venue = dex(pool.dex);
   const spacing = poolSpacing(pool);
-  const fee = feeRate(pool.feeBps);
   return (
     <div className="peer-identity">
       <span className="peer-rank">{rank ?? "—"}</span>
       <Venue name={pool.dex} />
       <div>
         <div className="peer-pair">
-          {current ? (
+          {current || pool.archived ? (
             <strong>{pair}</strong>
           ) : (
             <Link
@@ -164,10 +166,16 @@ function PoolName({
             </Link>
           )}
           {Boolean(current) && <span className="peer-badge">Current</span>}
+          {pool.archived === true && (
+            <span className="peer-archived" title="Outside today’s Discovery">
+              Archived
+            </span>
+          )}
           <small title={pool.address}>{short(pool.address)}</small>
         </div>
         <small>
-          {venue} · {fee}
+          {venue}
+          {!historical && ` · ${feeRate(pool.feeBps)}`}
           {spacing !== null && (
             <span className="peer-step">
               {" "}
@@ -335,6 +343,86 @@ function ProviderStatus({
   );
 }
 
+function ComparisonScopes({
+  comparison,
+  scope,
+  choose,
+}: {
+  comparison: ComparisonRun;
+  scope: Scope;
+  choose: (value: Scope) => void;
+}) {
+  const { pairPools, beforeEntry, pools } = comparison;
+  if (!(pairPools || beforeEntry)) {
+    return null;
+  }
+  const options: { id: Scope; label: string; count?: number }[] = [];
+  if (pairPools) {
+    options.push({ id: "pair", label: "Same pair", count: pairPools.length });
+  }
+  if (beforeEntry) {
+    options.push({
+      id: "before",
+      label: "Before entry",
+      count: beforeEntry.pools.length,
+    });
+  }
+  options.push(
+    { id: "all", label: "All quotes", count: pools.length },
+    { id: "provider", label: "CoinGecko" }
+  );
+  return (
+    <fieldset
+      aria-label="Comparison scope"
+      className="peer-scope"
+      data-count={options.length}
+    >
+      {options.map(({ id, label, count }) => (
+        <button
+          aria-pressed={scope === id}
+          key={id}
+          onClick={() => choose(id)}
+          type="button"
+        >
+          {label}
+          {count !== undefined && <span>{count}</span>}
+        </button>
+      ))}
+    </fieldset>
+  );
+}
+
+function RankingTime({
+  comparison,
+  scope,
+  provider,
+}: {
+  comparison: ComparisonRun;
+  scope: Scope;
+  provider?: TokenTopPools;
+}) {
+  if (scope === "before" && comparison.beforeEntry) {
+    const { asOf } = comparison.beforeEntry;
+    return (
+      <small title={`${time(asOf - 86_400_000)} – ${time(asOf)}`}>
+        Ranked by USD swap volume · 24 full hours ending {shortUtcTime(asOf)}{" "}
+        UTC
+      </small>
+    );
+  }
+  if (scope === "provider") {
+    return (
+      <small>
+        Ranked by liquidity and 24h volume
+        {provider ? ` · ${shortUtcTime(provider.asOf)} UTC` : ""}
+      </small>
+    );
+  }
+  return (
+    <small>Selected by 24h volume · {shortUtcTime(comparison.asOf)} UTC</small>
+  );
+}
+
 function ComparisonHeading({
   comparison,
   result,
@@ -356,59 +444,48 @@ function ComparisonHeading({
   choose: (value: Scope) => void;
   mixedQuotes: boolean;
 }) {
-  const { pools, pairPools, asOf } = comparison;
+  const historical = scope === "before";
   return (
     <div className="peer-heading">
       <div className="peer-title">
         <h2 aria-live="polite">{title}</h2>
-        {pairPools !== undefined && (
-          <fieldset aria-label="Comparison scope" className="peer-scope">
-            <button
-              aria-pressed={scope === "pair"}
-              onClick={() => choose("pair")}
-              type="button"
-            >
-              Same pair <span>{pairPools.length}</span>
-            </button>
-            <button
-              aria-pressed={scope === "all"}
-              onClick={() => choose("all")}
-              type="button"
-            >
-              All quotes <span>{pools.length}</span>
-            </button>
-            <button
-              aria-pressed={scope === "provider"}
-              onClick={() => choose("provider")}
-              type="button"
-            >
-              CoinGecko
-            </button>
-          </fieldset>
-        )}
+        <ComparisonScopes
+          choose={choose}
+          comparison={comparison}
+          scope={scope}
+        />
       </div>
       <div className="peer-context">
-        {scope === "provider" ? (
-          <small>
-            Ranked by liquidity and 24h volume
-            {provider ? ` · ${shortUtcTime(provider.asOf)} UTC` : ""}
-          </small>
-        ) : (
-          <small>Selected by 24h volume · {shortUtcTime(asOf)} UTC</small>
-        )}
+        <RankingTime
+          comparison={comparison}
+          provider={provider}
+          scope={scope}
+        />
         <small title={`${time(result.start)} – ${time(result.end)}`}>
-          {usd(result.capital)} replay · {duration(result.minutes)} ending{" "}
-          {shortUtcTime(result.end)} UTC
+          {usd(result.capital)} replay · {duration(result.minutes)}{" "}
+          {historical
+            ? `from ${shortUtcTime(result.start)}`
+            : `ending ${shortUtcTime(result.end)}`}{" "}
+          UTC
           {(result.costUsd ?? 0) > 0 && ` · ${usd(result.costUsd)} costs`}
         </small>
       </div>
       {provider !== undefined && (
         <ProviderDetails ranked={ranked} ranking={provider} restore={restore} />
       )}
-      <small>
-        Rankings use today’s pools and activity. Pools that closed or were
-        delisted after entry may be missing (survivorship bias).
-      </small>
+      {historical ? (
+        <small className="peer-history-note">
+          Uses retained pool records, including pools outside today’s Discovery.
+          Missing records can still bias results. Liquidity shows the last USD
+          reserves recorded during those 24 hours. Dashes mark unavailable
+          values.
+        </small>
+      ) : (
+        <small>
+          Rankings use today’s pools and activity. Pools that closed or were
+          delisted after entry may be missing (survivorship bias).
+        </small>
+      )}
       {Boolean(mixedQuotes) && (
         <small className="sim-warning">
           Different quote tokens change your exposure and the holding benchmark.
@@ -416,6 +493,31 @@ function ComparisonHeading({
       )}
     </div>
   );
+}
+
+function useRankingSort(scope: Scope, controls: SortControls) {
+  const [providerSort, setProviderSort] = useState<ComparisonSort>();
+  const [historicalSort, setHistoricalSort] = useState(initialSort);
+  if (scope === "provider") {
+    return {
+      sortControls: {
+        sort: providerSort,
+        sortBy: (key: ComparisonKey) =>
+          setProviderSort((current) => nextSort(current, key)),
+      },
+      restore: providerSort ? () => setProviderSort(undefined) : undefined,
+    };
+  }
+  if (scope === "before") {
+    return {
+      sortControls: {
+        sort: historicalSort,
+        sortBy: (key: ComparisonKey) =>
+          setHistoricalSort((current) => nextSort(current, key)),
+      },
+    };
+  }
+  return { sortControls: controls };
 }
 
 function useScope(
@@ -426,15 +528,19 @@ function useScope(
   const [scope, select] = useState<Scope>(
     comparison.pairPools ? "pair" : "all"
   );
-  const [providerSort, setProviderSort] = useState<ComparisonSort>();
+  const ordering = useRankingSort(scope, controls);
   const provider = useTokenTopPools(
     comparison.run,
     data.market.address,
     data.market.base
   );
   const listing = scope === "provider" ? provider.data : undefined;
+  const historical = scope === "before";
+  const extra = historical ? comparison.beforeEntry?.pools : undefined;
+  // Both additional views share one queue and decoded histories. An empty
+  // list while a source loads also stops enqueuing the prior scope's peers.
   const providerPools =
-    scope === "provider" ? (listing?.pools ?? empty) : undefined;
+    scope === "provider" ? (listing?.pools ?? empty) : extra;
   const pairOnly = scope === "pair";
   const pools =
     providerPools ??
@@ -447,16 +553,16 @@ function useScope(
       provider.load();
     }
   }
-  function sortProvider(key: ComparisonKey) {
-    setProviderSort((current) => nextSort(current, key));
-  }
   const base = data.baseToken.symbol;
-  const name = pairOnly ? `${base} / ${data.quoteToken.symbol}` : base;
+  const name =
+    pairOnly || historical ? `${base} / ${data.quoteToken.symbol}` : base;
   const count = pools.length;
   const title =
     count > 1 ? `Top ${count} ${name} pools` : `${name} pool comparison`;
   return {
+    ...ordering,
     scope,
+    historical,
     choose,
     provider,
     listing,
@@ -464,12 +570,17 @@ function useScope(
     name,
     title: listing ? `${base} pools on ${listing.source}` : title,
     visibility: { pairOnly, provider: providerPools },
-    sortControls: listing
-      ? { sort: providerSort, sortBy: sortProvider }
-      : controls,
-    restore:
-      listing && providerSort ? () => setProviderSort(undefined) : undefined,
   };
+}
+
+function emptyMessage(scope: Scope, name: string) {
+  if (scope === "provider") {
+    return "No other listed pools matched this base token in Discovery.";
+  }
+  if (scope === "before") {
+    return `No other ${name} pools were recorded in this 24-hour window.`;
+  }
+  return `No other ${name} pools in Discovery.`;
 }
 
 export function PoolComparison({
@@ -501,9 +612,19 @@ export function PoolComparison({
     const current = pool.address === result.pool;
     const outcome = current ? result : peers.get(pool.address);
     return (
-      <tr data-current={current} key={pool.address}>
+      <tr
+        data-archived={pool.archived}
+        data-current={current}
+        key={pool.address}
+      >
         <th scope="row">
-          <PoolName base={base} current={current} pool={pool} rank={rank} />
+          <PoolName
+            base={base}
+            current={current}
+            historical={view.historical}
+            pool={pool}
+            rank={rank}
+          />
         </th>
         <td data-label="24h volume">{usd(pool.volume, true)}</td>
         <td className="peer-tvl" data-label="Liquidity">
@@ -544,16 +665,18 @@ export function PoolComparison({
             </tbody>
             {!ranked && (
               <tfoot>
-                {row({ ...data.market, quoteSymbol: data.quoteToken.symbol })}
+                {row({
+                  ...data.market,
+                  quoteSymbol: data.quoteToken.symbol,
+                  ...(view.historical
+                    ? { volume: null, tvl: null, feeBps: null }
+                    : {}),
+                })}
               </tfoot>
             )}
           </table>
           {!pools.some((pool) => pool.address !== result.pool) && (
-            <p className="peer-empty">
-              {listing
-                ? "No other listed pools matched this base token in Discovery."
-                : `No other ${view.name} pools in Discovery.`}
-            </p>
+            <p className="peer-empty">{emptyMessage(view.scope, view.name)}</p>
           )}
         </>
       )}
