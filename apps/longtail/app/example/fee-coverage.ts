@@ -5,6 +5,7 @@ import { coverageAtFees, type PairedMove } from "../../lib/paired-history";
 import { quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
 import {
+  dailyCalibration,
   type RollingReport,
   rollingCoverage,
 } from "../../lib/rolling-coverage";
@@ -19,6 +20,9 @@ export type FeeCases = (NonNullable<ReturnType<typeof coverageAtFees>> & {
   unknownImpact: boolean;
   versusHolding: number;
   rolling?: RollingReport;
+  calibration?: ReturnType<typeof dailyCalibration>;
+  active: number;
+  indexedFees: number;
 })[];
 
 export function savedVolume(example: Example, profile: Profile) {
@@ -63,6 +67,13 @@ export function feeCoverage(
       quoteCost(result, day.snapshot, opportunity.rate)?.impactUsd ===
       undefined;
     rows.push({
+      calibration: dailyCalibration(result, day.snapshot, {
+        volumeUsd: opportunity.volume,
+        feeBps: opportunity.rate,
+        lpPercent: percent,
+      }),
+      active: result.inRange,
+      indexedFees: result.fees,
       profile,
       percent,
       unknownImpact,

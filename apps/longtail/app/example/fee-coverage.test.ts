@@ -30,6 +30,16 @@ test("paired fee thresholds reprice three strategies with the same CoinGecko ass
     ]
   );
   const balanced = pump[1];
+  equal(balanced.calibration?.fees.toFixed(2), "9.72");
+  const aggressive = pump[2];
+  equal(aggressive.indexedFees.toFixed(2), "6.10");
+  equal(aggressive.fees.toFixed(2), "6.24");
+  equal(aggressive.calibration?.fees.toFixed(2), "22.45");
+  equal(aggressive.calibration?.active, 1);
+  equal(aggressive.active.toFixed(3), "0.297");
+  equal(aggressive.calibration?.edge.toFixed(2), "18.50");
+  ok(balanced.versusHolding > aggressive.versusHolding);
+  ok((balanced.calibration?.edge ?? 0) < (aggressive.calibration?.edge ?? 0));
   equal(balanced.fees.toFixed(2), "8.10");
   equal(balanced.halfCovered, 55);
   equal(balanced.unknownImpact, false);

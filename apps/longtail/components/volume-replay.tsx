@@ -5,6 +5,7 @@ import {
   feeRate,
   holdingTone,
   nearHold,
+  rangePercent,
   tone,
   usd,
   usdAmount,
@@ -13,8 +14,13 @@ import { coverageAtFees, type PairedMove } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
 import { quoteCost } from "../lib/quote-cost";
 import type { Reference } from "../lib/replay-sources";
-import { type RollingInputs, rollingCoverage } from "../lib/rolling-coverage";
+import {
+  dailyCalibration,
+  type RollingInputs,
+  rollingCoverage,
+} from "../lib/rolling-coverage";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
+import { windowInsight } from "../lib/window-insight";
 import "./volume-replay.css";
 
 type Props = {
@@ -116,16 +122,33 @@ function Coverage({
       feeBps: opportunity.rate,
       lpPercent: percent,
     });
+  const calibration =
+    opportunity.omittedMinutes === 0 &&
+    dailyCalibration(result, snapshot, {
+      volumeUsd: opportunity.volume,
+      feeBps: opportunity.rate,
+      lpPercent: percent,
+    });
   return (
     <p className="volume-match">
+      {calibration !== undefined && calibration !== false && (
+        <span className="volume-daily">
+          <b>24h model check</b> · Daily closes imply{" "}
+          {rangePercent(calibration.active)} in range and{" "}
+          {usdAmount(calibration.fees)} in fees. The minute replay gives{" "}
+          {rangePercent(result.inRange)} and {usdAmount(result.fees)}. Intraday
+          crossings can change the ranking.{" "}
+        </span>
+      )}
       {history !== undefined && (
         <span className="volume-daily">
           <b>Daily CoinGecko volume</b> · Matched holding after costs in{" "}
           <b>
             {history.covered} of {history.total}
           </b>{" "}
-          {history.days}-day scenarios, or {history.halfCovered} at half fees.
-          Median net {money(history.medianPnl)} · Median vs. holding{" "}
+          {history.days}-day scenarios, or {history.halfCovered} at half fees.{" "}
+          {windowInsight(history.rows).profitable} windows made money. Median
+          net {money(history.medianPnl)} · Median vs. holding{" "}
           {money(history.medianEdge)}. Each day uses its own volume, spread
           evenly between closes, with the replay’s average liquidity share.{" "}
           {history.limited !== undefined && (

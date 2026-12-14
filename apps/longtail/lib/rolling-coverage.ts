@@ -176,6 +176,50 @@ function median(values: number[]) {
   return (values[middle] + values[Math.floor((values.length - 1) / 2)]) / 2;
 }
 
+// Collapse the known replay to its two endpoint marks. Use the same
+// volume, fee tier and LP cut as the intraday CoinGecko estimate.
+export function dailyCalibration(
+  r: SimulationResult,
+  snapshot: ReplaySnapshot,
+  { volumeUsd, feeBps, lpPercent }: Rate & { volumeUsd: number }
+) {
+  if (
+    r.minutes !== 1440 ||
+    r.model !== "concentrated" ||
+    !(
+      Number.isFinite(volumeUsd) &&
+      volumeUsd >= 0 &&
+      Number.isFinite(feeBps) &&
+      feeBps >= 0 &&
+      feeBps < 10_000 &&
+      Number.isFinite(lpPercent) &&
+      lpPercent >= 0 &&
+      lpPercent <= 100
+    )
+  ) {
+    return;
+  }
+  const position = stressPosition(r, snapshot);
+  if (!position) {
+    return;
+  }
+  const share = activeShare(snapshot, position, r.minutes);
+  if (share === undefined) {
+    return;
+  }
+  const step = {
+    day: r.end,
+    base: r.exitPrice / r.entryPrice - 1,
+    quote: r.exitQuoteUsd / r.entryQuoteUsd - 1,
+    perBps: volumeUsd / 10_000,
+  };
+  const row = roll(r, position, [step], (share * feeBps * lpPercent) / 100);
+  if (!row) {
+    return;
+  }
+  return { fees: row.fees, active: row.active, edge: row.edge };
+}
+
 function limitShare(rows: WindowResult[], share: number) {
   const cap = feeShareWarningPercent / 100;
   if (share <= cap) {

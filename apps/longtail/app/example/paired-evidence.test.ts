@@ -18,7 +18,11 @@ import {
 } from "./day";
 import { savedVolume } from "./fee-coverage";
 
-async function exported(example: Example, retention?: number) {
+async function exported(
+  example: Example,
+  retention?: number,
+  aggressive = false
+) {
   const raw = JSON.parse(
     readFileSync(
       new URL(`../../public/${example}-day.json`, import.meta.url),
@@ -27,7 +31,12 @@ async function exported(example: Example, retention?: number) {
   );
   const day = await checkExample(raw, example);
   const settings = initialSetup(example);
-  const position = recalculate(day, settings).Balanced;
+  const profile = aggressive ? "Aggressive" : "Balanced";
+  if (aggressive) {
+    settings.swapBps = "37";
+  }
+  const position = recalculate(day, settings)[profile];
+  const { opportunity, exitClose } = savedVolume(example, profile);
   const paired = pairedInputs({
     rolling: {
       days: 30,
@@ -39,7 +48,8 @@ async function exported(example: Example, retention?: number) {
     paired: "tail",
     budget: "25",
     retention,
-    opportunity: savedVolume(example, "Balanced").opportunity,
+    opportunity,
+    exit: { source: "CoinGecko", status: "Traded", close: exitClose },
   });
   ok(paired);
   Object.assign(paired, { localDraft: "do-not-export" });
@@ -52,6 +62,64 @@ async function exported(example: Example, retention?: number) {
   ok(!encoded.includes("do-not-export"));
   return JSON.parse(encoded) as typeof file;
 }
+
+test("the 37 bps download preserves the CoinGecko reversal and daily approximation", async () => {
+  const { original, pairedRisk } = await readReplayEvidence(
+    await exported("pump", 87, true)
+  );
+  const { opportunity, exitClose } = savedVolume("pump", "Aggressive");
+  ok(pairedRisk);
+  const { coinGecko, calibration, input } = pairedRisk;
+  ok(coinGecko?.withExit && calibration);
+  equal(input.volume?.volumeUsd, opportunity.volume);
+  equal(input.volume?.exitClose, exitClose);
+  equal((original.finalValue - original.holdValue).toFixed(2), "0.06");
+  equal(coinGecko.feesOnly.versusHolding.toFixed(2), "0.19");
+  equal(coinGecko.withExit.versusHolding.toFixed(2), "-0.09");
+  equal(coinGecko.feesOnly.net, original.pnl - original.fees + coinGecko.fees);
+  equal(
+    coinGecko.withExit.net.toFixed(8),
+    (
+      coinGecko.feesOnly.net +
+      original.exit.base * (exitClose - original.exitPrice)
+    ).toFixed(8)
+  );
+  equal(calibration.active, 1);
+  equal(calibration.fees.toFixed(2), "22.45");
+  equal(coinGecko.fees.toFixed(2), "6.24");
+});
+
+test("partial volume and non-CoinGecko marks cannot become day totals or independent exits", () => {
+  const { opportunity, exitClose } = savedVolume("pump", "Balanced");
+  const input = pairedInputs({
+    moves: savedMoves("pump"),
+    budget: "25",
+    pool: "sample",
+    opportunity: { ...opportunity, omittedMinutes: 4 },
+    exit: { source: "GeckoTerminal", status: "Traded", close: exitClose },
+  });
+  ok(input?.volume);
+  equal(input.volume.exitClose, undefined);
+  equal(input.volume.volumeUsd, undefined);
+  equal(input.volume.omittedMinutes, 4);
+});
+
+test("prior captures with no volume total or independent mark remain verifiable", async () => {
+  const file = await exported("pump");
+  const risk = file.payload.pairedRisk;
+  ok(risk?.input.volume);
+  risk.input.volume.exitClose = undefined;
+  risk.input.volume.volumeUsd = undefined;
+  risk.coinGecko = undefined;
+  risk.calibration = undefined;
+  file.sha256 = createHash("sha256")
+    .update(JSON.stringify(file.payload))
+    .digest("hex");
+  const { pairedRisk } = await readReplayEvidence(file);
+  equal(pairedRisk?.coinGecko, undefined);
+  equal(pairedRisk?.calibration, undefined);
+  equal(pairedRisk?.fixedFees?.covered, 79);
+});
 
 test("portable evidence preserves the selected loss budget and both fee levels", async () => {
   const { pairedRisk: risk } = await readReplayEvidence(await exported("pump"));
@@ -136,5 +204,33 @@ test("rehashing cannot hide inconsistent loss, fees, sample dates or count edits
   });
   await check((r) => {
     r.input.windowDays = 7;
+  });
+  await check((r) => {
+    ok(r.coinGecko?.withExit);
+    r.coinGecko.withExit.versusHolding += 1;
+  });
+  await check((r) => {
+    ok(r.coinGecko);
+    r.coinGecko.feesOnly.net -= 1;
+  });
+  await check((r) => {
+    ok(r.calibration);
+    r.calibration.fees += 1;
+  });
+  await check((r) => {
+    ok(r.input.volume);
+    r.input.volume.volumeUsd = 0;
+  });
+  await check((r) => {
+    ok(r.input.volume);
+    r.input.volume.exitClose = 0;
+  });
+  await check((r) => {
+    ok(r.input.volume?.exitClose);
+    r.input.volume.exitClose *= 1.1;
+  });
+  await check((r) => {
+    ok(r.input.volume);
+    r.input.volume.omittedMinutes = 10;
   });
 });

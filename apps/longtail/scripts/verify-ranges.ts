@@ -218,6 +218,8 @@ async function verifyDay(capture: Capture) {
     "Saved fee weights changed."
   );
   strictEqual(risk.input.volume.feeBps, expectedVolume.rate);
+  strictEqual(risk.input.volume.exitClose, expectedVolume.exitClose);
+  strictEqual(risk.input.volume.volumeUsd, expectedVolume.volume);
   deepStrictEqual(
     moves,
     savedMoves(example),

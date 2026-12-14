@@ -1,5 +1,5 @@
 {
-  "sha256": "a1d41becad47873585572700c66783affa0050952444e88b9700003769898e98",
+  "sha256": "39a9f4e14599e7a1eeb16ea949409b2194668bc3eef68d9fa241e43f5108523e",
   "payload": {
     "format": "fabriq-longtail-replay-v2",
     "network": "solana-mainnet-beta",
@@ -4507,6 +4507,7 @@
       "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
       "Every P&L mark reserves the round-trip cost once. Drawdown starts from the original deposit.",
       "Paired USD returns are fractions ending on the given UTC day. Loss sizing earns no fees. Fixed-fee counts hold replay fee income constant and compare the same price moves at half fees. Actual historical fee income varies.",
+      "The CoinGecko check replaces fees first. When a traded exit close is available, it also reprices the base tokens with the quote mark unchanged. The daily calibration compresses a 24-hour replay to its two price endpoints and assumes uniform volume between them. It can miss crossings.",
       "Rolling tests replay consecutive pre-entry daily returns. The pool’s gross USD fees per basis point of daily volume are stored as perBps. Assume uniform volume along each log-price segment, the replay’s time-weighted active share, one round trip and unchanged fee terms. Windows can overlap. These are modeled scenarios.",
       "Rows contain six numbers per minute including the opening mark. Price, low, high, quote USD, pool LP fees USD and TVL USD. Zero prices repeat the last close, zero extremes use the close and zero TVL means unknown.",
       "Sample slot is the zero-based minute index. chainSlot and updatedSlot, when available, are Solana slots.",
@@ -5444,7 +5445,9 @@
             20.03748697, 65.76709958, 87.46549819, 34.70525002, 58.20800174, 0
           ],
           "lpPercent": 87,
-          "feeBps": 16
+          "feeBps": 16,
+          "volumeUsd": 1356443.7205329333,
+          "exitClose": 0.00237798031586826
         },
         "turnover": [
           {
@@ -7276,6 +7279,22 @@
           "breakEvenFees": 2.945790287585817
         }
       ],
+      "coinGecko": {
+        "fees": 8.096936013604846,
+        "feesOnly": {
+          "net": -12.583670484509529,
+          "versusHolding": 5.45984857736698
+        },
+        "withExit": {
+          "net": -12.990038963716124,
+          "versusHolding": 5.33593595781525
+        }
+      },
+      "calibration": {
+        "fees": 9.722504116193964,
+        "active": 1,
+        "edge": 7.085416679954514
+      },
       "fixedFees": {
         "days": 1,
         "fees": 8.096936013604846,

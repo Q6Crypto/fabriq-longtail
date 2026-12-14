@@ -506,6 +506,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const result = outcomes[profile];
   const retention = control.value.retention;
   const horizon = control.value.horizon ?? 1;
+  const { opportunity, exitClose } = savedVolume(example, profile);
   const paired = pairedInputs({
     rolling: {
       days: horizon,
@@ -516,7 +517,8 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
     moves: book.paired,
     budget: control.value.budget,
     paired: control.value.paired,
-    opportunity: savedVolume(example, profile).opportunity,
+    opportunity,
+    exit: { status: "Traded", source: "CoinGecko", close: exitClose },
     retention,
   });
   const cases = useMemo(
@@ -649,10 +651,12 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         {cases !== undefined && (
           <FeeCoverage
             choose={select}
+            defaultPercent={opportunity.lpPercent ?? 100}
             horizon={horizon}
             rows={cases}
             selected={profile}
             setHorizon={(next) => control.change({ horizon: next })}
+            setPercent={(next) => control.change({ retention: next })}
             swapBps={Number(active.swapBps || 0)}
           />
         )}

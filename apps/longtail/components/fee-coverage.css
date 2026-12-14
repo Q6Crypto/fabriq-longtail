@@ -58,30 +58,18 @@
 .fee-cases button > span:first-child {
   margin: 0;
 }
-.fee-context {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-}
-.fee-context strong,
 .fee-cases .fee-caution {
   color: #ffbd7d;
   font-weight: 500;
-}
-.fee-cases .fee-caution {
   font-size: 12px;
   line-height: 1.45;
 }
-.fee-context b {
-  color: #f0f0f6;
-}
+
 .fee-cases button > .fee-rate-row {
   margin: 14px 0 5px;
   align-items: center;
 }
-.fee-rate-row:has(+ .fee-rate-row) b {
-  color: #ff9b68;
-}
+
 .fee-cases b {
   color: #f0f0f6;
   font-weight: 550;
@@ -183,9 +171,7 @@
 .fee-control b {
   color: #f0f0f6;
 }
-.rolling-legend > span b {
-  margin-left: 6px;
-}
+
 .rolling-dates {
   color: #9e9ead;
   gap: 4px;
@@ -238,7 +224,178 @@
   cursor: pointer;
   color: #c1d6ff;
 }
+.rolling-cut,
+.rolling-cut label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.rolling-cut {
+  margin-left: auto;
+}
+.rolling-cut b {
+  min-width: 36px;
+  color: #eee;
+  font-variant-numeric: tabular-nums;
+}
+.rolling-cut input {
+  width: 130px;
+  accent-color: var(--orange);
+  cursor: pointer;
+}
+.rolling-cut button {
+  border: 0;
+  background: none;
+  color: #c3d4ff;
+  padding: 6px;
+}
+.rolling-cut button:disabled {
+  color: #9999a9;
+}
+.rolling-verdict {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px 14px;
+  align-items: baseline;
+  margin: 12px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.rolling-verdict p {
+  margin: 0;
+}
+.rolling-verdict p:last-child {
+  flex-shrink: 0;
+  font-size: 12px;
+}
+.rolling-verdict b,
+.model-check b,
+.model-check h3 {
+  color: #f6f6fa;
+  font-weight: 600;
+}
+.model-check {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 0.94fr);
+  align-items: center;
+  font-size: 12px;
+  gap: 22px;
+  margin: 14px 0 16px;
+}
+.model-check h3 {
+  font-size: 14px;
+  margin: 0 0 4px;
+}
+.model-check small {
+  display: block;
+  font-size: 12px;
+  color: #9d9dac;
+  margin-top: 4px;
+}
+.model-check table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.model-check td,
+.model-check th {
+  font-weight: 500;
+  padding: 5px 7px;
+  color: #d4d4df;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.model-check thead th {
+  font-size: 11px;
+  color: #aaaabc;
+  line-height: 1.3;
+}
+.model-check th:first-child {
+  text-align: left;
+}
+.model-check tr[data-selected="true"] {
+  background: #ff68150d;
+}
+.model-check tr[data-selected="true"] th {
+  color: #ffac7c;
+}
+.model-check tr[data-selected="true"] td {
+  color: #fff;
+  font-weight: 600;
+}
+.rolling-reversal {
+  color: #ffba82;
+}
+.rolling-reversal b {
+  color: inherit;
+}
+.fee-rate-row:has(+ .fee-rate-row) b {
+  color: #ff9b68;
+}
+.rolling-legend > span b {
+  margin-left: 6px;
+}
+.rolling-legend .rolling-switch button {
+  font-size: 12px;
+  padding: 5px 10px;
+}
+@media (max-width: 870px) {
+  .rolling-verdict {
+    display: block;
+  }
+  .rolling-verdict p:last-child {
+    margin-top: 4px;
+  }
+  .model-check {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+}
 @media (max-width: 800px) {
+  .rolling-cut {
+    margin: 0;
+    flex: 1 1 100%;
+  }
+  .rolling-cut label {
+    flex: 1;
+  }
+  .rolling-cut input {
+    flex: 1;
+    min-width: 40px;
+    width: 65px;
+  }
+  .rolling-legend .rolling-switch {
+    flex: 0 1 auto;
+    width: 100%;
+  }
+  .fee-cases button[aria-pressed="false"] > span:not(:first-child) {
+    display: none;
+  }
+  .fee-cases button[aria-pressed="false"]::after {
+    content: attr(data-count);
+    margin-top: 4px;
+    font-size: 12px;
+  }
+  .model-check td,
+  .model-check th {
+    font-size: 11px;
+    padding: 6px 2px;
+    overflow-wrap: anywhere;
+  }
+  .model-check table {
+    table-layout: fixed;
+  }
+  .model-check th:first-child {
+    width: 29%;
+  }
+  .rolling-verdict p,
+  .fee-coverage .rolling-description {
+    font-size: 12px;
+  }
+
   .rolling-head {
     gap: 10px;
   }

@@ -211,6 +211,11 @@ function record({
             "Paired USD returns are fractions ending on the given UTC day. Loss sizing earns no fees. Fixed-fee counts hold replay fee income constant and compare the same price moves at half fees. Actual historical fee income varies.",
           ]
         : []),
+      ...(paired?.volume?.volumeUsd !== undefined
+        ? [
+            "The CoinGecko check replaces fees first. When a traded exit close is available, it also reprices the base tokens with the quote mark unchanged. The daily calibration compresses a 24-hour replay to its two price endpoints and assumes uniform volume between them. It can miss crossings.",
+          ]
+        : []),
       ...(paired?.turnover
         ? [
             "Rolling tests replay consecutive pre-entry daily returns. The pool’s gross USD fees per basis point of daily volume are stored as perBps. Assume uniform volume along each log-price segment, the replay’s time-weighted active share, one round trip and unchanged fee terms. Windows can overlap. These are modeled scenarios.",

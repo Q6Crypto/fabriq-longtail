@@ -2,6 +2,7 @@ import type { FeeCases } from "../app/example/fee-coverage";
 import { tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Profile } from "../lib/range-recommendations";
+import { ModelCheck, WindowSummary } from "./model-check";
 import { RollingChart } from "./rolling-chart";
 import "./fee-coverage.css";
 
@@ -12,6 +13,8 @@ type Props = {
   selected: Profile;
   choose: (profile: Profile) => void;
   swapBps: number;
+  setPercent: (percent?: number) => void;
+  defaultPercent: number;
   horizon: Horizon;
   setHorizon: (days: Horizon) => void;
 };
@@ -27,7 +30,7 @@ function CoverageBar({
 }) {
   return (
     <span className="fee-rate-row">
-      <span>{half ? "Half fees" : "Daily volume"}</span>
+      <span>{half ? "At half fees" : "Matched or beat holding"}</span>
       <b>
         {count} / {total}
       </b>
@@ -51,12 +54,13 @@ function RangeCard({
   return (
     <button
       aria-pressed={row.profile === selected}
+      data-count={`${r.covered} / ${r.total} matched or beat holding`}
       onClick={() => choose(row.profile)}
       type="button"
     >
       <span className="fee-case-name">
         <b>{row.profile}</b>
-        {row.percent === 100 && <strong>Gross fees</strong>}
+        {row.percent === 100 && <strong>Gross · no cut</strong>}
       </span>
       {row.unknownImpact === true && (
         <span className="fee-caution">
@@ -105,6 +109,8 @@ export function FeeCoverage({
   selected,
   choose,
   swapBps,
+  setPercent,
+  defaultPercent,
   horizon,
   setHorizon,
 }: Props) {
@@ -116,7 +122,30 @@ export function FeeCoverage({
   return (
     <div className="fee-coverage">
       <div className="rolling-head">
-        <h2>How often would LP match holding?</h2>
+        <h2>Rolling scenarios</h2>
+        <div className="rolling-cut">
+          <label>
+            LPs keep <b>{current.percent}%</b>
+            <input
+              aria-label="LP retention in rolling scenarios and CoinGecko check"
+              max="100"
+              min="0"
+              onChange={(event) =>
+                setPercent(event.currentTarget.valueAsNumber)
+              }
+              step="1"
+              type="range"
+              value={current.percent}
+            />
+          </label>
+          <button
+            disabled={current.percent === defaultPercent}
+            onClick={() => setPercent(undefined)}
+            type="button"
+          >
+            Reset
+          </button>
+        </div>
         <fieldset aria-label="Scenario duration" className="rolling-switch">
           {periods.map((days) => (
             <button
@@ -130,35 +159,14 @@ export function FeeCoverage({
           ))}
         </fieldset>
       </div>
-      <p>
-        Replay both tokens’ daily moves and each day’s pool volume from
-        CoinGecko. Each scenario starts with the same range and pays one round
-        trip. {horizon > 1 && "Windows overlap."}
+      <p className="rolling-description">
+        {horizon}d windows use CoinGecko prices and daily volume.{" "}
+        {horizon > 1 && "Windows overlap. "}The headline and loss budget stay on
+        the 24h replay.
       </p>
       {r ? (
         <>
-          <p className="fee-context">
-            <span>
-              Replay day · {selected}{" "}
-              <b>{money(current.versusHolding)} vs. holding</b> using Fabriq
-              fees
-            </span>
-            {current.percent === 100 ? (
-              <strong>Gross fees · Assumes no protocol cut</strong>
-            ) : (
-              <span>{current.percent}% of fees to LPs</span>
-            )}
-          </p>
-          {r.hurdle !== undefined && (
-            <p className="rolling-rank">
-              The replay needed <b>{usdAmount(r.hurdle)}</b> in fees to match
-              holding.{" "}
-              <b>
-                {r.atOrBelow} of {r.total}
-              </b>{" "}
-              prior days needed that much or less.
-            </p>
-          )}
+          <WindowSummary report={r} />
           <div className="fee-cases">
             {rows.map((row) => (
               <RangeCard
@@ -174,15 +182,12 @@ export function FeeCoverage({
             <p className="rolling-cap">
               <b>Thin liquidity</b> · {selected} assumes{" "}
               {(100 * r.share).toFixed(1)}% of active liquidity. At{" "}
-              {r.limited.percent}% it matches holding in{" "}
-              <b>
-                {r.limited.covered} of {r.total}
-              </b>{" "}
-              scenarios. Median vs. holding falls to{" "}
-              <b>{money(r.limited.median)}</b>. High volume can attract more
-              liquidity and dilute fees.
+              {r.limited.percent}%, {r.limited.covered} of {r.total} windows
+              match holding and the median difference is{" "}
+              {money(r.limited.median)}.
             </p>
           )}
+          <ModelCheck current={current} rows={rows} />
           <RollingChart key={horizon} report={r} />
           <p className="rolling-note">
             <a
@@ -192,8 +197,8 @@ export function FeeCoverage({
             >
               Powered by CoinGecko API
             </a>{" "}
-            · Modeled scenarios assume the replay’s average share of active
-            liquidity
+            · Each window starts with the same range and pays one round trip. We
+            use the replay’s average share of active liquidity
             {r.limited === undefined &&
               ` (${(100 * r.share).toFixed(2)}% for ${selected})`}{" "}
             and uniform volume between daily closes. Actual depth, intraday
@@ -204,6 +209,16 @@ export function FeeCoverage({
         <p>
           Fewer than 20 complete windows or insufficient liquidity data for this
           duration.
+        </p>
+      )}
+      {r?.hurdle !== undefined && (
+        <p className="rolling-rank">
+          The replay needed <b>{usdAmount(r.hurdle)}</b> in fees to match
+          holding.{" "}
+          <b>
+            {r.atOrBelow} of {r.total}
+          </b>{" "}
+          prior days needed that much or less.
         </p>
       )}
       <FixedFees row={current} />

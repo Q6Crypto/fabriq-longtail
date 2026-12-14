@@ -1,6 +1,38 @@
 import { readFile, stat } from "node:fs/promises";
 import { evidenceCaveat, readReplayEvidence } from "../lib/replay-evidence";
 
+const usd = (n: number) =>
+  n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+
+function coinGeckoLines(
+  risk: Awaited<ReturnType<typeof readReplayEvidence>>["pairedRisk"]
+) {
+  const check = risk?.coinGecko;
+  if (!check) {
+    return [];
+  }
+  const { fees, feesOnly, withExit } = check;
+  const calibration = risk?.calibration;
+  const volume = risk?.input.volume;
+  const lines = [
+    `CoinGecko fees ${usd(fees)} at ${volume?.lpPercent}% LP retention · Net ${usd(feesOnly.net)} · Vs. holding ${usd(feesOnly.versusHolding)}`,
+  ];
+  if (volume?.omittedMinutes) {
+    lines.push(`Partial volume · ${volume.omittedMinutes} minutes omitted`);
+  }
+  if (withExit) {
+    lines.push(
+      `CoinGecko fees and base exit at $${volume?.exitClose} · Net ${usd(withExit.net)} · Vs. holding ${usd(withExit.versusHolding)}`
+    );
+  }
+  if (calibration) {
+    lines.push(
+      `Daily approximation on replay day · Fees ${usd(calibration.fees)} · ${(calibration.active * 100).toFixed(1)}% in range · Vs. holding ${usd(calibration.edge)}`
+    );
+  }
+  return lines;
+}
+
 async function verify(path: string) {
   const info = await stat(path);
   if (!info.isFile() || info.size > 16 * 1024 * 1024) {
@@ -15,8 +47,6 @@ async function verify(path: string) {
   const displayed = sharedExit ?? result;
   const fixed = pairedRisk?.fixedFees;
   const rolling = pairedRisk?.rolling;
-  const usd = (n: number) =>
-    n.toLocaleString("en-US", { style: "currency", currency: "USD" });
   console.log(
     [
       "Checksum, replay results and token balances verified offline.",
@@ -30,6 +60,7 @@ async function verify(path: string) {
             `At pool prices · Net P&L ${usd(result.pnl)} · LP vs. holding ${usd(result.finalValue - result.holdValue)}`,
           ]
         : []),
+      ...coinGeckoLines(pairedRisk),
       ...(pairedRisk
         ? [
             `${pairedRisk.total} paired ${pairedRisk.days}-day scenarios verified. No fees · 95th-percentile loss ${usd(pairedRisk.noFees.tail.loss)} · Worst loss ${usd(pairedRisk.noFees.worst.loss)}`,

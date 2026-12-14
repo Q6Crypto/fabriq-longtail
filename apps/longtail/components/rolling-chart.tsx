@@ -2,6 +2,7 @@ import { useState } from "react";
 import { rangePercent, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { RollingReport } from "../lib/rolling-coverage";
+import { windowInsight } from "../lib/window-insight";
 
 const date = new Intl.DateTimeFormat("en-GB", {
   month: "short",
@@ -12,33 +13,59 @@ const label = (day: number) => date.format(day);
 
 export function RollingChart({ report }: { report: RollingReport }) {
   const { days, rows, total, worstEdge } = report;
+  const [net, setNet] = useState(false);
+  const field = net ? "pnl" : "edge";
   const [cursor, setCursor] = useState<number>();
-  const max = Math.max(0, ...rows.map((r) => r.edge));
-  const min = Math.min(0, worstEdge);
+  const max = Math.max(0, ...rows.map((r) => r[field]));
+  const worst = net ? windowInsight(rows).worstNet : worstEdge;
+  const min = Math.min(0, worst);
   // High-volume days can dwarf the rest. Keep the sign and label both limits.
   const scale = 100 / (Math.sqrt(max) + Math.sqrt(-min) || 1);
   const zero = scale * Math.sqrt(max);
   const step = 1000 / total;
   const index =
     cursor === undefined
-      ? rows.findIndex((r) => r.edge === worstEdge)
+      ? rows.findIndex((r) => r[field] === worst)
       : Math.min(cursor, total - 1);
   const current = rows[index];
   const first = current.day - (days - 1) * 86_400_000;
   const span =
     days > 1 ? `${label(first)} – ${label(current.day)}` : label(first);
-  const display = cursor === undefined ? "Worst window" : "Selected window";
+  const worstLabel = net ? "Lowest net P&L" : "Worst vs. holding";
+  const display = cursor === undefined ? worstLabel : "Selected window";
+  function switchView(next: boolean) {
+    setCursor(undefined);
+    setNet(next);
+  }
   return (
     <div className="rolling-chart">
       <div className="rolling-legend">
-        <b>LP vs. holding · {days}d</b>
+        <fieldset aria-label="Chart metric" className="rolling-switch">
+          <button
+            aria-pressed={!net}
+            onClick={() => switchView(false)}
+            type="button"
+          >
+            Vs. holding
+          </button>
+          <button
+            aria-pressed={net}
+            onClick={() => switchView(true)}
+            type="button"
+          >
+            Net P&amp;L
+          </button>
+        </fieldset>
         <span>
           {display} · {span} UTC{" "}
-          <b className={tone(current.edge)}>{money(current.edge)}</b>
+          <b className={tone(current[field])}>{money(current[field])}</b>
         </span>
         <span>
-          Net {money(current.pnl)} · Fees {usdAmount(current.fees)} ·{" "}
-          {rangePercent(current.active)} in range
+          {net
+            ? `Vs. holding ${money(current.edge)}`
+            : `Net ${money(current.pnl)}`}{" "}
+          · Fees {usdAmount(current.fees)} · {rangePercent(current.active)} in
+          range
         </span>
       </div>
       <div className="rolling-frame">
@@ -54,13 +81,13 @@ export function RollingChart({ report }: { report: RollingReport }) {
           >
             {rows.map((row, i) => (
               <rect
-                fill={row.edge >= 0 ? "#26d9ac" : "#f37377"}
-                height={Math.sqrt(Math.abs(row.edge)) * scale}
+                fill={row[field] >= 0 ? "#26d9ac" : "#f37377"}
+                height={Math.sqrt(Math.abs(row[field])) * scale}
                 key={row.day}
                 opacity={i === index ? 1 : 0.72}
                 width={step * 0.84}
                 x={i * step + step * 0.08}
-                y={zero - Math.sqrt(Math.max(0, row.edge)) * scale}
+                y={zero - Math.sqrt(Math.max(0, row[field])) * scale}
               />
             ))}
             <path
@@ -115,7 +142,7 @@ export function RollingChart({ report }: { report: RollingReport }) {
       </div>
       <div className="rolling-dates">
         <span>{label(rows[0].day)}</span>
-        <span>UTC · √ scale</span>
+        <span>{days}d · UTC · √ scale</span>
         <span>{label(rows[total - 1].day)}</span>
       </div>
     </div>

@@ -13,13 +13,21 @@ import {
 import { quoteCost } from "./quote-cost";
 import { stressSize } from "./range-outcomes";
 import { stressDays } from "./range-recommendations";
-import { type RollingInputs, rollingCoverage } from "./rolling-coverage";
+import type { Reference } from "./replay-sources";
+import {
+  dailyCalibration,
+  type RollingInputs,
+  rollingCoverage,
+} from "./rolling-coverage";
 import { type Opportunity, volumeResult } from "./volume-replay";
 
 type FeeInputs = {
   grossBySample: readonly number[];
   feeBps: number;
   lpPercent: number;
+  volumeUsd?: number;
+  omittedMinutes?: number;
+  exitClose?: number;
 };
 
 export type PairedInputs = {
@@ -39,6 +47,7 @@ type Setup = {
   budget: string;
   paired?: PairedInputs["selected"];
   opportunity?: Opportunity;
+  exit?: Reference;
   retention?: number;
   rolling?: RollingInputs;
 };
@@ -49,6 +58,7 @@ export function pairedInputs({
   budget,
   paired,
   opportunity,
+  exit,
   retention,
   rolling,
 }: Setup): PairedInputs | undefined {
@@ -74,6 +84,13 @@ export function pairedInputs({
             feeBps: opportunity.rate,
             grossBySample: opportunity.grossBySample,
             lpPercent: retention ?? opportunity.lpPercent ?? 100,
+            volumeUsd:
+              opportunity.omittedMinutes === 0 ? opportunity.volume : undefined,
+            omittedMinutes: opportunity.omittedMinutes || undefined,
+            exitClose:
+              exit?.status === "Traded" && exit.source === "CoinGecko"
+                ? exit.close
+                : undefined,
           }
         : undefined,
   };
@@ -143,7 +160,14 @@ function normalize(input: PairedInputs): PairedInputs {
   };
 }
 
-function normalizeFees({ grossBySample, lpPercent, feeBps }: FeeInputs) {
+function normalizeFees({
+  grossBySample,
+  lpPercent,
+  feeBps,
+  volumeUsd,
+  omittedMinutes,
+  exitClose,
+}: FeeInputs) {
   if (
     !Array.isArray(grossBySample) ||
     grossBySample.length > 100 ||
@@ -159,23 +183,92 @@ function normalizeFees({ grossBySample, lpPercent, feeBps }: FeeInputs) {
   ) {
     throw new Error("Invalid paired fee inputs.");
   }
-  return { grossBySample: [...grossBySample], lpPercent, feeBps };
+  if (
+    (exitClose !== undefined &&
+      !(Number.isFinite(exitClose) && exitClose > 0)) ||
+    (volumeUsd !== undefined &&
+      !(Number.isFinite(volumeUsd) && volumeUsd >= 0)) ||
+    (omittedMinutes !== undefined &&
+      !(
+        volumeUsd === undefined &&
+        Number.isSafeInteger(omittedMinutes) &&
+        omittedMinutes > 0
+      ))
+  ) {
+    throw new Error("Invalid CoinGecko volume or exit assumptions.");
+  }
+  return {
+    grossBySample: [...grossBySample],
+    lpPercent,
+    feeBps,
+    volumeUsd,
+    omittedMinutes,
+    exitClose,
+  };
+}
+
+function coinGeckoCheck(
+  r: SimulationResult,
+  snapshot: ReplaySnapshot,
+  inputs: PairedInputs
+) {
+  const { volume } = inputs;
+  // Older captures recorded only weights for the fixed-fee stress test.
+  if (
+    !volume ||
+    (volume.volumeUsd === undefined &&
+      volume.omittedMinutes === undefined &&
+      volume.exitClose === undefined)
+  ) {
+    return;
+  }
+  const { exitClose, lpPercent } = volume;
+  const estimate = volumeResult(r, snapshot, volume, {
+    retention: lpPercent / 100,
+    exit:
+      exitClose !== undefined
+        ? { source: "CoinGecko", status: "Traded", close: exitClose }
+        : undefined,
+  });
+  if (
+    !estimate ||
+    inputs.basePool !== r.pool ||
+    (volume.omittedMinutes ?? 0) >= r.minutes ||
+    ![estimate.net, estimate.feesOnly, estimate.vsHold, estimate.fees].every(
+      Number.isFinite
+    )
+  ) {
+    throw new Error("CoinGecko estimate does not match this position.");
+  }
+  return {
+    fees: estimate.fees,
+    feesOnly: {
+      net: r.pnl - r.fees + estimate.fees,
+      versusHolding: estimate.feesOnly,
+    },
+    withExit: estimate.independentExit
+      ? { net: estimate.net, versusHolding: estimate.vsHold }
+      : undefined,
+  };
 }
 
 function feeTest(
   r: SimulationResult,
   snapshot: ReplaySnapshot,
-  inputs: PairedInputs
+  inputs: PairedInputs,
+  verifiedFees?: number
 ) {
   const { volume, moves } = inputs;
   if (!volume || r.minutes % 1440 !== 0) {
     return;
   }
-  const estimate = volumeResult(r, snapshot, volume, {
-    retention: volume.lpPercent / 100,
-  });
+  const fees =
+    verifiedFees ??
+    volumeResult(r, snapshot, volume, {
+      retention: volume.lpPercent / 100,
+    })?.fees;
   const coverage =
-    estimate && coverageAtFees(r, snapshot, moves, estimate.fees);
+    fees !== undefined && coverageAtFees(r, snapshot, moves, fees);
   if (!coverage || inputs.basePool !== r.pool) {
     throw new Error("Fees cannot be verified for this position.");
   }
@@ -198,6 +291,8 @@ export function pairedReport(
     return;
   }
   const input = normalize(inputs);
+  const coinGecko = coinGeckoCheck(r, snapshot, input);
+  const volume = input.volume;
   const budget = input.budgetUsd;
   const risk = pairedOutcomes(r, snapshot, input.moves, budget ?? 0);
   if (!risk) {
@@ -233,7 +328,16 @@ export function pairedReport(
       holdLoss,
       breakEvenFees,
     })),
-    fixedFees: feeTest(r, snapshot, input),
+    coinGecko,
+    calibration:
+      volume?.volumeUsd !== undefined && r.minutes === 1440
+        ? dailyCalibration(r, snapshot, {
+            volumeUsd: volume.volumeUsd,
+            feeBps: volume.feeBps,
+            lpPercent: volume.lpPercent,
+          })
+        : undefined,
+    fixedFees: feeTest(r, snapshot, input, coinGecko?.fees),
     rolling:
       input.volume && input.turnover && input.windowDays
         ? rollingCoverage(

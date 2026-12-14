@@ -235,6 +235,7 @@ export function ReplayResults({
                 budget: liveStress.value.budget,
                 paired: liveStress.value.paired,
                 opportunity: checks.opportunity,
+                exit: checks.exit,
                 retention: checks.selection.percent,
               })}
               result={r}
