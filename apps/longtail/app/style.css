@@ -403,7 +403,7 @@ select:hover,
   text-align: right;
 }
 .columns button:hover,
-.columns button.sorted {
+.columns button[aria-pressed="true"] {
   color: white;
 }
 .columns button svg {
@@ -507,6 +507,9 @@ select:hover,
 .choice .reserve-alert {
   color: #ffc180;
   font-size: 11px;
+}
+.token .reserve-alert span:last-child {
+  display: none;
 }
 .gain {
   color: var(--green);
@@ -717,6 +720,13 @@ footer {
   .row-grid .venues {
     display: none;
   }
+  .market[data-sort="size"] .row-grid .volume,
+  .market[data-sort="size"] .venues span {
+    display: none;
+  }
+  .market[data-sort="size"] .row-grid .venues {
+    display: block;
+  }
 }
 @media (max-width: 875px) {
   .row-grid {
@@ -727,6 +737,15 @@ footer {
     display: none;
   }
   .amount small {
+    display: block;
+  }
+  .market[data-sort="tvl"] .row-grid .volume,
+  .market[data-sort="change24h"] .row-grid .volume,
+  .market[data-sort="change24h"] .amount small {
+    display: none;
+  }
+  .market[data-sort="tvl"] .row-grid .liquidity,
+  .market[data-sort="change24h"] .row-grid .change {
     display: block;
   }
   .pool-list {
@@ -813,6 +832,12 @@ footer {
   .row-grid .fees {
     display: none;
   }
+  .market[data-sort="fees"] .row-grid .volume {
+    display: none;
+  }
+  .market[data-sort="fees"] .row-grid .fees {
+    display: block;
+  }
   .token-row {
     font-size: 12px;
     min-height: 64px;
@@ -884,9 +909,14 @@ footer {
   .tools input {
     padding: 0 6px;
   }
-  .token-row .amount,
-  .token-row .volume {
+  .token-row :is(.amount, .volume, .liquidity, .change, .fees) {
     font-size: clamp(10px, 2.9vw, 12px);
+  }
+  .token .reserve-alert span:first-child {
+    display: none;
+  }
+  .token .reserve-alert span:last-child {
+    display: inline;
   }
   .token-row .star {
     min-height: 44px;

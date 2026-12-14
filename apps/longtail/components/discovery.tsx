@@ -260,7 +260,12 @@ function TokenRow({
             <strong>{t.symbol}</strong>
             {imbalanced ? (
               <small className="reserve-alert">
-                {row.tvl === null ? "Imbalanced reserves" : "Partial liquidity"}
+                <span>
+                  {row.tvl === null
+                    ? "Imbalanced reserves"
+                    : "Partial liquidity"}
+                </span>
+                <span>{row.tvl === null ? "Skewed" : "Partial"}</span>
               </small>
             ) : (
               <small>{t.name}</small>
@@ -311,7 +316,8 @@ function Columns({
 }) {
   const column = (key: Sort, label: string, css: string) => (
     <button
-      className={`${css}${key === filter.sort ? "sorted" : ""}`}
+      aria-pressed={key === filter.sort}
+      className={css}
       onClick={() => onSort(key)}
       type="button"
     >
@@ -575,7 +581,7 @@ export function DiscoveryPanel(props: Props) {
           );
         })}
       </div>
-      <div className="market panel">
+      <div className="market panel" data-sort={filter.sort}>
         <Columns
           filter={filter}
           onSort={(sort) =>
