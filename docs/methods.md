@@ -16,6 +16,14 @@ For each completed UTC day with trades, we apply its CoinGecko open-to-low perce
 
 The 95th percentile uses the loss at rank ⌈0.95 × observations⌉ in ascending order. With the Balanced PUMP setup and SOL unchanged, the 171st of 180 losses is $117.28, versus $53.71 for holding under the same move. For a $25 budget, the modeled deposit is $212.82 at that percentile or $107.01 against the worst day. The calculation holds the swap budget in basis points constant. Price impact can change at a different size. These historical scenarios do not bound future losses.
 
+### What if SOL moves too?
+
+[Paired closes](https://longtail.fabriq.trade/example?paired=tail#budget) takes each base token’s USD returns and SOL’s USD returns from Orca SOL/USDC over the same two consecutive UTC closes. It requires a trade in both pools on both days and skips gaps. The panel appears once at least 20 observations match. Daily last trades can occur at different times. The feature covers pools quoted in wrapped SOL.
+
+For each paired day, we apply both returns to the entry marks, use the new token ratio to compute LP inventory and revalue both portfolios in USD. For the $1,000 PUMP example, the 95th-percentile LP loss was $102.57 on the moves from 23 September 2026. PUMP fell 10.90% and SOL fell 2.98%. Holding lost $64.23 under the same moves. A $243.37 deposit left 9 of 180 close-to-close losses above $25. This differs from daily lows in two ways. SOL moves with the token, and intraday extremes are absent.
+
+The [saved paired returns](../apps/longtail/lib/saved-moves.ts) are rounded to eight decimal places as fractions. `bun run verify-ranges` recomputes all 180 PUMP/SOL and 87 xSOL/SOL observations from CoinGecko candles. The sizing model keeps proportional costs fixed. Applying a depth-based swap estimate keeps its original window, range and deposit in the setup link. Recheck that estimate after resizing.
+
 ## CoinGecko volume and on-chain fee evidence
 
 **Orca fee reconciliation.** The [Whirlpool captures](../apps/longtail/lib/orca-day.json) at the start and end of the saved day show a [protocol fee rate](https://github.com/orca-so/whirlpools/blob/main/programs/whirlpool/src/state/whirlpool.rs) of 1,300 out of 10,000. [The test](../apps/longtail/lib/day-retention.test.ts) checks both records. Assuming that split held all day, LPs kept 87%. For $1,000 in Balanced, CoinGecko volume implies $8.10 in fees. Fabriq estimates $8.18. The on-chain growth benchmark below gives $8.11. Live Orca replays use a consistent sampled protocol cut when available. Other cases start at a labeled 100% gross scenario. Indexed fees already exclude protocol fees.

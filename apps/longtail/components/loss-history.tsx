@@ -3,7 +3,13 @@ import type { stressDistribution } from "../lib/stress-distribution";
 
 type History = NonNullable<ReturnType<typeof stressDistribution>>;
 
-function LossCurve({ history, budget }: { history: History; budget: number }) {
+export function LossCurve({
+  history,
+  budget,
+}: {
+  history: Pick<History, "total" | "exceeded" | "losses" | "worstLoss">;
+  budget: number;
+}) {
   const sorted = [...history.losses].sort((a, b) => a - b);
   const { worstLoss, total, exceeded } = history;
   const top = Math.max(0.01, worstLoss);

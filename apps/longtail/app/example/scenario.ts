@@ -1,4 +1,5 @@
 import { type Profile, profiles } from "../../lib/range-recommendations";
+import { setSwapOrigin, swapOrigin } from "../../lib/shared-setup";
 import type { DropChoice } from "../../lib/stress-drop";
 import {
   type Day,
@@ -18,6 +19,7 @@ export type Scenario = {
   budget: string;
   move: number;
   choice: DropChoice;
+  paired?: "tail" | "worst";
 };
 export type ScenarioControl = {
   value: Scenario;
@@ -59,10 +61,24 @@ function readDrop(drop: string | null): DropChoice {
   return "intraday";
 }
 
+function restorePricedSetup(
+  params: URLSearchParams,
+  settings: Settings,
+  day: Day
+) {
+  const origin = swapOrigin(params);
+  if (
+    origin &&
+    origin.start === day.original.start &&
+    origin.end === day.original.end
+  ) {
+    settings.swapOrigin = origin;
+  }
+}
 export function restoredScenario(day: Day, search: string): Scenario {
   const params = new URLSearchParams(search);
   const initial = freshScenario(day.example);
-  const settings = {
+  const settings: Settings = {
     capital: amount(params, "capital", initial.settings.capital),
     overhead: amount(params, "fixed", "0.05"),
     swapBps: amount(params, "bps", initial.settings.swapBps ?? "0"),
@@ -73,11 +89,14 @@ export function restoredScenario(day: Day, search: string): Scenario {
   ) {
     return initial;
   }
+  restorePricedSetup(params, settings, day);
   const retention = Number(params.get("share") ?? -1);
   const move = Number(params.get("quote"));
   const budget = amount(params, "budget", "25");
   const mode = priceOptions.find((name) => name === params.get("exit"));
+  const paired = params.get("paired");
   return {
+    paired: paired === "tail" || paired === "worst" ? paired : undefined,
     settings,
     profile:
       profiles.find((name) => name === params.get("range")) ?? "Balanced",
@@ -112,9 +131,11 @@ export function scenarioSearch(example: Example, scenario: Scenario) {
   set("capital", Number(settings.capital), initial.capital);
   set("fixed", Number(settings.overhead || 0), initial.overhead);
   set("bps", Number(settings.swapBps || 0), initial.swapBps);
+  setSwapOrigin(params, settings.swapOrigin);
   set("exit", mode, "Each pool");
   set("share", retention, undefined);
   set("quote", move, 0);
+  set("paired", scenario.paired, undefined);
   if (Number(budget) > 0 && Number.isFinite(Number(budget))) {
     set("budget", Number(budget), 25);
   }

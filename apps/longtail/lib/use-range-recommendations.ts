@@ -1,5 +1,10 @@
-import { type Pool, supportsRanges } from "@fabriq/longtail-contracts";
+import {
+  type Pool,
+  type PoolChart,
+  supportsRanges,
+} from "@fabriq/longtail-contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { pairedMoves, SOL_MARKET } from "./paired-history";
 import {
   dailyStress,
   type Recommendations,
@@ -11,13 +16,47 @@ import { getHistory } from "./use-pool-chart";
 
 type Result = Recommendations | "insufficient" | "unavailable";
 
-function useDailyLosses(address: string, base: string, entry?: number) {
+function usePairedHistory(page?: PoolChart, before?: number) {
+  const [state, set] = useState<{
+    page: PoolChart;
+    before: number;
+    paired: Recommendations["paired"];
+  }>();
+  useEffect(() => {
+    if (!page || before === undefined) {
+      return;
+    }
+    const controller = new AbortController();
+    async function loadReference(token: PoolChart, cutoff: number) {
+      const sol = await getHistory(
+        SOL_MARKET.address,
+        "1d",
+        controller.signal,
+        cutoff
+      ).catch(() => null);
+      if (sol && !controller.signal.aborted) {
+        set({
+          page: token,
+          before: cutoff,
+          paired: pairedMoves(token, sol, token.market, cutoff),
+        });
+      }
+    }
+    loadReference(page, before);
+    return () => controller.abort();
+  }, [page, before]);
+  return state && state.page === page && state.before === before
+    ? state.paired
+    : undefined;
+}
+function useDailyLosses({ address, base, quote }: Pool, entry?: number) {
   const before =
     entry === undefined ? undefined : recommendationCutoff(entry, "1d");
-  const key = `${address}/${base}/${before}`;
+  const key = `${address}/${base}/${quote}/${before}`;
   const [history, save] = useState<{
     key: string;
     stress: Recommendations["stress"];
+    page?: PoolChart;
   }>();
   useEffect(() => {
     if (before === undefined || history?.key === key) {
@@ -31,21 +70,30 @@ function useDailyLosses(address: string, base: string, entry?: number) {
         controller.signal,
         before
       ).catch(() => null);
-      if (!controller.signal.aborted) {
-        save({
-          key,
-          stress: page
-            ? dailyStress(page, { address, base }, before)
-            : undefined,
-        });
+      if (controller.signal.aborted) {
+        return;
       }
+      const stress = page
+        ? dailyStress(page, { address, base }, before)
+        : undefined;
+      if (
+        !(page && stress) ||
+        quote !== SOL_MARKET.base ||
+        page.market.quote !== quote
+      ) {
+        save({ key, stress });
+        return;
+      }
+      save({ key, stress, page });
     }, 300);
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [key, before, address, base, history?.key]);
-  return history?.key === key ? history.stress : undefined;
+  }, [key, before, address, base, quote, history?.key]);
+  const current = history?.key === key ? history : undefined;
+  const paired = usePairedHistory(current?.page, before);
+  return { stress: current?.stress, paired };
 }
 
 function remember(
@@ -129,15 +177,15 @@ export function useRangeRecommendations(
     };
   }, [address, base, dex, binStep, before, windowMinutes, key, response?.key]);
   const result = response?.key === key ? response.result : undefined;
-  const stress = useDailyLosses(address, base, before);
+  const { stress, paired } = useDailyLosses(pool, before);
   const book = useMemo(() => {
     if (typeof result !== "object") {
       return;
     }
     return stress && result.source === "CoinGecko"
-      ? { ...result, stress }
+      ? { ...result, stress, paired }
       : result;
-  }, [result, stress]);
+  }, [result, stress, paired]);
   function retry() {
     setResponse(undefined);
   }

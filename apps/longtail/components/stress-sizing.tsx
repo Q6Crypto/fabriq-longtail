@@ -3,7 +3,8 @@ import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { ChevronDown, Shield } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ScenarioControl } from "../app/example/scenario";
-import { tone, usdAmount } from "../lib/data";
+import { pct, tone, usdAmount } from "../lib/data";
+import { pairedOutcomes } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
 import { edgeScenario, stressSize } from "../lib/range-outcomes";
 import { type Recommendations, stressDays } from "../lib/range-recommendations";
@@ -11,6 +12,7 @@ import { duration, type FormValues, roundTripCost } from "../lib/simulation";
 import { stressDistribution } from "../lib/stress-distribution";
 import { type DropChoice, stressDrop } from "../lib/stress-drop";
 import { LossHistory } from "./loss-history";
+import { type PairedChoice, PairedSizing } from "./paired-sizing";
 import "./stress-sizing.css";
 
 export type SizingProps = {
@@ -234,11 +236,12 @@ function BudgetControls({
 
 function useStressSettings(control?: ScenarioControl) {
   const [local, update] = useState({
+    paired: undefined as PairedChoice | undefined,
     move: 0,
     budget: "",
     choice: "intraday" as DropChoice,
   });
-  const { move, budget, choice } = control?.value ?? local;
+  const { move, budget, choice, paired } = control?.value ?? local;
   const change = (patch: Partial<typeof local>) => {
     if (control) {
       control.change(patch);
@@ -248,12 +251,117 @@ function useStressSettings(control?: ScenarioControl) {
   };
   return {
     move,
+    paired,
+    pair: (value?: PairedChoice) => change({ paired: value }),
     budget,
     choice,
     setMove: (value: number) => change({ move: value }),
     setBudget: (value: string) => change({ budget: value }),
     select: (value: DropChoice) => change({ choice: value }),
   };
+}
+function useScenarios(
+  {
+    result,
+    snapshot,
+    book,
+    quoteSymbol,
+  }: {
+    result: SimulationResult;
+    snapshot: ReplaySnapshot;
+    book: Recommendations;
+    quoteSymbol: string;
+  },
+  { budget, paired, choice, move }: ReturnType<typeof useStressSettings>
+) {
+  const joint = useMemo(
+    () =>
+      book.paired && book.paired.length >= 20
+        ? pairedOutcomes(
+            result,
+            snapshot,
+            book.paired,
+            Math.max(0, Number(budget) || 0)
+          )
+        : undefined,
+    [result, snapshot, book.paired, budget]
+  );
+  const jointChoice = joint && paired ? joint[paired] : undefined;
+  const history = useMemo(
+    () =>
+      Number(budget) > 0
+        ? stressDistribution({
+            result,
+            snapshot,
+            book,
+            budget: Number(budget),
+            quoteChange: move / 100,
+          })
+        : undefined,
+    [result, snapshot, book, budget, move]
+  );
+  const drop = stressDrop(choice, book);
+  const scenario = edgeScenario(result, snapshot, drop.value, move / 100);
+  const adverse = jointChoice ? -jointChoice.loss : scenario?.adverse;
+  const inventory = scenario?.inventory;
+  const preview = jointChoice ? joint : history;
+  const label = jointChoice
+    ? `${pct(jointChoice.base * 100)} · ${quoteSymbol} ${pct(jointChoice.quote * 100)}`
+    : `${drop.value === undefined ? "—" : `−${(drop.value * 100).toFixed(2)}%`} · ${quoteSymbol} ${shift(move)}`;
+
+  return {
+    label,
+    jointChoice,
+    joint,
+    preview,
+    drop,
+    history,
+    adverse,
+    inventory,
+  };
+}
+
+function SizeSummary({
+  baseSymbol,
+  scenarios,
+  budget,
+  costUsd,
+}: {
+  baseSymbol: string;
+  scenarios: ReturnType<typeof useScenarios>;
+  budget: string;
+  costUsd?: number;
+}) {
+  const { label, jointChoice, drop, preview, adverse } = scenarios;
+  return (
+    <summary>
+      <span className="stress-title">
+        <Shield aria-hidden size={15} /> Size by loss budget{" "}
+        <ChevronDown aria-hidden size={15} />
+      </span>
+      <span className="stress-quote">
+        <span>
+          {baseSymbol} {label}
+        </span>
+        {adverse !== undefined && (
+          <b className={tone(adverse)}>{money(adverse)}</b>
+        )}
+      </span>
+      <span className="stress-context">
+        {jointChoice !== undefined && "Paired closes · "}
+        {jointChoice === undefined &&
+          drop.active === "intraday" &&
+          `Worst of ${drop.frequency?.total ?? stressDays} days · `}
+        No LP fees · {costUsd ? "After costs" : "Zero costs"}
+      </span>
+      {preview !== undefined && Number(budget) > 0 && (
+        <span className="stress-breaches">
+          {preview.exceeded} of {preview.total} CoinGecko moves exceed{" "}
+          {usdAmount(Number(budget))}
+        </span>
+      )}
+    </summary>
+  );
 }
 export function StressSizing({
   control,
@@ -270,92 +378,89 @@ export function StressSizing({
   snapshot: ReplaySnapshot;
   control?: ScenarioControl;
 }) {
-  const { move, budget, choice, setMove, setBudget, select } =
-    useStressSettings(control);
-  const history = useMemo(
-    () =>
-      Number(budget) > 0
-        ? stressDistribution({
-            result,
-            snapshot,
-            book,
-            budget: Number(budget),
-            quoteChange: move / 100,
-          })
-        : undefined,
-    [result, snapshot, book, budget, move]
+  const settings = useStressSettings(control);
+  const { move, budget, choice, setMove, setBudget, select, paired, pair } =
+    settings;
+  const scenarios = useScenarios(
+    { result, snapshot, book, quoteSymbol },
+    settings
   );
-  const drop = stressDrop(choice, book);
+  const { jointChoice, joint, drop, history, adverse, inventory } = scenarios;
   if (!result.range || book.asOf > result.start) {
     return null;
   }
-  const scenario = edgeScenario(result, snapshot, drop.value, move / 100);
-  const adverse = scenario?.adverse;
-  const inventory = scenario?.inventory;
+  const id = control ? "budget" : undefined;
   return (
-    <details className="risk-size">
-      <summary>
-        <span className="stress-title">
-          <Shield aria-hidden size={15} /> Size by loss budget{" "}
-          <ChevronDown aria-hidden size={15} />
-        </span>
-        <span className="stress-quote">
-          <span>
-            {baseSymbol}{" "}
-            {drop.value === undefined
-              ? "—"
-              : `−${(100 * drop.value).toFixed(2)}%`}{" "}
-            · {quoteSymbol} {shift(move)}
-          </span>
-          {adverse !== undefined && (
-            <b className={tone(adverse)}>{money(adverse)}</b>
-          )}
-        </span>
-        <span className="stress-context">
-          {drop.active === "intraday" &&
-            `Worst of ${drop.frequency?.total ?? stressDays} days · `}
-          No LP fees · {result.costUsd ? "After costs" : "Zero costs"}
-        </span>
-        {history !== undefined && (
-          <span className="stress-breaches">
-            {history.exceeded} of {history.total} CoinGecko moves exceed{" "}
-            {usdAmount(Number(budget))}
-          </span>
-        )}
-      </summary>
-      <DropControls
-        base={baseSymbol}
-        book={book}
-        custom={typeof choice === "object"}
-        drop={drop}
-        select={select}
+    <details className="risk-size" id={id}>
+      <SizeSummary
+        baseSymbol={baseSymbol}
+        budget={budget}
+        costUsd={result.costUsd}
+        scenarios={scenarios}
       />
-      <fieldset className="stress-moves">
-        <legend>{quoteSymbol} price change in USD</legend>
-        {[-10, 0, 10].map((percent) => (
+      {joint !== undefined && (
+        <fieldset aria-label="Loss scenarios" className="stress-modes">
           <button
-            aria-pressed={move === percent}
-            key={percent}
-            onClick={() => setMove(percent)}
+            aria-pressed={paired === undefined}
+            onClick={() => pair()}
             type="button"
           >
-            {shift(percent)}
+            Daily lows
           </button>
-        ))}
-      </fieldset>
-      {inventory !== undefined && (
-        <p className="stress-inventory">
-          {inventory.base === 0 && (
-            <>At these prices the position holds only {quoteSymbol}.</>
+          <button
+            aria-pressed={paired !== undefined}
+            onClick={() => pair("tail")}
+            type="button"
+          >
+            Paired closes
+          </button>
+        </fieldset>
+      )}
+      {joint !== undefined && paired !== undefined ? (
+        <PairedSizing
+          base={baseSymbol}
+          book={joint}
+          budget={Number(budget)}
+          choose={pair}
+          selected={paired}
+        />
+      ) : (
+        <>
+          <DropControls
+            base={baseSymbol}
+            book={book}
+            custom={typeof choice === "object"}
+            drop={drop}
+            select={select}
+          />
+          <fieldset className="stress-moves">
+            <legend>{quoteSymbol} price change in USD</legend>
+            {[-10, 0, 10].map((percent) => (
+              <button
+                aria-pressed={move === percent}
+                key={percent}
+                onClick={() => setMove(percent)}
+                type="button"
+              >
+                {shift(percent)}
+              </button>
+            ))}
+          </fieldset>
+          {inventory !== undefined && (
+            <p className="stress-inventory">
+              {inventory.base === 0 && (
+                <>At these prices the position holds only {quoteSymbol}.</>
+              )}
+              {inventory.quote === 0 && (
+                <>At these prices the position holds only {baseSymbol}.</>
+              )}
+              {inventory.base > 0 && inventory.quote > 0 && (
+                <>At these prices the position holds both tokens.</>
+              )}{" "}
+              Actual losses can be larger.
+            </p>
           )}
-          {inventory.quote === 0 && (
-            <>At these prices the position holds only {baseSymbol}.</>
-          )}
-          {inventory.base > 0 && inventory.quote > 0 && (
-            <>At these prices the position holds both tokens.</>
-          )}{" "}
-          Actual losses can be larger.
-        </p>
+        </>
       )}
       <BudgetControls
         adverse={adverse}
@@ -366,7 +471,7 @@ export function StressSizing({
         result={result}
         setBudget={setBudget}
       />
-      {history !== undefined && (
+      {jointChoice === undefined && history !== undefined && (
         <LossHistory
           base={baseSymbol}
           budget={Number(budget)}

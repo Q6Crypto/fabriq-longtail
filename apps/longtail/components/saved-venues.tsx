@@ -1,5 +1,5 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import {
   captures,
   compareDay,
@@ -169,12 +169,6 @@ export function SavedVenues({
 }) {
   const sharedClose = comparisonClose(result, mode);
   const setup = { sharedClose, settings };
-  useEffect(() => {
-    // The page can load before this verified snapshot is available.
-    if (window.location.hash === "#venues") {
-      document.getElementById("venues")?.scrollIntoView();
-    }
-  }, []);
   return (
     <section
       aria-label="Same-pair venue comparison"

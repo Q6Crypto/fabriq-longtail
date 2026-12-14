@@ -47,7 +47,8 @@ For an optional online check, run `bun run verify-ranges`. It checks the two pri
 
 [Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) supplies the price chart, three pre-entry ranges, downside sizing and a second estimate of fees and closing value. [Top pools](https://docs.coingecko.com/reference/top-pools-contract-address) ranks pools matched to Solana addresses and both token mints.
 
-- **[Size by loss budget](https://longtail.fabriq.trade/example?drop=tail)** applies up to 180 earlier daily drops to the same opening inventory. With Balanced PUMP and SOL unchanged, 112 of 180 moves exceeded $25. Sizing for the 95th percentile reduces the deposit to $212.82 and leaves 9 moves over budget. Each shock assumes zero fee income and includes costs.
+- **[Size by loss budget](https://longtail.fabriq.trade/example?drop=tail#budget)** tests the same opening inventory against earlier daily lows. With Balanced PUMP and SOL unchanged, 112 of 180 moves exceeded $25. Sizing for the 95th percentile reduces the deposit to $212.82 and leaves 9 moves over budget.
+- **[Move both tokens together](https://longtail.fabriq.trade/example?paired=tail#budget)** applies PUMP and SOL returns from matching UTC closes. Here 62 of 180 moves exceeded $25. Closing prices miss intraday extremes. Both tests assume zero LP fees and include costs.
 - **[Compare venues](https://longtail.fabriq.trade/example?range=Aggressive&bps=37#venues)** using the same range and costs. Try **CoinGecko** under **Exit prices**. Changing only the PUMP mark moves Orca from +$0.06 to −$0.23 versus holding. The −$0.09 check above also replaces fees. Copy the address bar to reproduce edits.
 
 ![CoinGecko pool ranking alongside same-window results across Orca, Meteora and Raydium](docs/pools.png)

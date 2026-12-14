@@ -46,12 +46,18 @@ import { dayRetention } from "../lib/day-retention";
 import { dayVolume } from "../lib/day-volume";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
+import { savedMoves } from "../lib/saved-moves";
 import { setupPath } from "../lib/shared-setup";
 import { subperiods } from "../lib/subperiods";
 import type { Opportunity } from "../lib/volume-replay";
 import { xsolVolume } from "../lib/xsol-book";
 import { Brand, Venue } from "./common";
 import { EntryWindows, WindowVerdict } from "./entry-windows";
+import {
+  CompareNav,
+  QuickNav,
+  useExampleNavigation,
+} from "./example-navigation";
 import { ExamplePrice } from "./example-price";
 import { GrowthCheck } from "./growth-check";
 import { PnlChart } from "./pnl-chart";
@@ -109,7 +115,11 @@ function Readout({
     [snapshot, result]
   );
   return (
-    <section aria-label="Replay results" className="panel example-chart">
+    <section
+      aria-label="Replay results"
+      className="panel example-chart"
+      id="results"
+    >
       <div aria-live="polite" className="example-metrics">
         <div>
           Fabriq net P&amp;L
@@ -456,9 +466,14 @@ function useExampleSettings(day: Day) {
 
 function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const { example } = day;
-  const { book, symbol, venue } = examples[example];
+  const { symbol, venue } = examples[example];
+  const book = useMemo(
+    () => ({ ...examples[example].book, paired: savedMoves(example) }),
+    [example]
+  );
   const defaults = useMemo(() => initialSetup(example), [example]);
   const { control, draft, setDraft, set } = useExampleSettings(day);
+  const section = useExampleNavigation(example);
   const { profile, settings: active } = control.value;
   const select = (next: Profile) => control.change({ profile: next });
   const [revision, restart] = useState(0);
@@ -501,13 +516,16 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           </p>
         </div>
         <Link
+          aria-label="Open in live simulator"
           className="example-live"
           href={setupPath(result, fields)}
           prefetch={false}
         >
-          Open in live simulator <ArrowUpRight aria-hidden size={16} />
+          <span>Open in</span> Live simulator{" "}
+          <ArrowUpRight aria-hidden size={16} />
         </Link>
       </div>
+      <QuickNav result={result} />
       <div className="example-workspace">
         <Readout
           benchmark={baseline[profile]}
@@ -545,7 +563,8 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           />
         </div>
       </div>
-      {example === "pump" && (
+      <CompareNav example={example} section={section} />
+      {section === "venues" && (
         <SavedVenues
           changeMode={(mode) => control.change({ mode })}
           day={day}
@@ -560,6 +579,8 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       <section
         aria-label="Compare pre-entry ranges"
         className="panel example-comparison"
+        hidden={section !== "ranges"}
+        id="ranges"
       >
         <RangeOutcomes
           book={book}
@@ -574,23 +595,30 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           <b>{usdAmount(middle.fees)}</b> for Balanced.
         </p>
         {example === "pump" && <RangeEvidence />}
-        <div id="entry-windows">
-          <EntryWindows
-            baseSymbol={symbol}
-            quoteSymbol="SOL"
-            result={result}
-            snapshot={day.snapshot}
-          />
-        </div>
       </section>
-      <ReplayRisk
-        book={book}
-        fields={fields}
-        resize={(capital) => edit({ capital })}
-        result={result}
-        showSizing={false}
-        snapshot={day.snapshot}
-      />
+      <section
+        aria-label="Timing comparison"
+        className="panel example-comparison"
+        hidden={section !== "entry-windows"}
+        id="entry-windows"
+      >
+        <EntryWindows
+          baseSymbol={symbol}
+          quoteSymbol="SOL"
+          result={result}
+          snapshot={day.snapshot}
+        />
+      </section>
+      <div hidden={section !== "risk"} id="risk">
+        <ReplayRisk
+          book={book}
+          fields={fields}
+          resize={(capital) => edit({ capital })}
+          result={result}
+          showSizing={false}
+          snapshot={day.snapshot}
+        />
+      </div>
       <SnapshotNote day={day} result={result} settings={active} />
     </>
   );
@@ -693,6 +721,14 @@ export function ExampleReplay() {
               <Venue name={examples.xsol.dex} /> Raydium · xSOL
             </button>
           </fieldset>
+          <a
+            className="example-powered"
+            href="https://www.coingecko.com/en/api"
+            rel="noreferrer"
+            target="_blank"
+          >
+            Powered by CoinGecko API <ArrowUpRight aria-hidden size={13} />
+          </a>
         </div>
         {day ? (
           <Explorer day={day} key={active} peers={{ raydium, meteora }} />

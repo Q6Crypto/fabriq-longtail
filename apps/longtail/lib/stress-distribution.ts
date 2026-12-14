@@ -57,7 +57,7 @@ function same(a: number, b: number) {
 
 // Snapshots have no address. The caller selects the pool, and we reconcile
 // its opening marks and inventory before applying shocks to this position.
-function opening(r: SimulationResult, snapshot: ReplaySnapshot) {
+export function stressPosition(r: SimulationResult, snapshot: ReplaySnapshot) {
   const { capital, entryQuoteUsd: quote, range } = r;
   const { market, samples, rows } = snapshot;
   const first = samples.find((s) => s.slot === 0);
@@ -153,7 +153,7 @@ export function stressDistribution({
   ) {
     return;
   }
-  const position = opening(r, snapshot);
+  const position = stressPosition(r, snapshot);
   if (!position) {
     return;
   }

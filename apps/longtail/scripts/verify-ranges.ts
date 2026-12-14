@@ -14,6 +14,7 @@ import {
   stepCounts,
 } from "../lib/day-book";
 import { dayVolume } from "../lib/day-volume";
+import { pairedMoves, SOL_MARKET } from "../lib/paired-history";
 import { profileOutcomes } from "../lib/range-outcomes";
 import {
   dailyStress,
@@ -24,6 +25,7 @@ import {
 } from "../lib/range-recommendations";
 import { matchingPreset, readReplayEvidence } from "../lib/replay-evidence";
 import { checkWindow } from "../lib/replay-sources";
+import { savedMoves } from "../lib/saved-moves";
 import { volumeOpportunity } from "../lib/volume-replay";
 import { xsolBook, xsolInputHash, xsolVolume } from "../lib/xsol-book";
 
@@ -35,7 +37,11 @@ type Market = {
   feeBps: number;
 };
 
-async function candles(pool: Market, interval: "5m" | "1d", before: number) {
+async function candles(
+  pool: Pick<Market, "address" | "base">,
+  interval: "5m" | "1d",
+  before: number
+) {
   const url = new URL("https://longtail-api.fabriq.trade/v1/candles");
   url.search = new URLSearchParams({
     pool: pool.address,
@@ -169,6 +175,25 @@ async function verifyDay(capture: Capture) {
     recommendationCutoff(original.start, "1d")
   );
   deepStrictEqual(dailyStress(days, pool, original.start), stress);
+  const reference = await candles(
+    SOL_MARKET,
+    "1d",
+    recommendationCutoff(original.start, "1d")
+  );
+  const moves = pairedMoves(
+    days,
+    reference,
+    { ...pool, quote: file.payload.quoteMint },
+    original.start
+  );
+  deepStrictEqual(
+    moves,
+    savedMoves(name === "PUMP" ? "pump" : "xsol"),
+    "Historical paired USD moves changed."
+  );
+  console.log(
+    `${name}/SOL · Verified ${moves.length} paired daily moves from two CoinGecko pools.`
+  );
   const during = await candles(pool, "5m", original.end);
   deepStrictEqual(
     feeOpportunity(during, capture, snapshot, original),
