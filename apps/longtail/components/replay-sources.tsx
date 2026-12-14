@@ -20,12 +20,14 @@ import {
   sampleLedger,
   type WindowCheck,
 } from "../lib/replay-sources";
+import type { RollingInputs } from "../lib/rolling-coverage";
 import { getHistory } from "../lib/use-pool-chart";
 import { volumeOpportunity } from "../lib/volume-replay";
 import { VolumeReplay } from "./volume-replay";
 import "./replay-sources.css";
 
 type Props = {
+  rolling?: RollingInputs;
   paired?: readonly PairedMove[];
   result: SimulationResult;
   data: PoolChart;
@@ -323,6 +325,7 @@ export function ReplaySources(
           opportunity={opportunity}
           paired={props.paired}
           result={r}
+          rolling={props.rolling}
           selection={selection}
           snapshot={props.snapshot}
         />

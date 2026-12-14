@@ -13,10 +13,12 @@ import { coverageAtFees, type PairedMove } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
 import { quoteCost } from "../lib/quote-cost";
 import type { Reference } from "../lib/replay-sources";
+import { type RollingInputs, rollingCoverage } from "../lib/rolling-coverage";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
 import "./volume-replay.css";
 
 type Props = {
+  rolling?: RollingInputs;
   paired?: readonly PairedMove[];
   selection: { percent?: number; set: (next?: number) => void };
   result: SimulationResult;
@@ -88,13 +90,14 @@ function VolumePreview({
   );
 }
 function Coverage({
+  rolling,
   result,
   snapshot,
   paired,
   opportunity,
   percent,
   fees,
-}: Pick<Props, "result" | "snapshot" | "paired" | "opportunity"> & {
+}: Pick<Props, "result" | "snapshot" | "paired" | "opportunity" | "rolling"> & {
   percent: number;
   fees: number;
 }) {
@@ -107,8 +110,32 @@ function Coverage({
   }
   const unknown =
     quoteCost(result, snapshot, opportunity.rate)?.impactUsd === undefined;
+  const history =
+    rolling &&
+    rollingCoverage(result, snapshot, rolling, {
+      feeBps: opportunity.rate,
+      lpPercent: percent,
+    });
   return (
     <p className="volume-match">
+      {history !== undefined && (
+        <span className="volume-daily">
+          <b>Daily CoinGecko volume</b> · Matched holding after costs in{" "}
+          <b>
+            {history.covered} of {history.total}
+          </b>{" "}
+          {history.days}-day scenarios, or {history.halfCovered} at half fees.
+          Median net {money(history.medianPnl)} · Median vs. holding{" "}
+          {money(history.medianEdge)}. Each day uses its own volume, spread
+          evenly between closes, with the replay’s average liquidity share.{" "}
+          {history.limited !== undefined && (
+            <span className="sim-warning">
+              At {history.limited.percent}% active share,{" "}
+              {history.limited.covered} of {history.total} match holding.{" "}
+            </span>
+          )}
+        </span>
+      )}
       <b>Fixed-fee stress test</b> · Fees and range stay fixed across{" "}
       {coverage.total} earlier {coverage.days}-day CoinGecko price moves. The LP
       matches holding after costs in <b>{coverage.covered}</b> scenarios at{" "}
@@ -127,6 +154,7 @@ function Coverage({
 }
 
 export function VolumeReplay({
+  rolling,
   selection,
   paired,
   result,
@@ -204,6 +232,7 @@ export function VolumeReplay({
           paired={paired}
           percent={percent}
           result={result}
+          rolling={rolling}
           snapshot={snapshot}
         />
         <div className="volume-effects">

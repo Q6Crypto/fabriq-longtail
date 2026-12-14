@@ -4,6 +4,7 @@ import {
   supportsRanges,
 } from "@fabriq/longtail-contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { dailyTurnover } from "./daily-turnover";
 import { pairedMoves, SOL_MARKET } from "./paired-history";
 import {
   dailyStress,
@@ -45,16 +46,31 @@ function usePairedHistory(minutes: number, page?: PoolChart, before?: number) {
     loadReference(page, before);
     return () => controller.abort();
   }, [page, before]);
-  return useMemo(
-    () =>
-      state && state.page === page && state.before === before
-        ? pairedMoves(state.page, state.reference, state.page.market, {
-            entry: state.before,
-            minutes,
-          })
-        : undefined,
-    [state, before, page, minutes]
-  );
+  return useMemo(() => {
+    if (!state || state.page !== page || state.before !== before) {
+      return {};
+    }
+    const { reference } = state;
+    const paired = pairedMoves(page, reference, page.market, {
+      entry: before,
+      minutes,
+    });
+    if (minutes % 1440 !== 0 || paired.length < 20) {
+      return { paired };
+    }
+    const daily =
+      minutes === 1440
+        ? paired
+        : pairedMoves(page, reference, page.market, before);
+    return {
+      paired,
+      rolling: {
+        daily,
+        turnover: dailyTurnover(page, page.market, before),
+        days: minutes / 1440,
+      },
+    };
+  }, [state, before, page, minutes]);
 }
 function useDailyLosses(
   { address, base, quote }: Pool,
@@ -98,14 +114,14 @@ function useDailyLosses(
         : undefined,
     [page, address, base, before, minutes]
   );
-  const paired = usePairedHistory(
+  const { paired, rolling } = usePairedHistory(
     minutes,
     stress && quote === SOL_MARKET.base && page?.market.quote === quote
       ? page
       : undefined,
     before
   );
-  return { stress, paired };
+  return { stress, paired, rolling };
 }
 
 function remember(
@@ -189,15 +205,15 @@ export function useRangeRecommendations(
     };
   }, [address, base, dex, binStep, before, windowMinutes, key, response?.key]);
   const result = response?.key === key ? response.result : undefined;
-  const { stress, paired } = useDailyLosses(pool, minutes, before);
+  const { stress, paired, rolling } = useDailyLosses(pool, minutes, before);
   const book = useMemo(() => {
     if (typeof result !== "object") {
       return;
     }
     return stress && result.source === "CoinGecko"
-      ? { ...result, stress, paired }
+      ? { ...result, stress, paired, rolling }
       : result;
-  }, [result, stress, paired]);
+  }, [result, stress, paired, rolling]);
   function retry() {
     setResponse(undefined);
   }

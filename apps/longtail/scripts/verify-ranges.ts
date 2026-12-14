@@ -7,6 +7,7 @@ import type {
   SimulationResult,
 } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
+import { dailyTurnover } from "../lib/daily-turnover";
 import {
   blockDrawdowns,
   dayBook,
@@ -26,6 +27,7 @@ import {
 import { matchingPreset, readReplayEvidence } from "../lib/replay-evidence";
 import { checkWindow } from "../lib/replay-sources";
 import { savedMoves } from "../lib/saved-moves";
+import { savedTurnover } from "../lib/saved-turnover";
 import { volumeOpportunity } from "../lib/volume-replay";
 import { xsolBook, xsolInputHash, xsolVolume } from "../lib/xsol-book";
 
@@ -187,6 +189,24 @@ async function verifyDay(capture: Capture) {
     original.start
   );
   const risk = file.payload.pairedRisk;
+  const example = name === "PUMP" ? "pump" : "xsol";
+  const turnover = dailyTurnover(days, pool, original.start);
+  deepStrictEqual(
+    turnover,
+    savedTurnover(example),
+    "Historical pool volume changed."
+  );
+  deepStrictEqual(
+    turnover.map(({ day }) => day),
+    moves.map(({ day }) => day),
+    "Volume and paired closing prices cover different days."
+  );
+  deepStrictEqual(
+    risk.input.turnover,
+    turnover,
+    "Daily volume inputs in the download changed."
+  );
+  strictEqual(risk.rolling.total, turnover.length);
   deepStrictEqual(
     risk.input.moves,
     moves,
@@ -200,11 +220,11 @@ async function verifyDay(capture: Capture) {
   strictEqual(risk.input.volume.feeBps, expectedVolume.rate);
   deepStrictEqual(
     moves,
-    savedMoves(name === "PUMP" ? "pump" : "xsol"),
+    savedMoves(example),
     "Historical paired USD moves changed."
   );
   console.log(
-    `${name}/SOL · Verified ${moves.length} paired daily moves from two CoinGecko pools.`
+    `${name}/SOL · Verified ${moves.length} paired daily moves and matching pool volumes from CoinGecko.`
   );
   const during = await candles(pool, "5m", original.end);
   deepStrictEqual(

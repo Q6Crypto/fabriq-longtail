@@ -7,7 +7,10 @@ import {
 } from "@fabriq/longtail-contracts";
 import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
 import { atSharedClose } from "../../longtail/lib/exit-valuation";
-import { pairedReport } from "../../longtail/lib/paired-evidence";
+import {
+  pairedReport,
+  withoutFeeInputs,
+} from "../../longtail/lib/paired-evidence";
 import {
   type createReplayEvidence,
   evidenceCaveat,
@@ -206,10 +209,10 @@ function reprice(input: Window["input"], selected: Window, detailed: boolean) {
     const sameRange =
       input.range?.low === selected.input.range?.low &&
       input.range?.high === selected.input.range?.high;
-    const paired = selected.paired && {
-      ...selected.paired,
-      volume: sameRange ? selected.paired.volume : undefined,
-    };
+    const paired =
+      selected.paired && !sameRange
+        ? withoutFeeInputs(selected.paired)
+        : selected.paired;
     return json({
       ...result,
       mode: "offline",

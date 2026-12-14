@@ -10,6 +10,7 @@ import {
   validRange,
 } from "@fabriq/longtail-contracts";
 import type { PairedMove } from "./paired-history";
+import type { RollingInputs } from "./rolling-coverage";
 import { priceFactor, priceText } from "./simulation";
 
 export const profiles = ["Conservative", "Balanced", "Aggressive"] as const;
@@ -18,6 +19,7 @@ const minimumBars = 12;
 type Band = { low: string; high: string; width: number };
 export type Recommendations = {
   paired?: readonly PairedMove[];
+  rolling?: RollingInputs;
   stress?: {
     intraday: number[];
     worstDay: number;

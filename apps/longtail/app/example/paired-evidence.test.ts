@@ -8,6 +8,7 @@ import {
   readReplayEvidence,
 } from "../../lib/replay-evidence";
 import { savedMoves } from "../../lib/saved-moves";
+import { savedTurnover } from "../../lib/saved-turnover";
 import {
   checkExample,
   type Example,
@@ -28,6 +29,11 @@ async function exported(example: Example, retention?: number) {
   const settings = initialSetup(example);
   const position = recalculate(day, settings).Balanced;
   const paired = pairedInputs({
+    rolling: {
+      days: 30,
+      daily: savedMoves(example),
+      turnover: savedTurnover(example),
+    },
     pool: position.pool,
     moves: savedMoves(example),
     paired: "tail",
@@ -60,6 +66,9 @@ test("portable evidence preserves the selected loss budget and both fee levels",
   equal(risk.fixedFees.halfCovered, 55);
   equal(risk.fixedFees.grossFees, false);
   equal(risk.fixedFees.unknownImpact, false);
+  equal(risk.rolling?.total, 151);
+  equal(risk.rolling?.covered, 79);
+  equal(risk.rolling?.days, 30);
 });
 test("the assumed cut scales only fee coverage, including zero, and keeps impact warnings", async () => {
   const testRisk = async (percent?: number) =>
@@ -76,6 +85,10 @@ test("the assumed cut scales only fee coverage, including zero, and keeps impact
   equal(half.fixedFees.covered, 58);
   equal(half.fixedFees.grossFees, false);
   equal(none.fixedFees.covered, 0);
+  equal(gross.rolling?.covered, 16);
+  equal(gross.rolling?.halfCovered, 12);
+  equal(half.rolling?.covered, 12);
+  equal(none.rolling?.covered, 0);
 });
 test("rehashing cannot hide inconsistent loss, fees, sample dates or count edits", async () => {
   const original = await exported("pump");
@@ -112,5 +125,16 @@ test("rehashing cannot hide inconsistent loss, fees, sample dates or count edits
   });
   await check((r) => {
     r.input.budgetUsd = -1;
+  });
+  await check((r) => {
+    ok(r.rolling);
+    r.rolling.rows[0].fees += 10;
+  });
+  await check((r) => {
+    ok(r.input.turnover);
+    r.input.turnover[0].perBps *= 2;
+  });
+  await check((r) => {
+    r.input.windowDays = 7;
   });
 });

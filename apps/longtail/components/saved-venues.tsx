@@ -21,7 +21,7 @@ import {
 } from "../lib/data";
 import { atSharedClose, type SharedClose } from "../lib/exit-valuation";
 import { largeFeeShare } from "../lib/fee-capacity";
-import type { PairedInputs } from "../lib/paired-evidence";
+import { type PairedInputs, withoutFeeInputs } from "../lib/paired-evidence";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { Venue } from "./common";
@@ -53,10 +53,8 @@ function VenueCard({
   const share = largeFeeShare(result);
   const carried = result.coverage.carriedMinutes ?? 0;
   const range = result.effectiveRange;
-  const assumptions = paired && {
-    ...paired,
-    volume: name === "pump" ? paired.volume : undefined,
-  };
+  const assumptions =
+    paired && name !== "pump" ? withoutFeeInputs(paired) : paired;
   return (
     <li>
       <div className="entry-window-top">

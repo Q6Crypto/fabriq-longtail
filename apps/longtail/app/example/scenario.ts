@@ -12,6 +12,7 @@ import {
 } from "./day";
 
 export type Scenario = {
+  horizon?: 1 | 7 | 30;
   profile: Profile;
   settings: Settings;
   mode: ExitMode;
@@ -75,6 +76,9 @@ function restorePricedSetup(
     settings.swapOrigin = origin;
   }
 }
+function scenarioDays(horizon: number) {
+  return horizon === 7 || horizon === 30 ? horizon : undefined;
+}
 export function restoredScenario(day: Day, search: string): Scenario {
   const params = new URLSearchParams(search);
   const initial = freshScenario(day.example);
@@ -95,7 +99,9 @@ export function restoredScenario(day: Day, search: string): Scenario {
   const budget = amount(params, "budget", "25");
   const mode = priceOptions.find((name) => name === params.get("exit"));
   const paired = params.get("paired");
+  const horizon = Number(params.get("horizon"));
   return {
+    horizon: scenarioDays(horizon),
     paired: paired === "tail" || paired === "worst" ? paired : undefined,
     settings,
     profile:
@@ -136,6 +142,7 @@ export function scenarioSearch(example: Example, scenario: Scenario) {
   set("share", retention, undefined);
   set("quote", move, 0);
   set("paired", scenario.paired, undefined);
+  set("horizon", scenario.horizon, 1);
   if (Number(budget) > 0 && Number.isFinite(Number(budget))) {
     set("budget", Number(budget), 25);
   }

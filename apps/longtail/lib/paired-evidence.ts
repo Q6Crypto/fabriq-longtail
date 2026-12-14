@@ -3,6 +3,7 @@ import {
   type SimulationResult,
 } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
+import type { DailyTurnover } from "./daily-turnover";
 import {
   coverageAtFees,
   type PairedMove,
@@ -12,6 +13,7 @@ import {
 import { quoteCost } from "./quote-cost";
 import { stressSize } from "./range-outcomes";
 import { stressDays } from "./range-recommendations";
+import { type RollingInputs, rollingCoverage } from "./rolling-coverage";
 import { type Opportunity, volumeResult } from "./volume-replay";
 
 type FeeInputs = {
@@ -26,6 +28,9 @@ export type PairedInputs = {
   budgetUsd?: number;
   selected?: "tail" | "worst";
   volume?: FeeInputs;
+  turnover?: readonly DailyTurnover[];
+  daily?: readonly PairedMove[];
+  windowDays?: number;
 };
 
 type Setup = {
@@ -35,6 +40,7 @@ type Setup = {
   paired?: PairedInputs["selected"];
   opportunity?: Opportunity;
   retention?: number;
+  rolling?: RollingInputs;
 };
 
 export function pairedInputs({
@@ -44,6 +50,7 @@ export function pairedInputs({
   paired,
   opportunity,
   retention,
+  rolling,
 }: Setup): PairedInputs | undefined {
   if (!moves || moves.length < 20) {
     return;
@@ -55,6 +62,12 @@ export function pairedInputs({
     budgetUsd:
       budgetUsd > 0 && Number.isFinite(budgetUsd) ? budgetUsd : undefined,
     selected: paired,
+    ...(rolling &&
+      opportunity?.source === "CoinGecko" && {
+        turnover: rolling.turnover,
+        windowDays: rolling.days,
+        daily: moves[0].days === undefined ? undefined : rolling.daily,
+      }),
     volume:
       opportunity?.source === "CoinGecko"
         ? {
@@ -64,6 +77,39 @@ export function pairedInputs({
           }
         : undefined,
   };
+}
+
+function dailyData(input: PairedInputs) {
+  const { turnover, daily, windowDays, volume } = input;
+  if (
+    turnover === undefined &&
+    daily === undefined &&
+    windowDays === undefined
+  ) {
+    return;
+  }
+  if (
+    !(volume && Array.isArray(turnover)) ||
+    turnover.length > stressDays ||
+    (daily !== undefined &&
+      (!Array.isArray(daily) || daily.length > stressDays)) ||
+    windowDays === undefined ||
+    !Number.isInteger(windowDays) ||
+    windowDays < 1 ||
+    windowDays > 30
+  ) {
+    throw new Error("Invalid rolling fee inputs.");
+  }
+  return {
+    turnover: turnover.map(({ day, perBps }) => ({ day, perBps })),
+    daily: daily?.map(({ day, base, quote }) => ({ day, base, quote })),
+    windowDays,
+  };
+}
+
+export function withoutFeeInputs(input: PairedInputs): PairedInputs {
+  const { basePool, moves, budgetUsd, selected } = input;
+  return { basePool, moves, budgetUsd, selected };
 }
 
 // Copy only the derived data used by the calculation. Never include the live
@@ -93,6 +139,7 @@ function normalize(input: PairedInputs): PairedInputs {
     budgetUsd,
     selected,
     volume: volume === undefined ? undefined : normalizeFees(volume),
+    ...dailyData(input),
   };
 }
 
@@ -187,5 +234,18 @@ export function pairedReport(
       breakEvenFees,
     })),
     fixedFees: feeTest(r, snapshot, input),
+    rolling:
+      input.volume && input.turnover && input.windowDays
+        ? rollingCoverage(
+            r,
+            snapshot,
+            {
+              daily: input.daily ?? input.moves,
+              turnover: input.turnover,
+              days: input.windowDays,
+            },
+            input.volume
+          )
+        : undefined,
   };
 }

@@ -14,6 +14,7 @@ async function verify(path: string) {
   } = await readReplayEvidence(file);
   const displayed = sharedExit ?? result;
   const fixed = pairedRisk?.fixedFees;
+  const rolling = pairedRisk?.rolling;
   const usd = (n: number) =>
     n.toLocaleString("en-US", { style: "currency", currency: "USD" });
   console.log(
@@ -39,6 +40,17 @@ async function verify(path: string) {
             `Matched holding after costs · ${fixed.covered}/${fixed.total} at fixed ${usd(fixed.fees)} · ${fixed.halfCovered}/${fixed.total} at half fees`,
             ...(fixed.grossFees ? ["Gross fees assume no protocol cut."] : []),
             ...(fixed.unknownImpact ? ["Price impact unknown."] : []),
+          ]
+        : []),
+      ...(rolling
+        ? [
+            `Rolling ${rolling.days}-day scenarios · ${rolling.covered}/${rolling.total} matched holding using daily volume · ${rolling.halfCovered}/${rolling.total} at half fees`,
+            `Median net ${usd(rolling.medianPnl)} · Median vs. holding ${usd(rolling.medianEdge)} · Worst vs. holding ${usd(rolling.worstEdge)}. Assumes replay liquidity and uniform volume between closes.`,
+          ]
+        : []),
+      ...(rolling?.limited
+        ? [
+            `At ${rolling.limited.percent}% active liquidity share · ${rolling.limited.covered}/${rolling.total} matched holding · Median vs. holding ${usd(rolling.limited.median)}`,
           ]
         : []),
       evidenceCaveat,

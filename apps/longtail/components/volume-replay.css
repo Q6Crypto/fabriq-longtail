@@ -169,3 +169,7 @@
     padding: 10px;
   }
 }
+.volume-match .volume-daily {
+  display: block;
+  margin-bottom: 8px;
+}

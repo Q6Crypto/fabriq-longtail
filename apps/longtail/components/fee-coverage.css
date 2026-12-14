@@ -118,7 +118,151 @@
 .example-coverage svg {
   flex-shrink: 0;
 }
+.rolling-head,
+.rolling-legend,
+.rolling-dates {
+  display: flex;
+  gap: 8px 18px;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.fee-coverage .rolling-cap {
+  max-width: none;
+  color: #ffbf89;
+  background: #271d17;
+  border-radius: 6px;
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  font-size: 12px;
+}
+.rolling-switch {
+  margin: 0;
+  min-width: 0;
+  display: flex;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  padding: 3px;
+  border-radius: 9px;
+  gap: 3px;
+}
+.rolling-switch button {
+  background: none;
+  color: inherit;
+  border-radius: 6px;
+  font-size: 13px;
+  padding: 7px 17px;
+  border: 1px solid transparent;
+}
+.rolling-switch button:hover {
+  color: white;
+}
+.rolling-switch button[aria-pressed="true"] {
+  color: #ffab78;
+  background: #342017;
+  border-color: #6d3823;
+}
+.fee-cases b.gain,
+.rolling-legend b.gain {
+  color: #35e6bd;
+}
+.fee-cases b.loss,
+.rolling-legend b.loss {
+  color: #ff8585;
+}
+.rolling-chart {
+  padding: 13px 15px 9px;
+  background: #141419;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.rolling-rank b,
+.rolling-legend b,
+.fee-control b {
+  color: #f0f0f6;
+}
+.rolling-legend > span b {
+  margin-left: 6px;
+}
+.rolling-dates {
+  color: #9e9ead;
+  gap: 4px;
+}
+.rolling-frame {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 9px;
+  margin: 12px 0 6px;
+}
+.rolling-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #b5b5c3;
+  font-size: 11px;
+  text-align: right;
+}
+.rolling-plot {
+  position: relative;
+  height: 104px;
+}
+.rolling-plot svg,
+.rolling-plot input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  width: 100%;
+}
+.rolling-plot input {
+  margin: 0;
+  opacity: 0;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.rolling-plot:has(input:focus-visible) {
+  outline: 2px solid var(--orange);
+  outline-offset: 3px;
+}
+.fee-coverage .rolling-note {
+  max-width: none;
+  margin-top: 10px;
+  font-size: 12px;
+}
+.fee-control {
+  margin-top: 10px;
+  font-size: 12px;
+}
+.fee-control summary {
+  cursor: pointer;
+  color: #c1d6ff;
+}
 @media (max-width: 800px) {
+  .rolling-head {
+    gap: 10px;
+  }
+  .rolling-switch {
+    flex: 1 1 100%;
+  }
+  .rolling-switch button {
+    flex: 1;
+    padding: 9px 7px;
+  }
+  .rolling-chart {
+    padding: 10px;
+  }
+  .rolling-legend {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+  .rolling-chart .rolling-legend span {
+    min-height: 2.8em;
+  }
+  .rolling-dates {
+    font-size: 11px;
+  }
   .fee-cases {
     grid-template-columns: 1fr;
   }

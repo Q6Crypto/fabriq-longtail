@@ -16,7 +16,7 @@ async function scenario(
     example
   );
   const positions = recalculate(day, { ...initialSetup(example), overhead });
-  return feeCoverage(day, positions, savedMoves(example), retention);
+  return feeCoverage(day, positions, savedMoves(example), { retention });
 }
 test("paired fee thresholds reprice three strategies with the same CoinGecko assumption", async () => {
   const pump = await scenario("pump");

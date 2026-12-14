@@ -4,6 +4,11 @@ import { dayVolume } from "../../lib/day-volume";
 import { coverageAtFees, type PairedMove } from "../../lib/paired-history";
 import { quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
+import {
+  type RollingReport,
+  rollingCoverage,
+} from "../../lib/rolling-coverage";
+import { savedTurnover } from "../../lib/saved-turnover";
 import { type Opportunity, volumeResult } from "../../lib/volume-replay";
 import { xsolVolume } from "../../lib/xsol-book";
 import type { Day, Example } from "./day";
@@ -13,6 +18,7 @@ export type FeeCases = (NonNullable<ReturnType<typeof coverageAtFees>> & {
   percent: number;
   unknownImpact: boolean;
   versusHolding: number;
+  rolling?: RollingReport;
 })[];
 
 export function savedVolume(example: Example, profile: Profile) {
@@ -32,15 +38,15 @@ export function savedVolume(example: Example, profile: Profile) {
   return { opportunity, observations, exitClose: volume.exitClose };
 }
 
-// Only the relative price path's endpoint changes in these scenarios.
-// Fee income stays fixed at the selected replay's volume-based estimate.
+// Keep a one-day fixed-fee control alongside the path and volume test.
 export function feeCoverage(
   day: Day,
   outcomes: Record<Profile, SimulationResult>,
   moves: readonly PairedMove[],
-  retention?: number
+  { retention, days = 1 }: { retention?: number; days?: number } = {}
 ) {
   const rows: FeeCases = [];
+  const turnover = savedTurnover(day.example);
   for (const profile of profiles) {
     const result = outcomes[profile];
     const { opportunity } = savedVolume(day.example, profile);
@@ -61,6 +67,15 @@ export function feeCoverage(
       percent,
       unknownImpact,
       versusHolding: result.finalValue - result.holdValue,
+      rolling: rollingCoverage(
+        result,
+        day.snapshot,
+        { daily: moves, turnover, days },
+        {
+          feeBps: opportunity.rate,
+          lpPercent: percent,
+        }
+      ),
       ...coverage,
     });
   }

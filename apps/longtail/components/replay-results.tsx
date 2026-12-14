@@ -229,6 +229,7 @@ export function ReplayResults({
               costs={costs}
               data={data}
               paired={pairedInputs({
+                rolling: book?.rolling,
                 pool: r.pool,
                 moves: book?.paired,
                 budget: liveStress.value.budget,
@@ -282,6 +283,7 @@ export function ReplayResults({
           data={data}
           paired={book?.paired}
           result={r}
+          rolling={book?.rolling}
           snapshot={snapshot}
         />
       )}

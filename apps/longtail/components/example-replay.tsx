@@ -51,6 +51,7 @@ import { type PairedInputs, pairedInputs } from "../lib/paired-evidence";
 import { money } from "../lib/pnl-plot";
 import { type Profile, profiles } from "../lib/range-recommendations";
 import { savedMoves } from "../lib/saved-moves";
+import { savedTurnover } from "../lib/saved-turnover";
 import { setupPath } from "../lib/shared-setup";
 import { subperiods } from "../lib/subperiods";
 import { Brand, Venue } from "./common";
@@ -155,8 +156,9 @@ function Readout({
       />
       {coverage !== undefined && (
         <a className="example-coverage" href="#entry-windows">
-          Fixed-fee stress test · Compare full and half fees across{" "}
-          {coverage.total} price moves
+          {coverage.rolling
+            ? `Test daily volume and price moves over ${coverage.rolling.total} windows · ${coverage.rolling.days}d`
+            : "Compare fixed and half fees"}
           <ArrowUpRight aria-hidden size={13} />
         </a>
       )}
@@ -503,7 +505,13 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   );
   const result = outcomes[profile];
   const retention = control.value.retention;
+  const horizon = control.value.horizon ?? 1;
   const paired = pairedInputs({
+    rolling: {
+      days: horizon,
+      daily: book.paired,
+      turnover: savedTurnover(example),
+    },
     pool: result.pool,
     moves: book.paired,
     budget: control.value.budget,
@@ -512,8 +520,8 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
     retention,
   });
   const cases = useMemo(
-    () => feeCoverage(day, outcomes, book.paired, retention),
-    [day, outcomes, book.paired, retention]
+    () => feeCoverage(day, outcomes, book.paired, { retention, days: horizon }),
+    [day, outcomes, book.paired, retention, horizon]
   );
   const fields = exampleFields(active, profile, example);
   const order = readOrder(day, draft);
@@ -641,8 +649,10 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         {cases !== undefined && (
           <FeeCoverage
             choose={select}
+            horizon={horizon}
             rows={cases}
             selected={profile}
+            setHorizon={(next) => control.change({ horizon: next })}
             swapBps={Number(active.swapBps || 0)}
           />
         )}

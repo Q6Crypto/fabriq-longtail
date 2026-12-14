@@ -14,6 +14,7 @@ import { savedVolume } from "../../longtail/app/example/fee-coverage";
 import { pairedInputs } from "../../longtail/lib/paired-evidence";
 import { createReplayEvidence } from "../../longtail/lib/replay-evidence";
 import { savedMoves } from "../../longtail/lib/saved-moves";
+import { savedTurnover } from "../../longtail/lib/saved-turnover";
 import { offlineHandler } from "./offline-api";
 
 const base = "http://127.0.0.1:3042";
@@ -76,7 +77,7 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
   const days = examples.filter(({ input }) => input.minutes === 1440);
   const [pump, xsol] = days;
   expect(xsol.sha256).toBe(
-    "e25cb8919526d06e7fdb5d2cba65d47123c1a82c02ead38db1efd02c246b2d39"
+    "c4bd48827364e3b843ad78d1eb23393b9eb0038b5be33e80f63f76064bcf749a"
   );
   for (const target of days) {
     const other = target.pair === "PUMP/SOL" ? xsol : pump;
@@ -273,6 +274,11 @@ test("offline repricing reuses paired returns but discards range-specific fee we
       pool: input.pool,
       budget: "25",
       moves: savedMoves("pump"),
+      rolling: {
+        daily: savedMoves("pump"),
+        turnover: savedTurnover("pump"),
+        days: 7,
+      },
       opportunity: savedVolume("pump", "Balanced").opportunity,
     }),
   });
@@ -286,15 +292,19 @@ test("offline repricing reuses paired returns but discards range-specific fee we
     const read = async () => (await api(new Request(edited)).json()).pairedRisk;
     const first = await read();
     expect(first.fixedFees.covered).toBe(79);
+    expect(first.rolling.total).toBe(174);
     edited.searchParams.set("capital", "243.37");
     const resized = await read();
     expect(resized.noFees.exceeded).toBe(9);
     expect(resized.fixedFees.fees).toBeLessThan(first.fixedFees.fees);
+    expect(resized.rolling.medianFees).toBeLessThan(first.rolling.medianFees);
     edited.searchParams.set("low", "0.002");
     const moved = await read();
     expect(moved.total).toBe(180);
     expect(moved.fixedFees).toBeUndefined();
     expect(moved.input.volume).toBeUndefined();
+    expect(moved.rolling).toBeUndefined();
+    expect(moved.input.turnover).toBeUndefined();
     expect(moved.noFees.tail.loss).not.toBe(resized.noFees.tail.loss);
   });
 });

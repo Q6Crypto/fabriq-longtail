@@ -34,6 +34,11 @@ test("shareable setups round-trip prices, fee splits, stress controls and venue 
   equal(recalculate(day, zero.settings).Balanced.costUsd ?? 0, 0);
   equal(scenarioSearch("pump", freshScenario("pump")), "");
   equal(scenarioSearch("xsol", freshScenario("xsol")), "?pool=xsol");
+  equal(
+    scenarioSearch("pump", restoredScenario(day, "?horizon=30")),
+    "?horizon=30"
+  );
+  equal(scenarioSearch("pump", restoredScenario(day, "?horizon=17")), "");
 });
 test("xSOL keeps the applied $50 origin through resize, reload, range changes and the live setup URL", async () => {
   const day = await checkExample(

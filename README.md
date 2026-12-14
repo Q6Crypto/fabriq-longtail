@@ -47,7 +47,8 @@ For an optional online check, run `bun run verify-ranges`. It checks the two pri
 
 [Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) supplies the price chart, three pre-entry ranges, downside sizing and a second estimate of fees and closing value. [Top pools](https://docs.coingecko.com/reference/top-pools-contract-address) ranks pools matched to Solana addresses and both token mints.
 
-- **[Compare full and half fees](https://longtail.fabriq.trade/example#entry-windows)** across 180 earlier daily moves in PUMP and SOL. At a fixed $8.10 in fees estimated from CoinGecko volume, Balanced matched or beat holding in 79 scenarios. At $4.05 it did so in 55. These counts test sensitivity to price changes. Actual fees would have varied each day.
+- **[Test 180 PUMP/SOL days](https://longtail.fabriq.trade/example#entry-windows)** using each day’s CoinGecko volume and both tokens’ price moves. Balanced matched or beat holding in 105 scenarios, falling to 79 at half fees. The replay day was unusually easy to cover. Only 33 days needed $2.64 or less in fees.
+- **[Try 30 days on xSOL](https://longtail.fabriq.trade/example?pool=xsol&horizon=30#entry-windows)**. Even with gross fees, Balanced matched holding in 16 of 58 overlapping windows. Median net P&L was −$491.93. The model uses the replay’s liquidity share and spreads volume between daily closes. Historical depth and actual intraday trading can change these estimates.
 - **[Size by loss budget](https://longtail.fabriq.trade/example?drop=tail#budget)** tests the same opening inventory against earlier daily lows. With Balanced PUMP and SOL unchanged, 112 of 180 moves exceeded $25. Sizing for the 95th percentile reduces the deposit to $212.82 and leaves 9 moves over budget.
 - **[Move both tokens together](https://longtail.fabriq.trade/example?paired=tail#budget)** applies PUMP and SOL returns from matching UTC closes. Here 62 of 180 moves exceeded $25. Closing prices miss intraday extremes. Both tests assume zero LP fees and include costs.
 - **[Compare venues](https://longtail.fabriq.trade/example?range=Aggressive&bps=37#venues)** using the same range and costs. Try **CoinGecko** under **Exit prices**. Changing only the PUMP mark moves Orca from +$0.06 to −$0.23 versus holding. The −$0.09 check above also replaces fees. Copy the address bar to reproduce edits.
@@ -74,7 +75,9 @@ Open a [real Orca example](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2
 
 [Raydium xSOL/SOL](https://longtail.fabriq.trade/example?pool=xsol) stayed active all day and trailed holding by $9.77 **assuming 25 bps of swap costs and $0.05 fixed**. At $1,000, price impact is unknown beyond the next possible change in liquidity. [Try $50](https://longtail.fabriq.trade/example?pool=xsol&capital=50) to see a bounded estimate of 50.59 bps, including $0.09 of price impact. Neither is an execution quote.
 
-![Raydium xSOL stayed in range but fees did not cover impermanent loss and costs](docs/outcome.png)
+**[How much does competition matter?](https://longtail.fabriq.trade/example?pool=xsol#entry-windows)** Applying the replay’s 26.6% active liquidity share to past volume gives 61 of 87 one-day scenarios matching holding. At a hypothetical 5% share that falls to 17. The chart starts on the worst window. Drag or use the arrow keys to inspect the others.
+
+![Raydium xSOL daily volume scenarios, thin liquidity warning and interactive chart of LP returns versus holding](docs/outcome.png)
 
 ## What we built from 1 December 2026
 
