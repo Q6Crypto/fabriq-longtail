@@ -30,6 +30,23 @@ const row = {
 };
 
 describe("Fabriq discovery snapshot", () => {
+  test("thin quote reserves keep the pool visible without inflating liquidity", () => {
+    const catalog = buildDiscovery(
+      [],
+      [
+        { ...row, tvl: 893_813_082, quoteReserve: 167_544 },
+        { ...row, address: "edge", tvl: 1000, quoteReserve: 10 },
+        { ...row, address: "one-sided", tvl: 2000, quoteReserve: 0 },
+      ]
+    );
+    expect(
+      normalizeDiscovery(catalog).pools.map((p) => [p.tvl, p.quoteOnlyUsd])
+    ).toEqual([
+      [null, 167_544],
+      [1000, undefined],
+      [null, 0],
+    ]);
+  });
   test("retains the native orientation for direct and reversed tick pools", () => {
     const discovery = buildDiscovery(
       [identity("a"), identity("b")],

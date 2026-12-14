@@ -1,5 +1,6 @@
 import type { Discovery, Pool, Token } from "@fabriq/longtail-contracts";
 import { query } from "./clickhouse";
+import { poolLiquidity } from "./liquidity";
 
 // Eligible pools stay in All even if they have no named category.
 // Named tabs follow the serving table's base/quote-specific category_tab.
@@ -15,6 +16,7 @@ SELECT pool_id AS address, dex_id AS dex, base_token_id AS base, quote_token_id 
        if(row_number() OVER (PARTITION BY base_token_id ORDER BY observed DESC, pool_id) = 1,
           sparkline_24h, []) AS sparkline,
        h24_swap_usd AS volume, h24_lp_fee_usd AS fees,
+       if(is_inversed, current_liquidity_token_x_usd, current_liquidity_token_y_usd) AS quoteReserve,
        current_liquidity_usd AS tvl, coalesce(total_fee_percent, base_fee_percent) AS feePct,
        bin_step AS binStep
 FROM longtail_pools
@@ -87,6 +89,7 @@ type PoolRow = {
   volume: number | null;
   fees: number | null;
   tvl: number | null;
+  quoteReserve?: number | null;
   feePct: number | null;
   binStep: number | null;
 };
@@ -136,7 +139,7 @@ function poolFrom(row: PoolRow): Pool {
     eligible: row.eligible,
     categories: row.category ? [row.category] : [],
     dex: DEXES[row.dex] ?? `dex_${row.dex}`,
-    tvl: row.tvl,
+    ...poolLiquidity(row.tvl, row.quoteReserve),
     volume: row.volume,
     fees: row.fees,
     feeBps: row.feePct === null ? null : row.feePct * 100,

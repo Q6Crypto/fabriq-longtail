@@ -31,6 +31,8 @@ export type Pool = {
   volume: number | null;
   fees: number | null;
   tvl: number | null;
+  /** Only the quote reserve is shown when it backs less than 1% of the reported sum. */
+  quoteOnlyUsd?: number;
   feeBps: number | null;
   categories: string[];
   binStep?: number;
@@ -47,7 +49,15 @@ export type Discovery = {
 };
 export type RankedPool = Pick<
   Pool,
-  "address" | "base" | "quote" | "dex" | "volume" | "tvl" | "binStep" | "feeBps"
+  | "address"
+  | "base"
+  | "quote"
+  | "dex"
+  | "volume"
+  | "tvl"
+  | "quoteOnlyUsd"
+  | "binStep"
+  | "feeBps"
 > & { quoteSymbol: string; archived?: boolean };
 export type PoolRanking = { asOf: number; pools: RankedPool[] };
 export type TokenTopPools = {
@@ -82,6 +92,7 @@ export function rankedPool(pool: Pool, quoteSymbol?: string): RankedPool {
     dex: pool.dex,
     volume: recordedVolume(pool),
     tvl: pool.tvl,
+    quoteOnlyUsd: pool.quoteOnlyUsd,
     binStep: pool.binStep,
     feeBps: pool.feeBps,
   };

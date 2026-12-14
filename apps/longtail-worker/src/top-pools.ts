@@ -60,7 +60,10 @@ function matchPool(snapshot: Discovery, base: string, row: PoolRow) {
     return {
       ...rankedPool(pair.market, pair.quote.symbol),
       volume: amount(row.attributes?.volume_usd?.h24),
-      tvl: amount(row.attributes?.reserve_in_usd),
+      tvl:
+        pair.market.quoteOnlyUsd === undefined
+          ? amount(row.attributes?.reserve_in_usd)
+          : null,
     };
   }
 }

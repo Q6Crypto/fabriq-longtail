@@ -137,6 +137,19 @@ test("a completed minute uses the prior close as entry and only this minute's LP
   });
 });
 
+test("an extreme quote imbalance removes prior TVL fallback in either mint order", async () => {
+  for (const inverted of [true, false]) {
+    const reserves = [1, 30, 2000, ...(inverted ? [9, 991] : [991, 9])];
+    const data = await fixture({
+      marks: [seed, { ...mark, reserves }],
+      inverted,
+    }).read();
+    expect(data.points[0].tvl).toBe(3460);
+    expect(data.points[1].tvl).toBeNull();
+    expect(data.points[1].fees).toBe(0.75);
+  }
+});
+
 test("a delayed comparison uses the selected replay's exact entry and close", async () => {
   const close = end - 3600;
   const { read } = fixture({

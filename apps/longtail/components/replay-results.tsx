@@ -21,6 +21,7 @@ import { ReplayCoverage } from "./replay-coverage";
 import { ReplayDownload } from "./replay-download";
 import { ReplaySources } from "./replay-sources";
 import { ShareSetup } from "./share-setup";
+import { SwapCheck } from "./swap-check";
 import { price } from "./vela-chart";
 import { VenueLink } from "./venue-link";
 
@@ -161,6 +162,7 @@ export function ReplaySummary({
 
 export function ReplayResults({
   resize,
+  edit,
   fields,
   book,
   choose,
@@ -173,6 +175,7 @@ export function ReplayResults({
   book?: Recommendations;
   fields: FormValues;
   resize: (capital: string) => void;
+  edit: (patch: Partial<Pick<FormValues, "capital" | "swapBps">>) => void;
   choose: (name: Profile) => void;
   snapshot?: ReplaySnapshot;
   data: PoolChart;
@@ -237,6 +240,16 @@ export function ReplayResults({
         </div>
       </div>
       <ReplayCoverage result={r} snapshot={snapshot} />
+      {!updating && (
+        <SwapCheck
+          edit={edit}
+          feeBps={data.market.feeBps}
+          fields={fields}
+          quote={data.quoteToken.symbol}
+          result={r}
+          snapshot={snapshot}
+        />
+      )}
       {!(hidden || updating) && (
         <ReplaySources data={data} result={r} snapshot={snapshot} />
       )}

@@ -1,0 +1,113 @@
+import type { SimulationResult } from "@fabriq/longtail-contracts";
+import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
+import { feeRate, usdAmount } from "../lib/data";
+import { quoteCost } from "../lib/quote-cost";
+import type { FormValues } from "../lib/simulation";
+import "./swap-check.css";
+
+type SwapFields = Pick<FormValues, "swapBps" | "overhead">;
+type Props = {
+  quote: string;
+  fields: SwapFields;
+  feeBps: number | null;
+  snapshot?: ReplaySnapshot;
+  result: SimulationResult;
+  edit: (patch: Partial<Pick<FormValues, "capital" | "swapBps">>) => void;
+};
+function limitedLeg(entry: boolean, exit: boolean) {
+  if (entry && exit) {
+    return "Both swaps reach";
+  }
+  return entry ? "The entry swap reaches" : "The exit swap reaches";
+}
+
+export function SwapCheck({
+  quote,
+  fields,
+  feeBps,
+  snapshot,
+  result,
+  edit,
+}: Props) {
+  if (!snapshot || feeBps === null || result.model !== "concentrated") {
+    return null;
+  }
+  const cost = quoteCost(result, snapshot, feeBps);
+  if (!cost) {
+    return (
+      <p className="swap-unavailable">
+        Price impact unavailable. The replay uses your swap cost assumption.
+      </p>
+    );
+  }
+  const { entryLimited, exitLimited, limitUsd, swapUsd, impactUsd } = cost;
+  const fixed = Number(fields.overhead || 0);
+  const current = Number(fields.swapBps || 0);
+  const rate =
+    swapUsd === undefined
+      ? undefined
+      : Math.ceil((swapUsd / result.capital) * 1_000_000) / 100;
+  const canResize =
+    limitUsd >= 0.01 && fixed + (limitUsd * current) / 10_000 <= limitUsd;
+  return (
+    <div className="swap-check">
+      {rate === undefined ||
+      impactUsd === undefined ||
+      swapUsd === undefined ? (
+        <div className="swap-limited">
+          <span>
+            <b>Price impact unknown.</b> {limitedLeg(entryLimited, exitLimited)}{" "}
+            the next tick on the {quote} route. Costs use your assumption.
+          </span>
+          {canResize === true && (
+            <button
+              onClick={() => edit({ capital: limitUsd.toFixed(2) })}
+              type="button"
+            >
+              Try {usdAmount(limitUsd)}
+            </button>
+          )}
+        </div>
+      ) : (
+        <div>
+          <span>
+            Swap via {quote} · <b>{usdAmount(swapUsd)}</b> including{" "}
+            {usdAmount(impactUsd)} in price impact
+          </span>
+          <button
+            disabled={
+              current === rate ||
+              fixed + (result.capital * rate) / 10_000 > result.capital
+            }
+            onClick={() => edit({ swapBps: String(rate) })}
+            type="button"
+          >
+            {current === rate ? "Using" : "Use"} {rate} bps
+          </button>
+        </div>
+      )}
+      <details>
+        <summary>How the swap estimate works</summary>
+        <p>
+          Start and finish in {quote}. Buy the required base tokens at entry and
+          sell the withdrawn base tokens at close in this pool. The estimate
+          uses the {feeRate(feeBps)} fee tier and sampled active liquidity at
+          both ends.
+        </p>
+        <p>
+          We stop at the first possible change in liquidity.{" "}
+          {limitUsd >= 0.01
+            ? `For this range, deposits up to ${usdAmount(limitUsd)} stay inside both tick intervals.`
+            : "Even the minimum deposit reaches a tick."}{" "}
+          Other routes may cost less. Swaps are priced separately from the
+          historical path.
+        </p>
+        <p>
+          Applying the rate replaces your swap budget, rounded up to 0.01 bp.
+          The fixed cost stays separate. All comparisons use the same budget and
+          holding assumes no swaps. Recheck the rate after edits.
+        </p>
+      </details>
+    </div>
+  );
+}

@@ -1,0 +1,55 @@
+.swap-check,
+.swap-unavailable {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--muted);
+  margin: 0 0 15px;
+}
+.swap-check {
+  background: #16161b;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.swap-check > div {
+  display: flex;
+  align-items: center;
+  gap: 6px 15px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.swap-check span {
+  flex: 1 1 230px;
+}
+.swap-check b {
+  color: #eeeef2;
+}
+.swap-check .swap-limited b {
+  color: #ffc180;
+}
+.swap-check button {
+  padding: 6px 10px;
+  background: #ff651e1c;
+  border-radius: 6px;
+  color: #ff9f69;
+  font-weight: 600;
+  font-size: 12px;
+  min-height: 32px;
+}
+.swap-check button:hover:enabled {
+  background: #ff651e33;
+}
+.swap-check button:disabled {
+  color: #c2c2cb;
+  background: #28282e;
+  cursor: default;
+}
+.swap-check summary {
+  color: #b6caf7;
+  font-size: 11px;
+  padding-top: 4px;
+}
+.swap-check p {
+  margin: 8px 0 0;
+}

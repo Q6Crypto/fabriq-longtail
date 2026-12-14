@@ -7,6 +7,7 @@ import {
 import { hasClickhouse, query } from "./clickhouse";
 import type { MarketData } from "./comparisons";
 import { DEXES } from "./discovery";
+import { poolLiquidity } from "./liquidity";
 import type { ReplayWindow } from "./simulation-history";
 
 // Deliberately no eligibility, category, current volume or TVL predicate.
@@ -14,7 +15,7 @@ import type { ReplayWindow } from "./simulation-history";
 // max(liquidity) orders the tuple by its leading slot/order key.
 const priorSql = `
 WITH shortlist AS (
-  SELECT pool_id AS address, dex_id AS dex, bin_step AS binStep,
+  SELECT pool_id AS address, dex_id AS dex, bin_step AS binStep, is_inversed AS inverted,
          prior.volume AS volume
   FROM longtail_pools
   INNER JOIN (
@@ -28,7 +29,8 @@ WITH shortlist AS (
   ORDER BY volume DESC, address
   LIMIT 10
 )
-SELECT address,dex,binStep,volume, balances.4 + balances.5 AS tvl
+SELECT address,dex,binStep,volume, balances.4 + balances.5 AS tvl,
+       if(inverted, balances.4, balances.5) AS quoteReserve
 FROM shortlist
 LEFT JOIN (
   SELECT pool_id AS id, max(liquidity) AS balances
@@ -47,6 +49,7 @@ type PriorRow = {
   binStep: number | null;
   volume: number;
   tvl: number | null;
+  quoteReserve?: number | null;
 };
 const hourMs = 3_600_000;
 export function rankingTime({ endMs, minutes }: ReplayWindow) {
@@ -61,7 +64,7 @@ export function priorRanking(
 ): PoolRanking {
   const live = new Set(snapshot.pools.map((p) => p.address));
   const selected = new Map<string, RankedPool>();
-  for (const { address, dex, volume, tvl, binStep } of rows) {
+  for (const { address, dex, volume, tvl, binStep, quoteReserve } of rows) {
     if (
       !(
         addressPattern.test(address) &&
@@ -80,8 +83,7 @@ export function priorRanking(
       quoteSymbol: quote.symbol,
       dex: DEXES[dex],
       volume,
-      tvl:
-        typeof tvl === "number" && tvl > 0 && Number.isFinite(tvl) ? tvl : null,
+      ...poolLiquidity(tvl && tvl > 0 ? tvl : null, quoteReserve),
       binStep: binStep ?? undefined,
       feeBps: null,
       archived: !live.has(address),

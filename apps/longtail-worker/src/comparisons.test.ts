@@ -56,6 +56,13 @@ test("a historical shortlist closes before entry and pins retained peers outside
     data,
     pair
   );
+  const thin = priorRanking(
+    [{ ...row, tvl: 1_000_000, quoteReserve: 250 }],
+    at,
+    data,
+    pair
+  );
+  expect(thin.pools[0]).toMatchObject({ tvl: null, quoteOnlyUsd: 250 });
   expect(
     ranking.pools.map((p) => [p.address, p.volume, p.tvl, p.feeBps, p.archived])
   ).toEqual([
@@ -255,6 +262,22 @@ test("CoinGecko matches exact mints in either order and only pins its matching p
     providerRank: 6,
     volume: null,
     tvl: null,
+  });
+  const imbalanced = catalog([
+    selected,
+    { ...extra, tvl: null, quoteOnlyUsd: 5 },
+  ]);
+  const updated = await topPoolsResponse(
+    new URLSearchParams({ pool: selected.address }),
+    imbalanced,
+    read
+  );
+  const flagged: TokenTopPools = await updated.json();
+  expect(flagged.pools[0]).toMatchObject({
+    address: extra.address,
+    tvl: null,
+    quoteOnlyUsd: 5,
+    volume: 200.75,
   });
   const match = comparisonPeer(peerQuery);
   expect(match?.window).toEqual(window);

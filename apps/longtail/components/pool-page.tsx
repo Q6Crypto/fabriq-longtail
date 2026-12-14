@@ -59,8 +59,12 @@ function Summary({ data, last }: { data: PoolChart; last?: number }) {
           <strong>{last ? `$${price(last)}` : "—"}</strong>
         </div>
         <div>
-          <small>Liquidity</small>
-          <strong>{usd(market.tvl, true)}</strong>
+          <small>
+            {market.quoteOnlyUsd === undefined
+              ? "Liquidity"
+              : `${quoteToken.symbol} side only`}
+          </small>
+          <strong>{usd(market.quoteOnlyUsd ?? market.tvl, true)}</strong>
         </div>
         <div>
           <small>24h volume</small>
@@ -321,6 +325,13 @@ export function PoolPage({
         {history ? (
           <>
             {!expanded && <Summary data={history} last={close} />}
+            {!expanded && history.market.quoteOnlyUsd !== undefined && (
+              <p className="reserve-note">
+                Imbalanced reserves. {history.quoteToken.symbol} represents less
+                than 1% of the reported pool value. Only the quote reserve is
+                shown. Available trading depth can be smaller.
+              </p>
+            )}
             <Simulator
               bars={bars}
               chart={(range, onRangeChange, timing, summary) => (

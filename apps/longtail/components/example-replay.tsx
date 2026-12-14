@@ -52,11 +52,14 @@ import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
 import { ReplayCoverage } from "./replay-coverage";
 import { type PeerCaptures, SavedVenues } from "./saved-venues";
 import { StressSizing } from "./stress-sizing";
+import { SwapCheck } from "./swap-check";
 import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
 function Readout({
   benchmark,
+  settings,
+  edit,
   example,
   revision,
   profile,
@@ -65,6 +68,8 @@ function Readout({
   widest,
 }: {
   benchmark: SimulationResult;
+  settings: Settings;
+  edit: (patch: Partial<Settings>) => void;
   result: SimulationResult;
   snapshot: Day["snapshot"];
   widest: SimulationResult;
@@ -136,6 +141,14 @@ function Readout({
         />
       )}
       <ReplayCoverage result={result} snapshot={snapshot} />
+      <SwapCheck
+        edit={edit}
+        feeBps={Number(examples[example].bps)}
+        fields={settings}
+        quote="SOL"
+        result={result}
+        snapshot={snapshot}
+      />
       <ExamplePrice
         result={result}
         snapshot={snapshot}
@@ -428,10 +441,12 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       <div className="example-workspace">
         <Readout
           benchmark={baseline[profile]}
+          edit={edit}
           example={example}
           profile={profile}
           result={result}
           revision={revision}
+          settings={active}
           snapshot={day.snapshot}
           widest={outcomes.Conservative}
         />

@@ -148,6 +148,12 @@ function PoolList({
         matches={matches.length}
         ranked={showRanks}
       />
+      {choices.some(({ pool }) => pool.quoteOnlyUsd !== undefined) && (
+        <p className="reserve-note">
+          Quote reserves are under 1% of the reported value in flagged pools. We
+          show only that side and exclude those totals from liquidity rankings.
+        </p>
+      )}
       <div className="choices" key={`${currentQuote}:${showRanks}`}>
         {choices.map(({ pool: p, stats }) => (
           <div className="choice" key={p.address}>
@@ -184,9 +190,22 @@ function PoolList({
             </div>
             <PoolAddress pool={p} />
             <div className="provider-price">
-              <small>Liquidity</small>
-              {usd(stats ? stats.tvl : p.tvl, true)}
-              {stats !== undefined && <small>Fabriq {usd(p.tvl, true)}</small>}
+              {p.quoteOnlyUsd === undefined ? (
+                <>
+                  <small>Liquidity</small>
+                  {usd(stats ? stats.tvl : p.tvl, true)}
+                  {stats !== undefined && (
+                    <small>Fabriq {usd(p.tvl, true)}</small>
+                  )}
+                </>
+              ) : (
+                <>
+                  <small className="reserve-alert">
+                    {idx.tokens.get(p.quote)?.symbol ?? "Quote"} side only
+                  </small>
+                  {usd(p.quoteOnlyUsd, true)}
+                </>
+              )}
             </div>
             <div className="provider-price">
               <small>24h volume</small>
@@ -220,6 +239,7 @@ function TokenRow({
   favorite: Props["favorite"];
 }) {
   const t = row.token;
+  const imbalanced = row.pools.some((pool) => pool.quoteOnlyUsd !== undefined);
   const venues = [...new Set(row.pools.map((p) => p.dex.split("_")[0]))];
   return (
     <div className={`token-row row-grid ${chosen ? "expanded" : ""}`}>
@@ -238,7 +258,13 @@ function TokenRow({
           <Mark token={t} />
           <span>
             <strong>{t.symbol}</strong>
-            <small>{t.name}</small>
+            {imbalanced ? (
+              <small className="reserve-alert">
+                {row.tvl === null ? "Imbalanced reserves" : "Partial liquidity"}
+              </small>
+            ) : (
+              <small>{t.name}</small>
+            )}
           </span>
         </button>
       </div>

@@ -831,6 +831,7 @@ export function Simulator(props: Props) {
           book={paper || running ? undefined : form.presets.book}
           choose={form.presets.choose}
           data={data}
+          edit={form.change}
           fields={form.fields}
           hidden={expanded || paper}
           resize={(capital) => form.change({ capital })}

@@ -493,6 +493,21 @@ select:hover,
 .amount small {
   display: none;
 }
+.reserve-note {
+  margin: 10px 0;
+  padding: 10px 13px;
+  border-left: 2px solid var(--orange);
+  background: #ff8e3410;
+  color: #ffc180;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.reserve-alert,
+.token .reserve-alert,
+.choice .reserve-alert {
+  color: #ffc180;
+  font-size: 11px;
+}
 .gain {
   color: var(--green);
 }

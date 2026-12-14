@@ -5,6 +5,7 @@ import {
   type Token,
 } from "@fabriq/longtail-contracts";
 import { query } from "./clickhouse";
+import { poolLiquidity } from "./liquidity";
 
 export class InsufficientHistory extends Error {}
 
@@ -207,7 +208,10 @@ function observation(
   units: ReturnType<typeof marketUnits>
 ): Observation | null {
   const total = mark ? mark.reserves[3] + mark.reserves[4] : null;
-  const tvl = positive(total) ? total : (previous?.tvl ?? null);
+  const tvl =
+    mark && positive(total)
+      ? poolLiquidity(total, mark.reserves[units.inverted ? 3 : 4]).tvl
+      : (previous?.tvl ?? null);
   if (mark) {
     const direct = poolPrice(mark, units);
     if (direct) {

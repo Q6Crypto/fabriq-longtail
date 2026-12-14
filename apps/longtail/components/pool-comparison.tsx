@@ -652,7 +652,16 @@ export function PoolComparison({
         </th>
         <td data-label="24h volume">{usd(pool.volume, true)}</td>
         <td className="peer-tvl" data-label="Liquidity">
-          {usd(pool.tvl, true)}
+          {pool.quoteOnlyUsd !== undefined ? (
+            <span
+              className="reserve-alert"
+              title="Quote reserves are under 1% of the reported pool value."
+            >
+              Imbalanced
+            </span>
+          ) : (
+            usd(pool.tvl, true)
+          )}
         </td>
         <PoolReturns
           capital={result.capital}
