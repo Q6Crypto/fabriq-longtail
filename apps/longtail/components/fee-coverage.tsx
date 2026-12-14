@@ -1,14 +1,19 @@
 import type { FeeCases } from "../app/example/fee-coverage";
-import { tone, usdAmount } from "../lib/data";
+import { rangePercent, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Profile } from "../lib/range-recommendations";
 import { ModelCheck, WindowSummary } from "./model-check";
+import {
+  PeakWarning,
+  RollingAssumptions,
+  type RollingControls,
+} from "./rolling-assumptions";
 import { RollingChart } from "./rolling-chart";
 import "./fee-coverage.css";
 
 const periods = [1, 7, 30] as const;
 type Horizon = (typeof periods)[number];
-type Props = {
+type Props = RollingControls & {
   rows: FeeCases;
   selected: Profile;
   choose: (profile: Profile) => void;
@@ -19,18 +24,10 @@ type Props = {
   setHorizon: (days: Horizon) => void;
 };
 
-function CoverageBar({
-  count,
-  total,
-  half = false,
-}: {
-  count: number;
-  total: number;
-  half?: boolean;
-}) {
+function CoverageBar({ count, total }: { count: number; total: number }) {
   return (
     <span className="fee-rate-row">
-      <span>{half ? "At half fees" : "Matched or beat holding"}</span>
+      <span>Matched or beat holding</span>
       <b>
         {count} / {total}
       </b>
@@ -68,7 +65,18 @@ function RangeCard({
         </span>
       )}
       <CoverageBar count={r.covered} total={r.total} />
-      <CoverageBar count={r.halfCovered} half total={r.total} />
+      <span>
+        At half fees{" "}
+        <b>
+          {r.halfCovered} / {r.total}
+        </b>
+      </span>
+      {row.sensitivity !== undefined && (
+        <span>
+          Median time in range{" "}
+          <b>{rangePercent(row.sensitivity.medianActive)}</b>
+        </span>
+      )}
       <span>
         Median net P&amp;L{" "}
         <b className={tone(r.medianPnl)}>{money(r.medianPnl)}</b>
@@ -113,6 +121,8 @@ export function FeeCoverage({
   defaultPercent,
   horizon,
   setHorizon,
+  setMode,
+  setKeepRange,
 }: Props) {
   const current = rows.find((row) => row.profile === selected);
   if (!current) {
@@ -166,6 +176,11 @@ export function FeeCoverage({
       </p>
       {r ? (
         <>
+          <RollingAssumptions
+            current={current}
+            setKeepRange={setKeepRange}
+            setMode={setMode}
+          />
           <WindowSummary report={r} />
           <div className="fee-cases">
             {rows.map((row) => (
@@ -187,8 +202,9 @@ export function FeeCoverage({
               {money(r.limited.median)}.
             </p>
           )}
-          <ModelCheck current={current} rows={rows} />
-          <RollingChart key={horizon} report={r} />
+          {horizon === 1 && <ModelCheck current={current} rows={rows} />}
+          <PeakWarning current={current} />
+          <RollingChart capital={current.capital} key={horizon} report={r} />
           <p className="rolling-note">
             <a
               href="https://www.coingecko.com/en/api"
@@ -197,8 +213,9 @@ export function FeeCoverage({
             >
               Powered by CoinGecko API
             </a>{" "}
-            · Each window starts with the same range and pays one round trip. We
-            use the replay’s average share of active liquidity
+            · One range fits the saved entry and stays fixed across earlier
+            windows. Each pays one round trip. We use the replay’s average share
+            of active liquidity
             {r.limited === undefined &&
               ` (${(100 * r.share).toFixed(2)}% for ${selected})`}{" "}
             and uniform volume between daily closes. Actual depth, intraday
@@ -221,7 +238,7 @@ export function FeeCoverage({
           prior days needed that much or less.
         </p>
       )}
-      <FixedFees row={current} />
+      {horizon === 1 && <FixedFees row={current} />}
     </div>
   );
 }

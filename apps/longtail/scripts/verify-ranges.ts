@@ -1,10 +1,12 @@
 import { deepStrictEqual, strictEqual } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import type {
-  Candle,
-  PoolCandles,
-  SimulationResult,
+import {
+  type Candle,
+  type ChartInterval,
+  intervalMs,
+  type PoolCandles,
+  type SimulationResult,
 } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { dailyTurnover } from "../lib/daily-turnover";
@@ -15,6 +17,7 @@ import {
   stepCounts,
 } from "../lib/day-book";
 import { dayVolume } from "../lib/day-volume";
+import { horizonBook, horizonDigest } from "../lib/horizon-books";
 import { pairedMoves, SOL_MARKET } from "../lib/paired-history";
 import { profileOutcomes } from "../lib/range-outcomes";
 import {
@@ -22,6 +25,7 @@ import {
   type Profile,
   type Recommendations,
   recommendationCutoff,
+  recommendationWindow,
   recommendRanges,
 } from "../lib/range-recommendations";
 import { matchingPreset, readReplayEvidence } from "../lib/replay-evidence";
@@ -41,7 +45,7 @@ type Market = {
 
 async function candles(
   pool: Pick<Market, "address" | "base">,
-  interval: "5m" | "1d",
+  interval: ChartInterval,
   before: number
 ) {
   const url = new URL("https://longtail-api.fabriq.trade/v1/candles");
@@ -85,11 +89,31 @@ function verifyPumpDistribution(bars: Candle[], from: number) {
   deepStrictEqual(drawdowns, blockDrawdowns);
 }
 
-function verifyInputHash(page: PoolCandles, start: number, expected: string) {
-  const from = start - 86_400_000;
+function verifyInputHash(
+  page: PoolCandles,
+  start: number,
+  expected: string,
+  days = 1
+) {
+  const step = intervalMs[page.interval];
+  const from = start - days * intervalMs["1d"];
   const bars = page.bars
-    .filter((b) => b.time >= from && b.time < start && b.volume > 0)
+    .filter((b) => b.time >= from && b.time + step <= start && b.volume > 0)
     .sort((a, b) => a.time - b.time);
+  if (days > 1) {
+    strictEqual(
+      bars.length,
+      (start - from) / step,
+      "Incomplete horizon history"
+    );
+    for (const [index, bar] of bars.entries()) {
+      strictEqual(
+        bar.time,
+        from + index * step,
+        "Gap or duplicate in horizon history"
+      );
+    }
+  }
   const tuples = bars.map((b) => [
     b.time,
     b.open,
@@ -108,6 +132,32 @@ function verifyInputHash(page: PoolCandles, start: number, expected: string) {
   );
   if (expected === dayInputHash) {
     verifyPumpDistribution(bars, from);
+  }
+}
+
+async function verifyHorizons(
+  pool: Market,
+  example: "pump" | "xsol",
+  entry: number
+) {
+  for (const days of [7, 30] as const) {
+    const minutes = days * 1440;
+    const { interval } = recommendationWindow(minutes);
+    const cutoff = recommendationCutoff(entry, interval);
+    strictEqual(
+      cutoff,
+      entry,
+      "Saved entry is not aligned to the recommendation interval."
+    );
+    const page = await candles(pool, interval, cutoff);
+    const expected = horizonBook(example, days);
+    verifyInputHash(page, cutoff, horizonDigest(example, days), days);
+    strictEqual(expected.asOf, cutoff);
+    strictEqual(expected.windowMinutes, minutes);
+    deepStrictEqual(recommendRanges(pool, page, entry, minutes), expected);
+    console.log(
+      `${example}/SOL · Verified all three ${days}d ranges with ${expected.count} completed ${interval} CoinGecko candles before entry.`
+    );
   }
 }
 
@@ -190,6 +240,7 @@ async function verifyDay(capture: Capture) {
   );
   const risk = file.payload.pairedRisk;
   const example = name === "PUMP" ? "pump" : "xsol";
+  await verifyHorizons(pool, example, original.start);
   const turnover = dailyTurnover(days, pool, original.start);
   deepStrictEqual(
     turnover,

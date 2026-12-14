@@ -33,6 +33,7 @@
   text-align: left;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
   background: var(--raised);
   border: 1px solid var(--line);
   border-radius: 10px;
@@ -90,9 +91,6 @@
 .fee-track i {
   background: var(--orange);
   border-radius: inherit;
-}
-.fee-rate-row + .fee-rate-row .fee-track i {
-  background: #9b9ead;
 }
 .example-coverage {
   display: inline-flex;
@@ -332,7 +330,7 @@
 .rolling-reversal b {
   color: inherit;
 }
-.fee-rate-row:has(+ .fee-rate-row) b {
+.fee-cases .fee-rate-row b {
   color: #ff9b68;
 }
 .rolling-legend > span b {

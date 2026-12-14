@@ -17,6 +17,7 @@ export type RollingInputs = {
   daily: readonly PairedMove[];
   turnover: readonly DailyTurnover[];
   days: number;
+  capUsd?: number;
 };
 type Step = PairedMove & { perBps: number };
 type WindowResult = {
@@ -68,11 +69,20 @@ function activeShare(
   return average;
 }
 
+function validCap(capUsd?: number) {
+  return capUsd === undefined || (Number.isFinite(capUsd) && capUsd >= 0);
+}
 function joinDays(
   start: number,
   moves: readonly PairedMove[],
-  turnover: readonly DailyTurnover[]
+  turnover: readonly DailyTurnover[],
+  capUsd?: number
 ) {
+  if (!validCap(capUsd)) {
+    return;
+  }
+  const ceiling =
+    capUsd === undefined ? Number.POSITIVE_INFINITY : capUsd / 10_000;
   const end = recommendationCutoff(start, "1d");
   const valid = (day: number) =>
     Number.isSafeInteger(day) &&
@@ -92,7 +102,7 @@ function joinDays(
     ) {
       return;
     }
-    fees.set(day, perBps);
+    fees.set(day, Math.min(perBps, ceiling));
   }
   const series: Step[] = [];
   let previous = 0;
@@ -266,7 +276,7 @@ function summarize(
 export function rollingCoverage(
   r: SimulationResult,
   snapshot: ReplaySnapshot,
-  { daily: dailyMoves, turnover, days }: RollingInputs,
+  { daily: dailyMoves, turnover, days, capUsd }: RollingInputs,
   { feeBps, lpPercent }: Rate
 ) {
   if (
@@ -290,7 +300,7 @@ export function rollingCoverage(
     return;
   }
   const share = activeShare(snapshot, position, r.minutes);
-  const series = joinDays(r.start, dailyMoves, turnover);
+  const series = joinDays(r.start, dailyMoves, turnover, capUsd);
   if (share === undefined || !series) {
     return;
   }

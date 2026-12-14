@@ -278,6 +278,25 @@
   transform: translateY(-50%);
   color: #b4b4c2;
 }
+.example-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 0.35em;
+  align-items: baseline;
+  margin: 0 0 15px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 13px;
+  color: #dedee7;
+  font-size: 14px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+.example-verdict b {
+  white-space: nowrap;
+}
+.example-verdict strong {
+  font-weight: 600;
+}
 .example-metrics {
   display: grid;
   grid-template-columns: 1.2fr 1.2fr 1fr 1.25fr 0.75fr;
@@ -300,7 +319,7 @@
 .example-metrics strong:not(.gain, .loss),
 .example-total b,
 .example-insight b,
-.example-story b:not(.gain, .loss),
+.example-verdict b,
 .example-sources b {
   color: #f2f2f6;
 }
@@ -314,9 +333,6 @@
   margin-top: auto;
   border-top: 1px solid var(--line);
   padding-top: 13px;
-}
-.example-story b {
-  white-space: nowrap;
 }
 .example-timing {
   display: block;

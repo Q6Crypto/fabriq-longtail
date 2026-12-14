@@ -43,3 +43,30 @@ test("small USD moves remain visible on positive and negative plots", () => {
   equal(money(0), "$0.00");
   equal(money(-0.01), "−$0.01");
 });
+
+test("LP and holding share a dollar scale at the same irregular marks", () => {
+  const series = [at(0, -2), at(2, 5), at(8, -3)];
+  const hold = [0, 25, -8];
+  const graph = pnlPlot(series, hold);
+  ok(graph);
+  equal(
+    graph.benchmark,
+    `0,${graph.y(0)} 25,${graph.y(25)} 100,${graph.y(-8)}`
+  );
+  equal(graph.y(25), 6);
+  equal(graph.y(-8), 94);
+  const gap = pnlPlot(series, hold, true);
+  ok(gap);
+  equal(gap.benchmark, undefined);
+  equal(gap.last.pnl, 5);
+  equal(gap.first.pnl, -2);
+  equal(gap.points[1].pnl, -20);
+  equal(series[1].pnl, 5);
+  for (const broken of [
+    [0, 1],
+    [0, Number.NaN, 0],
+  ]) {
+    equal(pnlPlot(series, broken, true)?.relative, false);
+    equal(pnlPlot(series, broken)?.benchmark, undefined);
+  }
+});

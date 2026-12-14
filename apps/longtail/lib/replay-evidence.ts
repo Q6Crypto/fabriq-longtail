@@ -221,6 +221,11 @@ function record({
             "Rolling tests replay consecutive pre-entry daily returns. The pool’s gross USD fees per basis point of daily volume are stored as perBps. Assume uniform volume along each log-price segment, the replay’s time-weighted active share, one round trip and unchanged fee terms. Windows can overlap. These are modeled scenarios.",
           ]
         : []),
+      ...(paired?.plan
+        ? [
+            "Compare full daily turnover with fees capped at the replay’s average daily volume. Both paths hold liquidity competition fixed. A rolling fit changes the scenario inventory and depth share only. Fit metadata describes a single range chosen before the replay and reused for every window.",
+          ]
+        : []),
       ...(sharedClose
         ? [
             "The selected venue card uses sharedExit. The result field preserves this pool’s own closing prices. Both valuations use the same balances, fees and costs.",

@@ -193,6 +193,8 @@ export function ReplayResults({
     !(hidden || updating)
   );
   const liveStress = useLiveStress();
+  const rolling =
+    checks.opportunity?.omittedMinutes === 0 ? book?.rolling : undefined;
   const costs =
     Number(fields.capital) === r.capital &&
     roundTripCost(fields) === (r.costUsd ?? 0)
@@ -229,7 +231,8 @@ export function ReplayResults({
               costs={costs}
               data={data}
               paired={pairedInputs({
-                rolling: book?.rolling,
+                rolling,
+                plan: { mode: "capped" },
                 pool: r.pool,
                 moves: book?.paired,
                 budget: liveStress.value.budget,
@@ -284,7 +287,7 @@ export function ReplayResults({
           data={data}
           paired={book?.paired}
           result={r}
-          rolling={book?.rolling}
+          rolling={rolling}
           snapshot={snapshot}
         />
       )}
@@ -300,7 +303,7 @@ export function ReplayResults({
           snapshot={snapshot}
         />
       )}
-      <PnlChart points={r.pnlSeries} />
+      <PnlChart result={r} snapshot={snapshot} />
       <div className="position-times">
         <div>
           <span className="position-badge entry">E</span>

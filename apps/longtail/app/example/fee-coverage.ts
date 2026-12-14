@@ -1,20 +1,29 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import { dayRetention } from "../../lib/day-retention";
 import { dayVolume } from "../../lib/day-volume";
+import { horizonBook } from "../../lib/horizon-books";
 import { coverageAtFees, type PairedMove } from "../../lib/paired-history";
 import { quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
 import {
   dailyCalibration,
   type RollingReport,
-  rollingCoverage,
 } from "../../lib/rolling-coverage";
+import {
+  compareVolume,
+  type RollingPlan,
+  type Sensitivity,
+  type VolumeMode,
+} from "../../lib/rolling-plan";
 import { savedTurnover } from "../../lib/saved-turnover";
 import { type Opportunity, volumeResult } from "../../lib/volume-replay";
 import { xsolVolume } from "../../lib/xsol-book";
 import type { Day, Example } from "./day";
 
 export type FeeCases = (NonNullable<ReturnType<typeof coverageAtFees>> & {
+  capital: number;
+  plan: RollingPlan;
+  sensitivity?: Sensitivity;
   profile: Profile;
   percent: number;
   unknownImpact: boolean;
@@ -42,13 +51,41 @@ export function savedVolume(example: Example, profile: Profile) {
   return { opportunity, observations, exitClose: volume.exitClose };
 }
 
+type Options = {
+  mode?: VolumeMode;
+  days?: number;
+  keepRange?: boolean;
+  retention?: number;
+};
+export function scenarioPlan(
+  example: Example,
+  profile: Profile,
+  { days, mode = "capped", keepRange }: Options
+): RollingPlan {
+  if (keepRange || !(days === 7 || days === 30)) {
+    return { mode };
+  }
+  const { bands, asOf, count } = horizonBook(example, days);
+  const { low, high } = bands[profile];
+  return {
+    mode,
+    fit: {
+      asOf,
+      count,
+      interval: days === 7 ? "1h" : "4h",
+      range: { low: Number(low), high: Number(high) },
+    },
+  };
+}
+
 // Keep a one-day fixed-fee control alongside the path and volume test.
 export function feeCoverage(
   day: Day,
   outcomes: Record<Profile, SimulationResult>,
   moves: readonly PairedMove[],
-  { retention, days = 1 }: { retention?: number; days?: number } = {}
+  options: Options = {}
 ) {
+  const { retention, days = 1 } = options;
   const rows: FeeCases = [];
   const turnover = savedTurnover(day.example);
   for (const profile of profiles) {
@@ -63,9 +100,21 @@ export function feeCoverage(
     if (!coverage) {
       return;
     }
+    const plan = scenarioPlan(day.example, profile, options);
+    const test = compareVolume(
+      result,
+      day.snapshot,
+      { daily: moves, turnover, days },
+      {
+        volumeUsd: opportunity.volume,
+        feeBps: opportunity.rate,
+        lpPercent: percent,
+        plan,
+      }
+    );
     const unknownImpact =
-      quoteCost(result, day.snapshot, opportunity.rate)?.impactUsd ===
-      undefined;
+      quoteCost(test?.position ?? result, day.snapshot, opportunity.rate)
+        ?.impactUsd === undefined;
     rows.push({
       calibration: dailyCalibration(result, day.snapshot, {
         volumeUsd: opportunity.volume,
@@ -78,15 +127,10 @@ export function feeCoverage(
       percent,
       unknownImpact,
       versusHolding: result.finalValue - result.holdValue,
-      rolling: rollingCoverage(
-        result,
-        day.snapshot,
-        { daily: moves, turnover, days },
-        {
-          feeBps: opportunity.rate,
-          lpPercent: percent,
-        }
-      ),
+      capital: result.capital,
+      plan,
+      sensitivity: test?.sensitivity,
+      rolling: test?.rolling,
       ...coverage,
     });
   }

@@ -19,6 +19,7 @@ import {
   type RollingInputs,
   rollingCoverage,
 } from "./rolling-coverage";
+import { compareVolume, copyPlan, type RollingPlan } from "./rolling-plan";
 import { type Opportunity, volumeResult } from "./volume-replay";
 
 type FeeInputs = {
@@ -31,6 +32,7 @@ type FeeInputs = {
 };
 
 export type PairedInputs = {
+  plan?: RollingPlan;
   basePool: string;
   moves: readonly PairedMove[];
   budgetUsd?: number;
@@ -42,6 +44,7 @@ export type PairedInputs = {
 };
 
 type Setup = {
+  plan?: RollingPlan;
   pool: string;
   moves?: readonly PairedMove[];
   budget: string;
@@ -53,6 +56,7 @@ type Setup = {
 };
 
 export function pairedInputs({
+  plan,
   pool,
   moves,
   budget,
@@ -74,6 +78,7 @@ export function pairedInputs({
     selected: paired,
     ...(rolling &&
       opportunity?.source === "CoinGecko" && {
+        plan: opportunity.omittedMinutes === 0 ? plan : undefined,
         turnover: rolling.turnover,
         windowDays: rolling.days,
         daily: moves[0].days === undefined ? undefined : rolling.daily,
@@ -156,6 +161,7 @@ function normalize(input: PairedInputs): PairedInputs {
     budgetUsd,
     selected,
     volume: volume === undefined ? undefined : normalizeFees(volume),
+    plan: input.plan === undefined ? undefined : copyPlan(input.plan),
     ...dailyData(input),
   };
 }
@@ -281,6 +287,38 @@ function feeTest(
   };
 }
 
+function rollScenarios(
+  r: SimulationResult,
+  snapshot: ReplaySnapshot,
+  input: PairedInputs
+) {
+  const { volume, turnover, windowDays, plan } = input;
+  if (plan && (volume?.volumeUsd === undefined || !turnover || !windowDays)) {
+    throw new Error("Missing daily volume for sensitivity analysis.");
+  }
+  if (!(volume && turnover && windowDays)) {
+    return { rolling: undefined, sensitivity: undefined };
+  }
+  const inputs = {
+    daily: input.daily ?? input.moves,
+    turnover,
+    days: windowDays,
+  };
+  if (plan && volume.volumeUsd !== undefined) {
+    const test = compareVolume(r, snapshot, inputs, {
+      ...volume,
+      volumeUsd: volume.volumeUsd,
+      plan,
+    });
+    return { rolling: test?.rolling, sensitivity: test?.sensitivity };
+  }
+  // Captures made before the daily cap option always used full turnover.
+  return {
+    rolling: rollingCoverage(r, snapshot, inputs, volume),
+    sensitivity: undefined,
+  };
+}
+
 export function pairedReport(
   r: SimulationResult,
   snapshot: ReplaySnapshot,
@@ -338,18 +376,6 @@ export function pairedReport(
           })
         : undefined,
     fixedFees: feeTest(r, snapshot, input, coinGecko?.fees),
-    rolling:
-      input.volume && input.turnover && input.windowDays
-        ? rollingCoverage(
-            r,
-            snapshot,
-            {
-              daily: input.daily ?? input.moves,
-              turnover: input.turnover,
-              days: input.windowDays,
-            },
-            input.volume
-          )
-        : undefined,
+    ...rollScenarios(r, snapshot, input),
   };
 }

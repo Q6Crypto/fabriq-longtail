@@ -30,6 +30,7 @@ import {
   type FeeCases,
   feeCoverage,
   savedVolume,
+  scenarioPlan,
 } from "../app/example/fee-coverage";
 import {
   freshScenario,
@@ -75,6 +76,13 @@ import { SwapCheck } from "./swap-check";
 import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
+function outcome(amount: number) {
+  if (amount === 0) {
+    return "broke even";
+  }
+  return `${amount < 0 ? "lost" : "gained"} ${usdAmount(Math.abs(amount))}`;
+}
+
 function Readout({
   control,
   benchmark,
@@ -117,7 +125,20 @@ function Readout({
       className="panel example-chart"
       id="results"
     >
-      <div aria-live="polite" className="example-metrics">
+      <p aria-atomic="true" aria-live="polite" className="example-verdict">
+        <span>
+          Providing liquidity <b>{outcome(result.pnl)}</b> after costs.
+        </span>
+        <span>
+          Holding the same tokens <b>{outcome(held)}</b>.
+        </span>
+        <strong className={holdingTone(delta, result.capital)}>
+          {tied
+            ? "Near tie · within 0.01% of the deposit"
+            : `LP finished ${usdAmount(Math.abs(delta))} ${delta > 0 ? "ahead" : "behind"}`}
+        </strong>
+      </p>
+      <div className="example-metrics">
         <div>
           Fabriq net P&amp;L
           <strong className={tone(result.pnl)}>{money(result.pnl)}</strong>
@@ -138,6 +159,7 @@ function Readout({
           In range<strong>{rangePercent(result.inRange)}</strong>
         </div>
       </div>
+      <PnlChart result={result} snapshot={snapshot} />
       <VolumeReplay
         exit={{
           source: "CoinGecko",
@@ -179,7 +201,6 @@ function Readout({
         symbol={examples[example].symbol}
         widest={widest}
       />
-      <PnlChart points={result.pnlSeries} />
       {example === "pump" && (
         <GrowthCheck
           opportunity={opportunity}
@@ -189,19 +210,6 @@ function Readout({
         />
       )}
       <p className="example-story">
-        Holding the same tokens {held < 0 ? "lost" : "gained"}{" "}
-        <b>{usdAmount(Math.abs(held))}</b>.{" "}
-        {tied ? (
-          <b>Near tie after costs · within 1 bp of holding</b>
-        ) : (
-          <>
-            After costs the LP finished{" "}
-            <b className={tone(delta)}>
-              {usdAmount(Math.abs(delta))} {delta > 0 ? "ahead" : "behind"}
-            </b>
-          </>
-        )}
-        .
         {periods.length > 0 && (
           <a className="example-timing" href="#entry-windows">
             Six-hour entries · <WindowVerdict rows={periods} />{" "}
@@ -506,8 +514,14 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const result = outcomes[profile];
   const retention = control.value.retention;
   const horizon = control.value.horizon ?? 1;
+  const { volumeMode, keepRange } = control.value;
   const { opportunity, exitClose } = savedVolume(example, profile);
   const paired = pairedInputs({
+    plan: scenarioPlan(example, profile, {
+      days: horizon,
+      mode: volumeMode,
+      keepRange,
+    }),
     rolling: {
       days: horizon,
       daily: book.paired,
@@ -522,8 +536,14 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
     retention,
   });
   const cases = useMemo(
-    () => feeCoverage(day, outcomes, book.paired, { retention, days: horizon }),
-    [day, outcomes, book.paired, retention, horizon]
+    () =>
+      feeCoverage(day, outcomes, book.paired, {
+        retention,
+        days: horizon,
+        mode: volumeMode,
+        keepRange,
+      }),
+    [day, outcomes, book.paired, retention, horizon, volumeMode, keepRange]
   );
   const fields = exampleFields(active, profile, example);
   const order = readOrder(day, draft);
@@ -656,6 +676,8 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
             rows={cases}
             selected={profile}
             setHorizon={(next) => control.change({ horizon: next })}
+            setKeepRange={(keep) => control.change({ keepRange: keep })}
+            setMode={(next) => control.change({ volumeMode: next })}
             setPercent={(next) => control.change({ retention: next })}
             swapBps={Number(active.swapBps || 0)}
           />

@@ -11,7 +11,19 @@ const date = new Intl.DateTimeFormat("en-GB", {
 });
 const label = (day: number) => date.format(day);
 
-export function RollingChart({ report }: { report: RollingReport }) {
+function barColor(value: number, excess: boolean) {
+  if (excess) {
+    return "#ffb55f";
+  }
+  return value >= 0 ? "#26d9ac" : "#f37377";
+}
+export function RollingChart({
+  report,
+  capital,
+}: {
+  report: RollingReport;
+  capital: number;
+}) {
   const { days, rows, total, worstEdge } = report;
   const [net, setNet] = useState(false);
   const field = net ? "pnl" : "edge";
@@ -81,7 +93,7 @@ export function RollingChart({ report }: { report: RollingReport }) {
           >
             {rows.map((row, i) => (
               <rect
-                fill={row[field] >= 0 ? "#26d9ac" : "#f37377"}
+                fill={barColor(row[field], row.fees > capital)}
                 height={Math.sqrt(Math.abs(row[field])) * scale}
                 key={row.day}
                 opacity={i === index ? 1 : 0.72}
@@ -106,7 +118,7 @@ export function RollingChart({ report }: { report: RollingReport }) {
           </svg>
           <input
             aria-label="Explore rolling windows"
-            aria-valuetext={`${span} UTC, ${money(current.edge)} versus holding, ${money(current.pnl)} net`}
+            aria-valuetext={`${span} UTC, ${money(current.edge)} versus holding, ${money(current.pnl)} net, ${usdAmount(current.fees)} estimated fees${current.fees > capital ? ", exceeds deposit" : ""}`}
             max={total - 1}
             min={0}
             onBlur={() => setCursor(undefined)}

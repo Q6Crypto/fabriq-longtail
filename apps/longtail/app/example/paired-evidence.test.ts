@@ -16,12 +16,13 @@ import {
   initialSetup,
   recalculate,
 } from "./day";
-import { savedVolume } from "./fee-coverage";
+import { savedVolume, scenarioPlan } from "./fee-coverage";
 
 async function exported(
   example: Example,
   retention?: number,
-  aggressive = false
+  aggressive = false,
+  mode?: "historical" | "capped"
 ) {
   const raw = JSON.parse(
     readFileSync(
@@ -38,6 +39,7 @@ async function exported(
   const position = recalculate(day, settings)[profile];
   const { opportunity, exitClose } = savedVolume(example, profile);
   const paired = pairedInputs({
+    plan: mode ? scenarioPlan(example, profile, { days: 30, mode }) : undefined,
     rolling: {
       days: 30,
       daily: savedMoves(example),
@@ -232,5 +234,28 @@ test("rehashing cannot hide inconsistent loss, fees, sample dates or count edits
   await check((r) => {
     ok(r.input.volume);
     r.input.volume.omittedMinutes = 10;
+  });
+});
+test("a saved 30-day range preserves the volume reversal and verifies both alternatives", async () => {
+  const file = await exported("pump", 87, false, "capped");
+  const { pairedRisk: r } = await readReplayEvidence(file);
+  ok(r?.sensitivity && r.rolling);
+  equal(r.input.plan?.fit?.count, 180);
+  equal(r.rolling.covered, 51);
+  equal(r.sensitivity.capped.medianEdge.toFixed(2), "-41.28");
+  equal(r.sensitivity.historical.medianEdge.toFixed(2), "45.97");
+  const raw = await readReplayEvidence(
+    await exported("pump", 87, false, "historical")
+  );
+  equal(raw.pairedRisk?.rolling?.covered, r.sensitivity.historical.covered);
+  deepEqual(raw.pairedRisk?.sensitivity?.capped, r.sensitivity.capped);
+  const risk = file.payload.pairedRisk;
+  ok(risk?.sensitivity);
+  risk.sensitivity.historical.covered += 1;
+  file.sha256 = createHash("sha256")
+    .update(JSON.stringify(file.payload))
+    .digest("hex");
+  await rejects(readReplayEvidence(file), {
+    message: "Recorded risk results differ from the paired price scenarios.",
   });
 });

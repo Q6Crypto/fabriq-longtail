@@ -26,18 +26,19 @@ export function ReplayCoverage({
   );
   return (
     <div className="replay-coverage">
-      <div title="Carried minutes reuse the last price. Reserve estimates use the pool balances.">
+      <div>
         <b>
           <ChartNoAxesCombined aria-hidden size={13} />
           Prices · {result.minutes.toLocaleString("en-US")} min
         </b>
-        <span>{carriedMinutes ?? "Unknown"} carried</span>
         <span>
-          {estimatedPriceMinutes} reserve{" "}
-          {estimatedPriceMinutes === 1 ? "estimate" : "estimates"}
+          {carriedMinutes === undefined
+            ? "Reuse unknown"
+            : `${carriedMinutes} reused`}
         </span>
+        <span>{estimatedPriceMinutes} from pool balances</span>
       </div>
-      <div title="Longest interval between positive depth readings, including the gaps at entry and close.">
+      <div>
         <b>
           <Layers aria-hidden size={13} /> Depth
         </b>
@@ -61,6 +62,26 @@ export function ReplayCoverage({
           </span>
         )}
       </div>
+      <details className="coverage-guide">
+        <summary>How to read the data</summary>
+        <p>
+          Holding uses the original tokens at the same prices as the LP. The
+          chart compares them at the displayed LP marks. Only the LP pays the
+          assumed round-trip costs. Differences use unrounded values, so the
+          displayed totals can differ by a cent.
+        </p>
+        <p>
+          When a minute has no direct price, the replay estimates it from the
+          pool’s token balances or reuses the last known price. Either method
+          can miss a move outside your range.
+        </p>
+        <p>
+          Depth samples measure the active liquidity sharing fees. The max gap
+          is the longest stretch without a usable sample, including gaps at
+          entry and close. Changes during a gap can raise or lower your fee
+          share.
+        </p>
+      </details>
       {canThinDepth(result, snapshot) && (
         <button
           aria-expanded={inspect}

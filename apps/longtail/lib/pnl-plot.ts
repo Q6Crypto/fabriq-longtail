@@ -32,8 +32,8 @@ export function nearestPoint(points: PnlPoint[], time: number) {
     : left;
 }
 
-function scale(points: PnlPoint[]) {
-  const values = points.map((p) => p.pnl);
+function scale(points: PnlPoint[], benchmark?: number[]) {
+  const values = points.map((p) => p.pnl).concat(benchmark ?? []);
   const low = Math.min(0, ...values);
   const high = Math.max(0, ...values);
   const raw = (high - low) / 4 || 0.5;
@@ -52,18 +52,46 @@ function scale(points: PnlPoint[]) {
   return { ticks, y };
 }
 
-export function pnlPlot(points: PnlPoint[]) {
+export function pnlPlot(
+  input: PnlPoint[],
+  holding?: number[],
+  difference = false
+) {
+  const hold =
+    holding?.length === input.length && holding.every(Number.isFinite)
+      ? holding
+      : undefined;
+  const relative = difference && hold !== undefined;
+  const points = relative
+    ? input.map(({ time, pnl }, i) => ({ time, pnl: pnl - hold[i] }))
+    : input;
   const first = points[0];
   const last = points.at(-1);
   if (!last || last.time <= first.time) {
     return null;
   }
-  const { ticks, y } = scale(points);
+  const { ticks, y } = scale(points, relative ? undefined : hold);
   const span = last.time - first.time;
   const x = (time: number) => ((time - first.time) / span) * 100;
   const path = points.map((p) => `${x(p.time)},${y(p.pnl)}`).join(" ");
   const zero = y(0);
-  return { path, zero, ticks, x, y, first, last, span };
+  const benchmark = relative
+    ? undefined
+    : hold?.map((p, i) => `${x(points[i].time)},${y(p)}`).join(" ");
+  return {
+    path,
+    zero,
+    ticks,
+    x,
+    y,
+    first,
+    last,
+    span,
+    points,
+    hold,
+    relative,
+    benchmark,
+  };
 }
 
 export function scaleLabel(value: number) {

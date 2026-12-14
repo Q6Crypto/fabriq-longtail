@@ -46,6 +46,7 @@ async function verify(path: string) {
   } = await readReplayEvidence(file);
   const displayed = sharedExit ?? result;
   const fixed = pairedRisk?.fixedFees;
+  const sensitivity = pairedRisk?.sensitivity;
   const rolling = pairedRisk?.rolling;
   console.log(
     [
@@ -77,6 +78,12 @@ async function verify(path: string) {
         ? [
             `Rolling ${rolling.days}-day scenarios · ${rolling.covered}/${rolling.total} matched holding using daily volume · ${rolling.halfCovered}/${rolling.total} at half fees`,
             `Median net ${usd(rolling.medianPnl)} · Median vs. holding ${usd(rolling.medianEdge)} · Worst vs. holding ${usd(rolling.worstEdge)}. Assumes replay liquidity and uniform volume between closes.`,
+          ]
+        : []),
+      ...(sensitivity
+        ? [
+            `Volume mode ${sensitivity.mode} · Daily cap ${usd(sensitivity.capUsd)} · Median vs. holding capped ${usd(sensitivity.capped.medianEdge)}, full ${usd(sensitivity.historical.medianEdge)}`,
+            `Rolling range USD ${sensitivity.range.low} to ${sensitivity.range.high} · Median time in range ${(100 * sensitivity.medianActive).toFixed(1)}%`,
           ]
         : []),
       ...(rolling?.limited

@@ -1,6 +1,8 @@
-import type { PnlPoint } from "@fabriq/longtail-contracts";
+import type { SimulationResult } from "@fabriq/longtail-contracts";
+import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { memo, type PointerEvent, useId, useMemo, useState } from "react";
 import { time, tone } from "../lib/data";
+import { holdingSeries } from "../lib/holding-series";
 import { money, nearestPoint, pnlPlot, scaleLabel } from "../lib/pnl-plot";
 import "./pnl-chart.css";
 
@@ -46,6 +48,17 @@ function PnlLine({ plot }: { plot: Plot }) {
         fill={`url(#area${id})`}
         points={`0,${plot.zero} ${plot.path} 100,${plot.zero}`}
       />
+      {plot.benchmark !== undefined && (
+        <polyline
+          fill="none"
+          points={plot.benchmark}
+          stroke="#adc3ef"
+          strokeDasharray="4 3"
+          strokeLinejoin="round"
+          strokeWidth="1.4"
+          vectorEffect="non-scaling-stroke"
+        />
+      )}
       <polyline
         fill="none"
         points={plot.path}
@@ -117,19 +130,106 @@ const Grid = memo(function PnlGrid({ plot }: { plot: Plot }) {
   );
 });
 
-export function PnlChart({ points }: { points: PnlPoint[] }) {
+function PnlCompare({
+  plot,
+  index,
+  onMode,
+}: {
+  plot: Plot;
+  index: number;
+  onMode: (diff: boolean) => void;
+}) {
+  const hold = plot.hold?.[index];
+  const point = plot.points[index];
+  if (hold === undefined) {
+    return (
+      <div className="pnl-heading">
+        <h3>P&amp;L after round-trip costs</h3>
+        <div>
+          <time dateTime={new Date(point.time).toISOString()}>
+            {time(point.time)}
+          </time>
+          <b className={tone(point.pnl)}>{money(point.pnl)}</b>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="pnl-compare">
+      <fieldset aria-label="P&L chart view">
+        <button
+          aria-pressed={!plot.relative}
+          onClick={() => onMode(false)}
+          type="button"
+        >
+          Net P&amp;L
+        </button>
+        <button
+          aria-pressed={plot.relative}
+          onClick={() => onMode(true)}
+          type="button"
+        >
+          Difference
+        </button>
+      </fieldset>
+      <div className="pnl-legend">
+        {plot.relative ? (
+          <span>
+            LP minus holding{" "}
+            <b className={tone(point.pnl)}>{money(point.pnl)}</b>
+          </span>
+        ) : (
+          <>
+            <span>
+              LP <b className={tone(point.pnl)}>{money(point.pnl)}</b>
+            </span>
+            <span className="hold-key">
+              Holding <b>{money(hold)}</b>
+            </span>
+          </>
+        )}
+      </div>
+      <time dateTime={new Date(point.time).toISOString()}>
+        {time(point.time)}
+      </time>
+    </div>
+  );
+}
+
+export function PnlChart({
+  result,
+  snapshot,
+}: {
+  result: SimulationResult;
+  snapshot?: ReplaySnapshot;
+}) {
   const [cursor, seek] = useState<number>();
+  const [diff, setDiff] = useState(false);
+  const hold = useMemo(
+    () => (snapshot ? holdingSeries(result, snapshot) : undefined),
+    [result, snapshot]
+  );
   const plot = useMemo(
-    () => (points?.length ? pnlPlot(points) : null),
-    [points]
+    () =>
+      result.pnlSeries?.length ? pnlPlot(result.pnlSeries, hold, diff) : null,
+    [result.pnlSeries, hold, diff]
   );
   if (!plot) {
     return null;
   }
-  const { first, span } = plot;
+  const { first, span, points } = plot;
   const index = Math.min(cursor ?? points.length - 1, points.length - 1);
   const point = points[index];
-  const readout = `${time(point.time)} · ${money(point.pnl)}`;
+  const readout = [
+    time(point.time),
+    `LP ${money(result.pnlSeries[index].pnl)}`,
+  ];
+  if (plot.hold) {
+    readout.push(
+      `Holding ${money(plot.hold[index])}`,
+      `Difference ${money(result.pnlSeries[index].pnl - plot.hold[index])}`
+    );
+  }
   function inspect(event: PointerEvent<HTMLInputElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     const fraction = Math.max(
@@ -140,17 +240,7 @@ export function PnlChart({ points }: { points: PnlPoint[] }) {
   }
   return (
     <div className="pnl-chart">
-      <div className="pnl-heading">
-        <h3>
-          {first.pnl < 0 ? "P&L after round-trip costs" : "Net P&L over time"}
-        </h3>
-        <div aria-live="off">
-          <time dateTime={new Date(point.time).toISOString()}>
-            {time(point.time)}
-          </time>
-          <b className={tone(point.pnl)}>{money(point.pnl)}</b>
-        </div>
-      </div>
+      <PnlCompare index={index} onMode={setDiff} plot={plot} />
       <div className="pnl-plot">
         <Grid plot={plot} />
         {cursor !== undefined && (
@@ -158,6 +248,12 @@ export function PnlChart({ points }: { points: PnlPoint[] }) {
             className="pnl-cursor"
             style={{ left: `${plot.x(point.time)}%` }}
           >
+            {plot.hold !== undefined && !plot.relative && (
+              <span
+                className="pnl-dot hold-mark"
+                style={{ top: `${plot.y(plot.hold[index])}%` }}
+              />
+            )}
             <span
               className={`pnl-dot ${tone(point.pnl)}`}
               style={{ top: `${plot.y(point.pnl)}%` }}
@@ -166,7 +262,7 @@ export function PnlChart({ points }: { points: PnlPoint[] }) {
         )}
         <input
           aria-label="Inspect simulated P&L"
-          aria-valuetext={readout}
+          aria-valuetext={readout.join(" · ")}
           max={points.length - 1}
           min={0}
           onBlur={() => seek(undefined)}

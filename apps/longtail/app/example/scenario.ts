@@ -1,4 +1,5 @@
 import { type Profile, profiles } from "../../lib/range-recommendations";
+import type { VolumeMode } from "../../lib/rolling-plan";
 import { setSwapOrigin, swapOrigin } from "../../lib/shared-setup";
 import type { DropChoice } from "../../lib/stress-drop";
 import {
@@ -12,6 +13,8 @@ import {
 } from "./day";
 
 export type Scenario = {
+  volumeMode?: VolumeMode;
+  keepRange?: boolean;
   horizon?: 1 | 7 | 30;
   profile: Profile;
   settings: Settings;
@@ -102,6 +105,9 @@ export function restoredScenario(day: Day, search: string): Scenario {
   const horizon = Number(params.get("horizon"));
   return {
     horizon: scenarioDays(horizon),
+    volumeMode:
+      params.get("volume") === "historical" ? "historical" : undefined,
+    keepRange: params.get("fit") === "replay",
     paired: paired === "tail" || paired === "worst" ? paired : undefined,
     settings,
     profile:
@@ -143,6 +149,10 @@ export function scenarioSearch(example: Example, scenario: Scenario) {
   set("quote", move, 0);
   set("paired", scenario.paired, undefined);
   set("horizon", scenario.horizon, 1);
+  if (scenario.keepRange) {
+    params.set("fit", "replay");
+  }
+  set("volume", scenario.volumeMode, "capped");
   if (Number(budget) > 0 && Number.isFinite(Number(budget))) {
     set("budget", Number(budget), 25);
   }

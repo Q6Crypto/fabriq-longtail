@@ -37,13 +37,26 @@
   color: #ffc180;
   white-space: normal;
 }
+.coverage-guide[open] {
+  width: 100%;
+}
+.coverage-guide p {
+  font-size: inherit;
+  color: inherit;
+  line-height: inherit;
+  margin: 4px 0;
+  max-width: 85ch;
+}
+.coverage-guide summary,
 .depth-test {
+  cursor: pointer;
   font-size: inherit;
   color: #b1c8f9;
   padding: 4px 0;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.coverage-guide summary:hover,
 .depth-test:hover {
   color: white;
 }

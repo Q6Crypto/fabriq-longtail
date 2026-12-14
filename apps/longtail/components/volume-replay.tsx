@@ -14,11 +14,8 @@ import { coverageAtFees, type PairedMove } from "../lib/paired-history";
 import { money } from "../lib/pnl-plot";
 import { quoteCost } from "../lib/quote-cost";
 import type { Reference } from "../lib/replay-sources";
-import {
-  dailyCalibration,
-  type RollingInputs,
-  rollingCoverage,
-} from "../lib/rolling-coverage";
+import { dailyCalibration, type RollingInputs } from "../lib/rolling-coverage";
+import { compareVolume } from "../lib/rolling-plan";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
 import { windowInsight } from "../lib/window-insight";
 import "./volume-replay.css";
@@ -95,6 +92,44 @@ function VolumePreview({
     </summary>
   );
 }
+function RollingComparison({
+  comparison,
+}: {
+  comparison: NonNullable<ReturnType<typeof compareVolume>>;
+}) {
+  const { rolling, sensitivity } = comparison;
+  const { capUsd, historical, medianActive } = sensitivity;
+  return (
+    <span className="volume-daily">
+      <b>CoinGecko · {rolling.days}-day scenarios</b> · Median time in range{" "}
+      {rangePercent(medianActive)}. Both estimates spread volume evenly between
+      daily closes using the replay’s average liquidity share.
+      <br />
+      <b>Capped at the replay average ({usd(capUsd, true)}/day)</b> ·{" "}
+      {rolling.covered} of {rolling.total} matched or beat holding after costs (
+      {rolling.halfCovered} at half fees). Median vs. holding{" "}
+      <b>{money(rolling.medianEdge)}</b>.{" "}
+      {windowInsight(rolling.rows).profitable} made money. Median net{" "}
+      {money(rolling.medianPnl)}.{" "}
+      {rolling.limited !== undefined && (
+        <span className="sim-warning">
+          At {rolling.limited.percent}% active share, {rolling.limited.covered}{" "}
+          of {rolling.total} match or beat holding.
+        </span>
+      )}
+      <br />
+      <b>Full daily volume</b> · {historical.covered} of {rolling.total} matched
+      or beat holding. Median vs. holding <b>{money(historical.medianEdge)}</b>.{" "}
+      {historical.aboveDeposit > 0 && (
+        <span className="sim-warning">
+          Estimated fees exceed the deposit in {historical.aboveDeposit} of{" "}
+          {rolling.total} windows. Actual competition during spikes is unknown.
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Coverage({
   rolling,
   result,
@@ -116,12 +151,15 @@ function Coverage({
   }
   const unknown =
     quoteCost(result, snapshot, opportunity.rate)?.impactUsd === undefined;
-  const history =
-    rolling &&
-    rollingCoverage(result, snapshot, rolling, {
-      feeBps: opportunity.rate,
-      lpPercent: percent,
-    });
+  const comparison =
+    rolling && opportunity.omittedMinutes === 0
+      ? compareVolume(result, snapshot, rolling, {
+          volumeUsd: opportunity.volume,
+          feeBps: opportunity.rate,
+          lpPercent: percent,
+          plan: { mode: "capped" },
+        })
+      : undefined;
   const calibration =
     opportunity.omittedMinutes === 0 &&
     dailyCalibration(result, snapshot, {
@@ -140,24 +178,8 @@ function Coverage({
           crossings can change the ranking.{" "}
         </span>
       )}
-      {history !== undefined && (
-        <span className="volume-daily">
-          <b>Daily CoinGecko volume</b> · Matched holding after costs in{" "}
-          <b>
-            {history.covered} of {history.total}
-          </b>{" "}
-          {history.days}-day scenarios, or {history.halfCovered} at half fees.{" "}
-          {windowInsight(history.rows).profitable} windows made money. Median
-          net {money(history.medianPnl)} · Median vs. holding{" "}
-          {money(history.medianEdge)}. Each day uses its own volume, spread
-          evenly between closes, with the replay’s average liquidity share.{" "}
-          {history.limited !== undefined && (
-            <span className="sim-warning">
-              At {history.limited.percent}% active share,{" "}
-              {history.limited.covered} of {history.total} match holding.{" "}
-            </span>
-          )}
-        </span>
+      {comparison !== undefined && (
+        <RollingComparison comparison={comparison} />
       )}
       <b>Fixed-fee stress test</b> · Fees and range stay fixed across{" "}
       {coverage.total} earlier {coverage.days}-day CoinGecko price moves. The LP
