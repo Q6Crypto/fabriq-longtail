@@ -128,12 +128,14 @@ export function replaySummary(result: SimulationResult, study?: DailyEntries) {
     const count = selected.rows.length;
     return {
       label: `${count} entries`,
+      uncertain: study.stress.tie,
       net: selected.totalPnl,
       delta: selected.totalEdge,
       capital: settings.capital * count,
     };
   }
   return {
+    uncertain: false,
     label: "24h replay",
     net: result.pnl,
     delta: result.finalValue - result.holdValue,

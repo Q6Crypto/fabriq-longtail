@@ -30,6 +30,17 @@ type Basis = {
   choices: EntryChoices;
 };
 
+// A cost change shifts the entire fee scenario by the same dollar amount.
+export function feeTest(
+  edge: number,
+  capital: number,
+  low: number,
+  high: number
+) {
+  const crosses = low <= 0 && high >= 0;
+  return { low, high, crosses, tie: crosses || nearHold(edge, capital) };
+}
+
 export function entryStudy({
   pool,
   days,
@@ -65,10 +76,12 @@ export function entryStudy({
   });
   const totalFees = selected.rows.reduce((sum, row) => sum + row.fees, 0);
   // A sensitivity range for varying fee income only. This is not a confidence interval.
-  const stress = {
-    low: selected.totalEdge - totalFees * 0.05,
-    high: selected.totalEdge + totalFees * 0.05,
-  };
+  const stress = feeTest(
+    selected.totalEdge,
+    settings.capital * selected.rows.length,
+    selected.totalEdge - totalFees * 0.05,
+    selected.totalEdge + totalFees * 0.05
+  );
   return {
     sampled,
     alternateEdge: alternate.totalEdge,

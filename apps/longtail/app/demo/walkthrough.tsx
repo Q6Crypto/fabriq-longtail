@@ -73,8 +73,8 @@ function DayResult({ day, study }: { day: Day; study: DailyEntries }) {
             {study.calibration.fiveMinute !== undefined && (
               <>
                 CoinGecko volume implies{" "}
-                {usdAmount(study.calibration.fiveMinute)} in fees at the sampled{" "}
-                {study.settings.lpPercent}% LP share.{" "}
+                {usdAmount(study.calibration.fiveMinute)} in fees with{" "}
+                {study.settings.lpPercent}% of fees going to LPs.{" "}
               </>
             )}
             Figures round separately.
@@ -200,8 +200,7 @@ function CostPlot({
         </svg>
         <span className="walk-guide" style={{ left: amount(x(costs.limit)) }}>
           Break-even
-          <br />
-          {costs.limit.toFixed(3)} bps
+          <br />≈ {costs.limit.toFixed(1)} bps
         </span>
         <span
           className="walk-handle"
@@ -243,7 +242,7 @@ function CostResult({
   const trial = compareCosts(study, bps);
   const winner =
     trial.edge > 0 ? "LP finishes ahead" : "holding finishes ahead";
-  const title = trial.tie ? "it’s a near tie" : winner;
+  const title = trial.tie ? "there’s no clear winner" : winner;
   return (
     <>
       <div className="walk-lead">
@@ -285,14 +284,11 @@ function CostResult({
             />
           </dl>
           <p>
-            Shading shows the impact of 5% more or less fee income.{" "}
-            {trial.low < 0 && trial.high > 0 ? (
-              <strong>That alone can reverse the result.</strong>
-            ) : (
-              <>
-                The difference spans {money(trial.low)} to {money(trial.high)}.
-              </>
-            )}
+            With 5% less or more fee income, the difference ranges from{" "}
+            <strong>
+              {money(trial.low)} to {money(trial.high)}
+            </strong>
+            . Actual fees could fall outside this test.
           </p>
         </div>
       </div>

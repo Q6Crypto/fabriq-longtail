@@ -4,7 +4,7 @@ Would a Solana liquidity position have paid enough in fees to beat holding the s
 
 [Try the three-step demo](https://longtail.fabriq.trade/demo) · [Explore both replays](https://longtail.fabriq.trade/example) · [Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
 
-**Thirty daily PUMP/SOL positions finished effectively tied with holding.** LP lost $328.20 across 30 separate $1,000 deposits. Holding lost $329.05. The estimated $0.85 advantage disappears at about 16.282 basis points of swap costs per entry, just 0.282 above the 16 bps assumption.
+**Thirty daily PUMP/SOL positions finished effectively tied with holding.** LP lost $328.20 across 30 separate $1,000 deposits. Holding lost $329.05. The estimated $0.85 advantage disappears at about 16.3 basis points of swap costs per entry, just 0.3 above the 16 bps assumption.
 
 ## One decision in three minutes
 
@@ -12,7 +12,7 @@ Would a Solana liquidity position have paid enough in fees to beat holding the s
 
 1. **Start with one day.** In the [Balanced replay](https://longtail.fabriq.trade/example), the position lost $12.50. Select **Difference** to see why it still beat holding by $5.55. Estimated fees covered impermanent loss and costs.
 2. **Try 30 earlier days.** Open [30 entries](https://longtail.fabriq.trade/example#daily). Each range uses only prices available before that day. LP beat holding 21 times, but just 13 positions made money. A 5% change in estimated fee income moves the combined difference between −$11.54 and +$13.23.
-3. **Test the cost assumption.** [Apply 17.49 bps](https://longtail.fabriq.trade/example?bps=17.49#daily), the single replay’s estimated swap cost, to every entry. LP now trails holding by $3.62. The historical routes and actual swap costs are unknown.
+3. **Test the cost assumption.** [Apply 17.49 bps](https://longtail.fabriq.trade/example?bps=17.49#daily), the single replay’s estimated swap cost, to every entry. The estimate shifts to −$3.62 versus holding. Varying fees by ±5% gives −$16.01 to +$8.76, leaving no clear winner. This test sets no bounds on actual fees. The cost change applies to both the single replay and all 30 entries.
 
 ![PUMP and SOL LP value against holding, with editable costs and range choices](docs/example.png)
 

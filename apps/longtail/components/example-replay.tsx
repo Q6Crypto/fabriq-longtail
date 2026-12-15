@@ -84,11 +84,11 @@ function outcome(amount: number) {
 
 function StudyLink({ study }: { study: DailyEntries }) {
   const { selected, settings, stress } = study;
-  const tied = nearHold(selected.meanEdge, settings.capital);
-  const sensitive = stress.low < 0 && stress.high > 0;
+  const tied = stress.tie;
+  const sensitive = stress.crosses;
   let verdict = "Holding finished ahead";
   if (tied) {
-    verdict = "Near tie overall";
+    verdict = "No clear winner";
   } else if (selected.totalEdge > 0) {
     verdict = "LP finished ahead";
   }

@@ -31,7 +31,9 @@ test("the three demo steps trace one deposit through fees, timing and actual rep
   ok(Math.abs(compareCosts(study, study.costs.limit).edge) < 1e-9);
   const estimated = compareCosts(study, study.costs.estimate.rate);
   equal(estimated.edge.toFixed(2), "-3.62");
-  equal(estimated.tie, false);
+  equal(estimated.tie, true);
+  equal(compareCosts(study, minRate).tie, false);
+  equal(compareCosts(study, maxRate).tie, false);
   ok(estimated.low < 0 && estimated.high > 0);
 });
 
@@ -56,6 +58,8 @@ test("demo slider, fee band and linked full scenario agree to sub-cent precision
     const result = recalculate(day, scenario.settings)[scenario.profile];
     const again = dailyEntries(day, result, scenario);
     ok(again);
+    equal(again.stress.tie, trial.tie);
+    equal(replaySummary(result, again).uncertain, trial.tie);
     ok(Math.abs(again.selected.totalEdge - trial.edge) < 1e-8);
     ok(Math.abs(again.selected.totalPnl - trial.pnl) < 1e-8);
     ok(Math.abs(again.stress.low - trial.low) < 1e-8);

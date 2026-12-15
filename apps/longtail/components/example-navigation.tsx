@@ -137,7 +137,7 @@ export function QuickNav({
   // The selected comparison stays mounted while the reader edits the 24h
   // setup. Switch totals only when the comparison reaches the sticky bar.
   const comparing = useScrolledPast(".example-workspace", 124);
-  const { label, net, delta, capital } = replaySummary(
+  const { label, net, delta, capital, uncertain } = replaySummary(
     result,
     comparing ? study : undefined
   );
@@ -176,7 +176,9 @@ export function QuickNav({
           </span>
           <span>
             Vs. holding{" "}
-            <b className={holdingTone(delta, capital)}>{money(delta)}</b>
+            <b className={uncertain ? "" : holdingTone(delta, capital)}>
+              {money(delta)}
+            </b>
           </span>
         </div>
       )}

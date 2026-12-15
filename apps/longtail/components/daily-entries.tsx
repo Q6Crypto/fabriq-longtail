@@ -92,7 +92,7 @@ function EntryTotals({ study }: { study: DailyEntries }) {
         </div>
         <div>
           <dt>Total vs. holding</dt>
-          <dd className={holdingTone(s.totalEdge, settings.capital * count)}>
+          <dd className={study.stress.tie ? "" : tone(s.totalEdge)}>
             {money(s.totalEdge)}
           </dd>
         </div>
@@ -118,7 +118,8 @@ function FeeSensitivity({ study }: { study: DailyEntries }) {
     <p className="refit-fee-stress">
       <b>{message}.</b> With 5% less or more fee income, the total vs. holding
       ranges from <b className={holdingTone(low, budget)}>{money(low)}</b> to{" "}
-      <b className={holdingTone(high, budget)}>{money(high)}</b>.
+      <b className={holdingTone(high, budget)}>{money(high)}</b>. Actual fees
+      could vary by more.
     </p>
   );
 }
@@ -207,7 +208,7 @@ function EntrySummary({ study }: { study: DailyEntries }) {
         )}
         <EntryTotals study={study} />
         <p>
-          {nearHold(s.meanEdge, settings.capital) && <b>Near tie overall. </b>}
+          {study.stress.tie === true && <b>No clear winner. </b>}
           <b>
             {s.wins} of {total} entries beat holding
           </b>{" "}
@@ -493,7 +494,7 @@ function CostSensitivity({
         {limit < 0 ? (
           "· LP trails holding even with free swaps."
         ) : (
-          <>· Break-even {Number(limit.toFixed(3))} bps</>
+          <>· Break-even ≈ {limit.toFixed(1)} bps</>
         )}
         {estimate === undefined ? (
           <p>{noQuote}</p>

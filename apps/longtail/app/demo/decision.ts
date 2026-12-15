@@ -1,4 +1,4 @@
-import { nearHold } from "../../lib/data";
+import { feeTest } from "../../lib/entry-study";
 import { type Day, defaults } from "../example/day";
 import { type DailyEntries, dailyEntries } from "../example/refit";
 import { freshScenario } from "../example/scenario";
@@ -21,13 +21,15 @@ export function compareCosts(study: DailyEntries, bps: number) {
   const delta = ((bps - costs.current) * settings.capital) / 10_000;
   const change = delta * selected.rows.length;
   const edge = selected.totalEdge - change;
-  const tie = nearHold(edge, selected.rows.length * settings.capital);
   return {
     pnl: selected.totalPnl - change,
     edge,
-    tie,
-    low: stress.low - change,
-    high: stress.high - change,
+    ...feeTest(
+      edge,
+      selected.rows.length * settings.capital,
+      stress.low - change,
+      stress.high - change
+    ),
     perEntry: settings.costUsd + delta,
     link: `/example?bps=${bps}#daily`,
   };
