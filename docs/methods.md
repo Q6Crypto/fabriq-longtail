@@ -30,6 +30,14 @@ On eligible live pools quoted in SOL, expand the CoinGecko volume estimate to se
 
 ## Thirty separate entries
 
+**On a live pool page**, choose **Test 30 daily entries**. The study ends at the latest settled UTC midnight at or before the selected close. Chart bounds and lookback length apply to the single backtest. The study shares its deposit and costs, then fits a fresh range each day. For non-SOL quotes it uses Fabriq’s historical USD prices at each hourly boundary. A missing quote price stops the calculation. The fee tier is the current pool base rate held constant. A missing protocol split starts at gross fees and is flagged. Vary the LP share in **Competition**.
+
+The client checks the hourly candles before requesting the 30-day replay. It requires the prior fitting day and 30 complete days, trades at entry and exit, and at least 12 traded hours in each fitting day. It rejects partial account history and gaps over eight hours. **Fixed depth** on live pools uses the first sample of the study. In the saved examples this control uses the separate replay’s opening sample as a benchmark.
+
+The displayed sensitivity holds prices, bounds, volume, depth and costs fixed and changes total fee income by ±5%. It tests whether that change reverses the outcome. It gives no confidence level. The hourly overlap method can miss short excursions and the samples can miss changes in active liquidity. A near tie offers little evidence for choosing one strategy over the other.
+
+### Saved markets
+
 [30 entries](https://longtail.fabriq.trade/example#daily) asks whether the same range-selection rule would have held up on different days. Each position opens at 00:00 UTC and closes 24 hours later. PUMP runs from 13 November through 12 December 2026, xSOL from 10 November through 9 December. Deposits reset without compounding. The saved 24-hour replay above the tabs stays separate.
 
 1. For each entry, use only the preceding 24 completed hours of CoinGecko pool candles. Fit all three bands with the same percentile rule as the chart. These tests use hourly observations, so their ranges can differ from the five-minute replay. Convert to SOL at the preceding SOL/USDC close. Snap outward to actual tick spacing. Enter with the token mix the range requires.
@@ -115,6 +123,8 @@ A second [one-hour fixture](example-replay.json) tests an economically marginal 
 **A different venue and a loss against holding.** The [Meteora DLMM replay](dlmm-replay.json) spans [slot 481438417](https://explorer.solana.com/block/481438417) to [slot 481442626](https://explorer.solana.com/block/481442626). Estimated fees of $0.69 were less than the $2.79 impermanent loss and $2.05 of costs. The position lost $12.17 and trailed holding by $4.15. The [independent bin calculation](../apps/longtail/lib/dlmm-reference.test.ts) checks all 16 valuations.
 
 ## Costs, coverage and assumptions
+
+All six bundled replays split costs into a $0.05 fixed charge and a swap rate. Edit only `capital` in an offline simulation URL to resize. For instance, $212.82 in the Balanced PUMP day incurs $0.390512 in costs and returns −$2.69 net. An explicit `costUsd` overrides the total. Check the cost on older imports without a breakdown. `sharedExit` reports any selected common valuation alongside the original pool’s close.
 
 - **Fees** use indexed LP fee flow, estimated time in range and the proposed share of active liquidity. Depth carries forward until the next sample. Verified zero depth earns zero. When depth is unavailable we disclose the TVL fallback or excluded fee flow. Crossings assume uniform movement in log price. Older hourly fees are allocated to minutes by activity. Carried prices and reserve estimates are reported separately.
 - **Imbalanced reserves.** When the quote asset represents less than 1% of the combined USD reserve value, the pool stays searchable. We show the quote side, exclude the reported sum from liquidity rankings and avoid using it as a fee proxy. This threshold also catches legitimate one-sided positions. Sampled active liquidity remains usable.

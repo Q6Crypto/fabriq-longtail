@@ -1,12 +1,6 @@
 import { Download } from "lucide-react";
 import type { Settings } from "../app/example/day";
-import {
-  type DailyEntries,
-  entryCsv,
-  type PricedDay,
-  sampleCsv,
-} from "../app/example/refit";
-import type { ScenarioControl } from "../app/example/scenario";
+import type { DailyEntries as SavedEntries } from "../app/example/refit";
 import {
   holdingTone,
   nearHold,
@@ -14,10 +8,21 @@ import {
   tone,
   usdAmount,
 } from "../lib/data";
+import {
+  type EntryChoices,
+  entryCsv,
+  type PricedDay,
+  sampleCsv,
+} from "../lib/entry-study";
 import { money } from "../lib/pnl-plot";
+import type { PoolStudy } from "../lib/pool-study";
 import { profiles } from "../lib/range-recommendations";
 import { RollingChart } from "./rolling-chart";
 import "./daily-entries.css";
+import "./fee-coverage.css";
+
+type DailyEntries = SavedEntries | PoolStudy;
+type EntryControl = { change: (patch: Partial<EntryChoices>) => void };
 
 function percent(fraction: number) {
   if (fraction > 0 && fraction < 0.000_001) {
@@ -93,8 +98,31 @@ function EntryTotals({ study }: { study: DailyEntries }) {
     </div>
   );
 }
+function FeeSensitivity({ study }: { study: DailyEntries }) {
+  const { low, high } = study.stress;
+  const budget = study.settings.capital * study.selected.rows.length;
+  if (low === high) {
+    return null;
+  }
+  let message = "No clear advantage";
+  if (low < 0 && high > 0) {
+    message = "Fees can flip the result";
+  } else if (low > 0 && !nearHold(low, budget)) {
+    message = "LP stays ahead";
+  } else if (high < 0 && !nearHold(high, budget)) {
+    message = "Holding stays ahead";
+  }
+  return (
+    <p className="refit-fee-stress">
+      <b>{message}.</b> With 5% less or more fee income, the total vs. holding
+      ranges from <b className={holdingTone(low, budget)}>{money(low)}</b> to{" "}
+      <b className={holdingTone(high, budget)}>{money(high)}</b>.
+    </p>
+  );
+}
+
 function EntrySummary({ study }: { study: DailyEntries }) {
-  const { selected: s, losses, settings, example } = study;
+  const { selected: s, losses, settings, gross } = study;
   const total = s.rows.length;
   return (
     <>
@@ -124,10 +152,11 @@ function EntrySummary({ study }: { study: DailyEntries }) {
           Per entry vs. holding · Average <b>{money(s.meanEdge)}</b> · Median{" "}
           <b>{money(s.medianEdge)}</b>
         </p>
+        <FeeSensitivity study={study} />
       </div>
-      {(s.overCapacity > 0 || s.impossible > 0 || example === "xsol") && (
+      {(s.overCapacity > 0 || s.impossible > 0 || gross) && (
         <p className="refit-caution">
-          {example === "xsol" && (
+          {gross === true && (
             <>
               Historical swap impact unknown.{" "}
               {settings.lpPercent === 100
@@ -171,7 +200,7 @@ function DepthLimit({ study }: { study: DailyEntries }) {
   );
 }
 
-function HourlyCheck({ study }: { study: DailyEntries }) {
+function HourlyCheck({ study }: { study: SavedEntries }) {
   const { calibration: c } = study;
   return (
     <details className="refit-calibration">
@@ -224,10 +253,13 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           tie. The median averages the two middle differences after sorting.
         </p>
         <p>
-          Use the pool and SOL/USDC closes to value both tokens. Spread each
-          hour’s volume uniformly over its log price range, with SOL fixed at
-          the start of the hour. Empty hours earn nothing. The chart estimates
-          active time from this overlap. Trades within an hour can cluster.
+          {study.quoteSource === "CoinGecko"
+            ? "Use CoinGecko closes for the pool and SOL/USDC."
+            : "Use the CoinGecko pool close with the Fabriq quote-token USD mark at each hour boundary."}{" "}
+          Spread each hour’s volume uniformly over its log price range, with the
+          quote fixed at the start of the hour. Empty hours earn nothing. The
+          chart estimates active time from this overlap. Trades within an hour
+          can cluster.
         </p>
         <p>
           {study.sampled ? (
@@ -243,17 +275,18 @@ function EntryMethod({ study }: { study: DailyEntries }) {
             <>
               1× uses the active liquidity at Solana slot {slot} (
               {Number(baseline.toPrecision(7)).toLocaleString("en-US")} in
-              token-adjusted liquidity units). This later sample gives a
-              reference for fixed competition.
+              token-adjusted liquidity units). That sample stays fixed for all
+              30 entries.
             </>
           )}{" "}
-          The fee rate stays at {settings.feeBps} bps with {settings.lpPercent}%
-          going to LPs. The break-even multiple is where total estimated fees
-          cover impermanent loss and costs.
+          The model holds the fee rate at {settings.feeBps} bps with{" "}
+          {settings.lpPercent}% going to LPs. The break-even multiple is where
+          total estimated fees cover impermanent loss and costs.
         </p>
         <p>
-          Each day uses its own volume. The separate Timing tab tests fixed
-          ranges and daily volume caps.{" "}
+          Each day uses its own volume. Depth is sampled at the active tick and
+          can change across the range. The ±5% fee test changes modeled income
+          only and gives no probability of future returns.{" "}
           <a
             href="https://www.coingecko.com/en/api"
             rel="noreferrer"
@@ -287,12 +320,20 @@ function DepthSource({
   control,
 }: {
   study: DailyEntries;
-  control: ScenarioControl;
+  control: EntryControl;
 }) {
   const { selected, settings } = study;
+  const fixedSource =
+    study.source === "saved"
+      ? "Replay opening only"
+      : "First day’s opening only";
+  const sampleInfo = `100 Solana samples · up to ${Math.floor(study.longest / 60)}h ${study.longest % 60}m apart`;
   return (
     <fieldset aria-label="Liquidity source" className="refit-source">
-      {[true, false].map((sampled) => {
+      {[
+        { sampled: true, description: sampleInfo },
+        { sampled: false, description: fixedSource },
+      ].map(({ sampled, description }) => {
         const active = study.sampled === sampled;
         const total = active ? selected.totalEdge : study.alternateEdge;
         const tie = nearHold(total, settings.capital * selected.rows.length);
@@ -305,11 +346,7 @@ function DepthSource({
           >
             <span>
               <b>{sampled ? "Historical depth" : "Fixed depth"}</b>
-              <small>
-                {sampled
-                  ? `100 Solana samples · up to ${Math.floor(study.longest / 60)}h ${study.longest % 60}m apart`
-                  : "Replay opening only"}
-              </small>
+              <small>{description}</small>
             </span>
             <span>
               <b
@@ -339,18 +376,22 @@ function CostSensitivity({
   applyCost?: ApplyCost;
 }) {
   const { current, limit, estimate } = study.costs;
+  const noQuote =
+    study.source === "saved"
+      ? "No usable swap estimate at this deposit and fixed cost."
+      : "The same cost budget applies to each entry. Historical price impact is unknown.";
   const capital = study.settings.capital * study.selected.rows.length;
   return (
     <div className="refit-cost">
       <div>
         <b>Swap budget · {current} bps</b>{" "}
         {limit < 0 ? (
-          "LP trails holding even with free swaps."
+          "· LP trails holding even with free swaps."
         ) : (
           <>· Break-even {Number(limit.toFixed(3))} bps</>
         )}
         {estimate === undefined ? (
-          <p>No usable swap estimate at this deposit and fixed cost.</p>
+          <p>{noQuote}</p>
         ) : (
           <p>
             Using the 24h replay’s {estimate.rate} bps estimate on all 30
@@ -382,11 +423,13 @@ export function DailyTest({
 }: {
   applyCost?: ApplyCost;
   study: DailyEntries;
-  control: ScenarioControl;
+  control: EntryControl;
 }) {
   const { cases, selected, settings, profile, baseline } = study;
   const { rows } = selected;
   const basis = study.sampled ? "historical" : "fixed";
+  const anchor =
+    study.source === "saved" ? "the later replay’s" : "the first day’s";
   const report = {
     rows,
     days: 1,
@@ -397,11 +440,15 @@ export function DailyTest({
     <section
       aria-label="Daily range test"
       className="panel example-comparison refit-panel"
-      id="daily"
+      id={study.source === "saved" ? "daily" : "pool-daily-results"}
     >
       <div className="refit-head">
         <div>
-          <h2>Would the result have repeated?</h2>
+          <h2>
+            {study.source === "saved"
+              ? "Would the result have repeated?"
+              : "30 daily entries"}
+          </h2>
           <p>
             Use the previous 24 hours to set each range. Test the next 24 with
             CoinGecko hourly prices and volume.
@@ -434,7 +481,7 @@ export function DailyTest({
             <p>
               {study.sampled
                 ? "1× uses the most recent Solana sample at each hour’s start. Liquidity can move between samples."
-                : "1× holds the later replay’s opening liquidity constant on all 30 days."}
+                : `1× holds ${anchor} opening liquidity constant on all 30 days.`}
             </p>
           </div>
           <label>
@@ -482,7 +529,7 @@ export function DailyTest({
         detail={(row) => <FeeThreshold baseline={baseline} row={row} />}
         report={report}
       />
-      <HourlyCheck study={study} />
+      {study.source === "saved" && <HourlyCheck study={study} />}
       <EntryMethod study={study} />
     </section>
   );

@@ -157,17 +157,39 @@
   white-space: nowrap;
 }
 .refit-link {
-  margin: 10px 0 0;
+  justify-content: space-between;
+  margin: 16px 0 10px;
+  gap: 8px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 12px 14px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #b9b9c8;
+  background: #17171c;
+}
+.refit-link > span {
+  display: grid;
   gap: 3px;
-  color: #cfcfd9;
-  font-size: 13px;
-  min-height: 40px;
 }
-.refit-link span b,
-.refit-link svg {
+.refit-link strong {
+  color: #f1f1f6;
+  font-size: 14px;
+  letter-spacing: -0.2px;
+}
+.refit-link .refit-review {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
   color: #ffa16d;
+  font-weight: 600;
 }
-.refit-link:hover b,
+.refit-link:hover {
+  border-color: #805036;
+  background: #211916;
+}
+.refit-link:hover .refit-review,
 .refit-method a:hover {
   text-decoration: underline;
 }
@@ -234,7 +256,7 @@
     font-size: 18px;
   }
   .refit-link {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-height: 44px;
     margin: 8px 0;
   }

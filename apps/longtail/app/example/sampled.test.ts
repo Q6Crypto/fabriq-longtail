@@ -1,13 +1,14 @@
 import { deepStrictEqual, equal, ok, throws } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { entryCsv, sampleCsv } from "../../lib/entry-study";
 import { refits } from "../../lib/refit-captures";
 import { depthSchedule, sampledRows } from "../../lib/refit-depth";
 import { refitRows } from "../../lib/refit-history";
 import { breakEvenCompetition, refitReport } from "../../lib/refit-math";
 import { refitSamples } from "../../lib/refit-samples";
 import { checkExample, type Example, recalculate } from "./day";
-import { dailyEntries, entryCsv, sampleCsv } from "./refit";
+import { dailyEntries } from "./refit";
 import { restoredScenario, scenarioSearch } from "./scenario";
 
 async function run(name: Example, params = "") {

@@ -2,12 +2,13 @@ import { deepStrictEqual, equal, ok, throws } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { intervalMs, type PoolCandles } from "@fabriq/longtail-contracts";
+import { entryCsv } from "../../lib/entry-study";
 import { SOL_MARKET } from "../../lib/paired-history";
 import { profiles } from "../../lib/range-recommendations";
 import { refits } from "../../lib/refit-captures";
 import { fitHistory, refitRows } from "../../lib/refit-history";
 import { checkExample, type Example, examples } from "./day";
-import { dailyEntries, entryCsv } from "./refit";
+import { dailyEntries } from "./refit";
 import {
   freshScenario,
   launchScenario,

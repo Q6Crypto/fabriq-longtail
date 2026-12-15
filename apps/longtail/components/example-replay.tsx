@@ -27,7 +27,6 @@ import {
   swapLimit,
 } from "../app/example/day";
 import {
-  type FeeCases,
   feeCoverage,
   savedVolume,
   scenarioPlan,
@@ -85,11 +84,40 @@ function outcome(amount: number) {
   return `${amount < 0 ? "lost" : "gained"} ${usdAmount(Math.abs(amount))}`;
 }
 
+function StudyLink({ study }: { study: DailyEntries }) {
+  const { selected, settings, stress } = study;
+  const tied = nearHold(selected.meanEdge, settings.capital);
+  const sensitive = stress.low < 0 && stress.high > 0;
+  let verdict = "Holding finished ahead";
+  if (tied) {
+    verdict = "Near tie overall";
+  } else if (selected.totalEdge > 0) {
+    verdict = "LP finished ahead";
+  }
+  const gross = study.gross && settings.lpPercent === 100;
+  return (
+    <a className="refit-link" href="#daily">
+      <span>
+        <strong>30 daily entries · {verdict}</strong>
+        <span>
+          {money(selected.totalEdge)} total vs. holding · {selected.profitable}{" "}
+          profitable
+          {sensitive === true &&
+            " · A 5% change in fees can reverse the result"}
+          {gross === true && " · Gross fees"}
+        </span>
+      </span>
+      <b className="refit-review">
+        Review days <ArrowUpRight aria-hidden size={15} />
+      </b>
+    </a>
+  );
+}
+
 function Readout({
   study,
   control,
   benchmark,
-  coverage,
   settings,
   edit,
   example,
@@ -101,7 +129,6 @@ function Readout({
 }: {
   study?: DailyEntries;
   benchmark: SimulationResult;
-  coverage?: FeeCases[number];
   control: ScenarioControl;
   settings: Settings;
   edit: (patch: Partial<Settings>) => void;
@@ -180,30 +207,7 @@ function Readout({
         }}
         snapshot={snapshot}
       />
-      {study !== undefined && (
-        <a className="refit-link" href="#daily">
-          <span>
-            <b>30 daily entries</b> · {study.selected.wins} beat holding ·{" "}
-            {money(study.selected.totalEdge)} total vs. holding at{" "}
-            {study.selected.multiplier}× {study.sampled ? "sampled" : "fixed"}{" "}
-            depth
-            {nearHold(study.selected.meanEdge, study.settings.capital) &&
-              " · Near tie"}
-            {study.example === "xsol" && study.settings.lpPercent === 100
-              ? " · Gross fees"
-              : ""}
-          </span>
-          <ArrowUpRight aria-hidden size={14} />
-        </a>
-      )}
-      {coverage !== undefined && (
-        <a className="example-coverage" href="#entry-windows">
-          {coverage.rolling
-            ? `Test daily volume and price moves over ${coverage.rolling.total} windows · ${coverage.rolling.days}d`
-            : "Compare fixed and half fees"}
-          <ArrowUpRight aria-hidden size={13} />
-        </a>
-      )}
+      {study !== undefined && <StudyLink study={study} />}
       <ReplayCoverage result={result} snapshot={snapshot} />
       {example === "xsol" && (
         <SwapCheck
@@ -617,7 +621,6 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         <Readout
           benchmark={baseline[profile]}
           control={control}
-          coverage={cases?.find((row) => row.profile === profile)}
           edit={edit}
           example={example}
           profile={profile}

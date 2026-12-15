@@ -96,26 +96,32 @@ export function hourlyExposure(
   offset: number,
   { asset, sol }: { asset: Candle[]; sol: Candle[] }
 ) {
+  return dayExposure(
+    position,
+    asset.slice(offset, offset + 24),
+    sol.slice(offset - 1, offset + 24).map((b) => b.close)
+  );
+}
+
+// The 25 quote marks are the opening price followed by the 24 hourly closes.
+// Use only the mark at the *start* of each hour to allocate trading volume.
+function dayExposure(position: Position, bars: Candle[], quotes: number[]) {
   const hourly = new Array<number>(24).fill(0);
   let eligibleVolume = 0;
   let active = 0;
-  const end = offset + 23;
-  for (let i = offset; i <= end; i++) {
-    const b = asset[i];
+  for (const [i, b] of bars.entries()) {
     if (b.volume === 0) {
       continue;
     }
-    // Freeze the quote at the preceding close within each hour. No knowledge
-    // of the next SOL close leaks into either the fit or the fee opportunity.
-    const quote = sol[i - 1].close;
+    const quote = quotes[i];
     const fraction = overlap(
       position.bounds,
       b.low / quote,
       b.high / quote,
       position.inverted
     );
-    hourly[i - offset] = b.volume * fraction;
-    eligibleVolume += hourly[i - offset];
+    hourly[i] = b.volume * fraction;
+    eligibleVolume += hourly[i];
     active += fraction;
   }
   return { eligibleVolume, active: active / 24, hourly };
@@ -124,16 +130,16 @@ export function hourlyExposure(
 function factors(
   position: Position,
   price: number,
-  offset: number,
-  { asset, sol }: { asset: Candle[]; sol: Candle[] }
+  bars: Candle[],
+  quotes: number[]
 ) {
-  const { eligibleVolume, active, hourly } = hourlyExposure(position, offset, {
-    asset,
-    sol,
-  });
-  const end = offset + 23;
-  const exitQuote = sol[end].close;
-  const exit = asset[end].close / exitQuote;
+  const { eligibleVolume, active, hourly } = dayExposure(
+    position,
+    bars,
+    quotes
+  );
+  const exitQuote = quotes[24];
+  const exit = bars[23].close / exitQuote;
   const hold = value(position.entry, exit) * exitQuote;
   const principal = value(position.amounts(exit), exit) * exitQuote;
   const round = (v: number) => Number(v.toPrecision(13));
@@ -151,16 +157,15 @@ function factors(
 
 function fitDay(
   asset: Candle[],
-  sol: Candle[],
+  quotes: number[],
   market: PositionMarket,
   offset: number
 ) {
   const prior = asset.slice(offset - 24, offset).filter((b) => b.volume > 0);
-  const hours = asset
-    .slice(offset, offset + 24)
-    .filter((b) => b.volume > 0).length;
+  const bars = asset.slice(offset, offset + 24);
+  const hours = bars.filter((b) => b.volume > 0).length;
   const anchor = asset[offset - 1].close;
-  const quote = sol[offset - 1].close;
+  const quote = quotes[0];
   const step = Math.log(priceFactor(market.dex, market.binStep ?? 1));
   const ranges = bandsFor(prior, anchor, step);
   if (
@@ -183,7 +188,7 @@ function fitDay(
         high: Number(band.high) / quote,
       },
     });
-    return factors(position, price, offset, { asset, sol });
+    return factors(position, price, bars, quotes);
   });
   const factorsByProfile: RefitDay = [
     asset[offset].time,
@@ -198,22 +203,34 @@ type HistoryInput = {
   market: PositionMarket;
   entry: number;
   assetPages: PoolCandles[];
-  solPages: PoolCandles[];
-};
+} & ({ solPages: PoolCandles[] } | { quoteMarks: number[] });
 
 export function fitHistory(input: HistoryInput) {
   return fitHourly(input).map((row) => row.factors);
 }
 
-export function fitHourly(input: HistoryInput) {
-  const until = recommendationCutoff(input.entry, "1d");
-  const asset = hourlyHistory(input.assetPages, input.pool, until);
-  const sol = hourlyHistory(input.solPages, SOL_MARKET, until);
+function hourlySol(pages: PoolCandles[], until: number) {
+  const sol = hourlyHistory(pages, SOL_MARKET, until);
   if (sol.some((b) => b.volume === 0)) {
     throw new Error("Missing traded SOL quote");
   }
+  // The first 23 closes belong only to the training day.
+  return sol.slice(23).map((b) => b.close);
+}
+
+export function fitHourly(input: HistoryInput) {
+  const until = recommendationCutoff(input.entry, "1d");
+  const asset = hourlyHistory(input.assetPages, input.pool, until);
+  const quotes =
+    "quoteMarks" in input ? input.quoteMarks : hourlySol(input.solPages, until);
+  if (
+    quotes.length !== 721 ||
+    quotes.some((q) => !(Number.isFinite(q) && q > 0))
+  ) {
+    throw new Error("Missing hourly quote prices.");
+  }
   return Array.from({ length: 30 }, (_, i) =>
-    fitDay(asset, sol, input.market, (i + 1) * 24)
+    fitDay(asset, quotes.slice(i * 24, i * 24 + 25), input.market, (i + 1) * 24)
   );
 }
 

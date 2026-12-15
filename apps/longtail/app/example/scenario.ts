@@ -1,3 +1,4 @@
+import { competitionLevels } from "../../lib/entry-study";
 import { appliedRate, budgetRate, quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
 import {
@@ -19,7 +20,6 @@ import {
   type Settings,
 } from "./day";
 
-export const competitionLevels = [0.5, 1, 2, 5] as const;
 export type Scenario = {
   fixedDepth?: boolean;
   competition?: (typeof competitionLevels)[number];
