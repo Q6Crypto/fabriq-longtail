@@ -21,6 +21,7 @@ import {
   type WindowCheck,
 } from "../lib/replay-sources";
 import type { RollingInputs } from "../lib/rolling-coverage";
+import type { DailyCap } from "../lib/rolling-plan";
 import { getHistory } from "../lib/use-pool-chart";
 import { volumeOpportunity } from "../lib/volume-replay";
 import type { RollingSizeControls } from "./rolling-size";
@@ -126,7 +127,13 @@ export function useSourceChecks(
     snapshot?: ReplaySnapshot;
     percent?: number;
   }>();
+  const [limit, adjust] = useState<{
+    snapshot?: ReplaySnapshot;
+    cap?: DailyCap;
+  }>();
   const selection = {
+    cap: limit?.snapshot === snapshot ? limit?.cap : undefined,
+    setCap: (cap?: DailyCap) => adjust({ snapshot, cap }),
     percent: custom?.snapshot === snapshot ? custom?.percent : undefined,
     set: (percent?: number) => setCustom({ snapshot, percent }),
   };

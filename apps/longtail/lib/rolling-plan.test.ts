@@ -237,3 +237,20 @@ test("invalid rates, missing history and partial-day replays produce no comparis
     undefined
   );
 });
+test("replay inputs preserve a valid cap and reject invalid units and precision", () => {
+  for (const cap of ["median", 0, 125.5] as const) {
+    const plan = { mode: "capped" as const, cap };
+    deepStrictEqual(copyPlan(plan), plan);
+  }
+  for (const cap of [
+    null,
+    false,
+    "100",
+    Number.NaN,
+    -1,
+    1.001,
+    Number.POSITIVE_INFINITY,
+  ]) {
+    throws(() => copyPlan({ mode: "historical", cap } as RollingPlan));
+  }
+});

@@ -11,6 +11,7 @@ import {
 } from "../../lib/rolling-coverage";
 import {
   compareVolume,
+  type DailyCap,
   type RollingPlan,
   type Sensitivity,
   type VolumeMode,
@@ -54,6 +55,7 @@ export function savedVolume(example: Example, profile: Profile) {
 
 type Options = {
   mode?: VolumeMode;
+  cap?: DailyCap;
   days?: number;
   keepRange?: boolean;
   retention?: number;
@@ -61,15 +63,16 @@ type Options = {
 export function scenarioPlan(
   example: Example,
   profile: Profile,
-  { days, mode = "capped", keepRange }: Options
+  { days, mode = "capped", keepRange, cap }: Options
 ): RollingPlan {
   if (keepRange || !(days === 7 || days === 30)) {
-    return { mode, dailyLoss: true };
+    return { mode, cap, dailyLoss: true };
   }
   const { bands, asOf, count } = horizonBook(example, days);
   const { low, high } = bands[profile];
   return {
     mode,
+    cap,
     dailyLoss: true,
     fit: {
       asOf,

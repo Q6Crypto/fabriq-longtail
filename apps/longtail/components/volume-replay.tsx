@@ -18,6 +18,7 @@ import { dailyCalibration, type RollingInputs } from "../lib/rolling-coverage";
 import { compareVolume } from "../lib/rolling-plan";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
 import { windowInsight } from "../lib/window-insight";
+import { type CapControl, DailyCapInput } from "./daily-cap";
 import { RollingSize, type RollingSizeControls } from "./rolling-size";
 import "./volume-replay.css";
 
@@ -25,7 +26,10 @@ type Props = {
   sizing?: RollingSizeControls;
   rolling?: RollingInputs;
   paired?: readonly PairedMove[];
-  selection: { percent?: number; set: (next?: number) => void };
+  selection: Partial<CapControl> & {
+    percent?: number;
+    set: (next?: number) => void;
+  };
   result: SimulationResult;
   snapshot: ReplaySnapshot;
   exit?: Reference;
@@ -107,10 +111,9 @@ function RollingComparison({
       {rangePercent(medianActive)}. Both estimates spread volume evenly between
       daily closes using the replay’s average liquidity share.
       <br />
-      <b>Capped at the replay average ({usd(capUsd, true)}/day)</b> ·{" "}
-      {rolling.covered} of {rolling.total} matched or beat holding after costs (
-      {rolling.halfCovered} at half fees). Median vs. holding{" "}
-      <b>{money(rolling.medianEdge)}</b>.{" "}
+      <b>Capped at {usd(capUsd, true)}/day</b> · {rolling.covered} of{" "}
+      {rolling.total} matched or beat holding after costs ({rolling.halfCovered}{" "}
+      at half fees). Median vs. holding <b>{money(rolling.medianEdge)}</b>.{" "}
       {windowInsight(rolling.rows).profitable} made money. Median net{" "}
       {money(rolling.medianPnl)}.{" "}
       {rolling.limited !== undefined && (
@@ -133,6 +136,7 @@ function RollingComparison({
 }
 
 function Coverage({
+  selection,
   rolling,
   sizing,
   result,
@@ -143,7 +147,13 @@ function Coverage({
   fees,
 }: Pick<
   Props,
-  "result" | "snapshot" | "paired" | "opportunity" | "rolling" | "sizing"
+  | "result"
+  | "snapshot"
+  | "paired"
+  | "opportunity"
+  | "rolling"
+  | "sizing"
+  | "selection"
 > & {
   percent: number;
   fees: number;
@@ -163,7 +173,7 @@ function Coverage({
           volumeUsd: opportunity.volume,
           feeBps: opportunity.rate,
           lpPercent: percent,
-          plan: { mode: "capped", dailyLoss: true },
+          plan: { mode: "capped", dailyLoss: true, cap: selection.cap },
         })
       : undefined;
   const calibration =
@@ -175,6 +185,13 @@ function Coverage({
     });
   return (
     <>
+      {comparison !== undefined && selection.setCap !== undefined && (
+        <DailyCapInput
+          cap={selection.cap}
+          setCap={selection.setCap}
+          summary={comparison.sensitivity}
+        />
+      )}
       <p className="volume-match">
         {calibration !== undefined && calibration !== false && (
           <span className="volume-daily">
@@ -298,6 +315,7 @@ export function VolumeReplay({
           percent={percent}
           result={result}
           rolling={rolling}
+          selection={selection}
           sizing={sizing}
           snapshot={snapshot}
         />

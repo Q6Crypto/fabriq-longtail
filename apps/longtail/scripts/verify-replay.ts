@@ -1,6 +1,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { evidenceCaveat, readReplayEvidence } from "../lib/replay-evidence";
 import type { RollingBudgetReport } from "../lib/rolling-budget";
+import { replayFeeStress } from "../lib/window-insight";
 
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -49,6 +50,33 @@ function sizingLines(sizing?: RollingBudgetReport) {
     ),
   ];
 }
+function sensitivityLines(
+  risk: Awaited<ReturnType<typeof readReplayEvidence>>["pairedRisk"]
+) {
+  const s = risk?.sensitivity;
+  if (!s) {
+    return [];
+  }
+  const name =
+    risk?.input.plan?.cap === "median" ? "Median daily cap" : "Daily cap";
+  const lines = [
+    `Volume mode ${s.mode} · ${name} ${usd(s.capUsd)} · Median vs. holding capped ${usd(s.capped.medianEdge)}, full ${usd(s.historical.medianEdge)}`,
+    `Rolling range USD ${s.range.low} to ${s.range.high} · Median time in range ${(100 * s.medianActive).toFixed(1)}%`,
+  ];
+  if (risk?.rolling && risk.calibration && risk.coinGecko) {
+    const stress = replayFeeStress(
+      risk.rolling,
+      risk.calibration.fees,
+      risk.coinGecko.fees
+    );
+    if (stress) {
+      lines.push(
+        `If the intraday fee shortfall repeated · ${stress.covered}/${risk.rolling.total} matched holding · Median vs. holding ${usd(stress.median)}`
+      );
+    }
+  }
+  return lines;
+}
 async function verify(path: string) {
   const info = await stat(path);
   if (!info.isFile() || info.size > 16 * 1024 * 1024) {
@@ -62,7 +90,6 @@ async function verify(path: string) {
   } = await readReplayEvidence(file);
   const displayed = sharedExit ?? result;
   const fixed = pairedRisk?.fixedFees;
-  const sensitivity = pairedRisk?.sensitivity;
   const rolling = pairedRisk?.rolling;
   console.log(
     [
@@ -96,12 +123,7 @@ async function verify(path: string) {
             `Median net ${usd(rolling.medianPnl)} · Median vs. holding ${usd(rolling.medianEdge)} · Worst vs. holding ${usd(rolling.worstEdge)}. Assumes replay liquidity and uniform volume between closes.`,
           ]
         : []),
-      ...(sensitivity
-        ? [
-            `Volume mode ${sensitivity.mode} · Daily cap ${usd(sensitivity.capUsd)} · Median vs. holding capped ${usd(sensitivity.capped.medianEdge)}, full ${usd(sensitivity.historical.medianEdge)}`,
-            `Rolling range USD ${sensitivity.range.low} to ${sensitivity.range.high} · Median time in range ${(100 * sensitivity.medianActive).toFixed(1)}%`,
-          ]
-        : []),
+      ...sensitivityLines(pairedRisk),
       ...sizingLines(pairedRisk?.rollingBudget),
       ...(rolling?.limited
         ? [

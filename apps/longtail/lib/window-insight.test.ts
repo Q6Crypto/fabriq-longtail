@@ -5,7 +5,7 @@ import { checkExample } from "../app/example/day";
 import { rollingCoverage } from "./rolling-coverage";
 import { savedMoves } from "./saved-moves";
 import { savedTurnover } from "./saved-turnover";
-import { windowInsight } from "./window-insight";
+import { replayFeeStress, windowInsight } from "./window-insight";
 
 function row(date: number, edge: number, pnl: number, fees = 0) {
   return { day: Date.UTC(2026, 9, date), edge, pnl, fees, active: 1 };
@@ -83,4 +83,23 @@ test("PUMP distinguishes half fees, absolute losses and relative outperformance"
   equal(daily.cluster, undefined);
   const monthly = await balanced("pump", 30);
   equal(monthly.worstNet.toFixed(2), "-489.38");
+});
+test("one-day fee sensitivity reprices each window, avoids upside extrapolation and skips longer fits", () => {
+  const report = {
+    days: 1,
+    rows: [
+      row(1, 6, 5, 20),
+      row(2, 4, 5, 4),
+      row(3, 1, 0, 0),
+      row(4, -5, -1, 2),
+    ],
+  };
+  deepStrictEqual(replayFeeStress(report, 10, 5), {
+    fraction: 0.5,
+    median: -1.5,
+    covered: 2,
+  });
+  equal(replayFeeStress({ ...report, days: 7 }, 10, 5), undefined);
+  equal(replayFeeStress(report, 0, 0), undefined);
+  equal(replayFeeStress(report, 5, 7), undefined);
 });

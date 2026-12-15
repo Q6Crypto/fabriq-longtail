@@ -1,8 +1,8 @@
 import type { FeeCases } from "../app/example/fee-coverage";
-import { rangePercent, usdAmount } from "../lib/data";
+import { nearHold, rangePercent, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { RollingReport } from "../lib/rolling-coverage";
-import { windowInsight } from "../lib/window-insight";
+import { replayFeeStress, windowInsight } from "../lib/window-insight";
 
 const date = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -10,11 +10,29 @@ const date = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-export function WindowSummary({ report: r }: { report: RollingReport }) {
+export function WindowSummary({
+  report: r,
+  current,
+}: {
+  report: RollingReport;
+  current: FeeCases[number];
+}) {
   const { cluster, halfMedian, coveredLosses, profitable } = windowInsight(
     r.rows
   );
-  const flips = r.medianEdge > 0 && halfMedian < 0;
+  const { capital, calibration, fees } = current;
+  const gap = calibration && replayFeeStress(r, calibration.fees, fees);
+  const reversal =
+    gap !== undefined &&
+    r.medianEdge > 0 &&
+    gap.median < 0 &&
+    !nearHold(gap.median, capital) &&
+    !nearHold(r.medianEdge, capital);
+  const flips =
+    r.medianEdge > 0 &&
+    halfMedian < 0 &&
+    !nearHold(r.medianEdge, capital) &&
+    !nearHold(halfMedian, capital);
   return (
     <div aria-live="polite" className="rolling-verdict">
       <p>
@@ -39,8 +57,17 @@ export function WindowSummary({ report: r }: { report: RollingReport }) {
         )}
       </p>
       <p>
-        Median vs. holding <b>{money(r.medianEdge)}</b> · At half fees{" "}
-        <b>{money(halfMedian)}</b>
+        {reversal ? (
+          <span className="rolling-reversal">
+            If the 5-minute fee gap repeats · <b>{money(gap.median)}</b> vs.
+            holding
+          </span>
+        ) : (
+          <>
+            Median vs. holding <b>{money(r.medianEdge)}</b> · At half fees{" "}
+            <b>{money(halfMedian)}</b>
+          </>
+        )}
       </p>
     </div>
   );
@@ -77,6 +104,9 @@ export function ModelCheck({
   if (!check) {
     return null;
   }
+  const stress =
+    current.rolling &&
+    replayFeeStress(current.rolling, check.fees, current.fees);
   return (
     <section
       aria-label="Daily model compared with the detailed replay"
@@ -93,9 +123,8 @@ export function ModelCheck({
           <b>{money(current.versusHolding)}</b> vs. holding
         </p>
         <small>
-          Daily closes can miss range crossings. Both CoinGecko estimates use
-          the same volume and LP cut. Fabriq uses indexed fees and sampled
-          depth.
+          Daily closes can miss crossings. Both CoinGecko estimates use the same
+          volume and LP cut.
         </small>
       </div>
       <table aria-label="Estimated fees for the same 24 hours">
@@ -133,6 +162,17 @@ export function ModelCheck({
           ))}
         </tbody>
       </table>
+      {stress !== undefined && (
+        <p className="model-gap">
+          The 5-minute estimate was {rangePercent(1 - stress.fraction)} below
+          the daily model. If that gap repeated,{" "}
+          <b>
+            {stress.covered} of {current.rolling?.total}
+          </b>{" "}
+          windows would match or beat holding, with a median of{" "}
+          <b>{money(stress.median)}</b> versus holding.
+        </p>
+      )}
     </section>
   );
 }

@@ -22,7 +22,7 @@ async function exported(
   example: Example,
   retention?: number,
   aggressive = false,
-  mode?: "historical" | "capped"
+  mode?: "historical" | "capped" | { cap: "median" | number }
 ) {
   const raw = JSON.parse(
     readFileSync(
@@ -39,7 +39,12 @@ async function exported(
   const position = recalculate(day, settings)[profile];
   const { opportunity, exitClose } = savedVolume(example, profile);
   const paired = pairedInputs({
-    plan: mode ? scenarioPlan(example, profile, { days: 30, mode }) : undefined,
+    plan: mode
+      ? scenarioPlan(example, profile, {
+          days: 30,
+          ...(typeof mode === "string" ? { mode } : mode),
+        })
+      : undefined,
     rolling: {
       days: 30,
       daily: savedMoves(example),
@@ -282,6 +287,31 @@ test("saved rolling sizing uses the fitted range, excludes fees, and rejects cha
   const payload = file.payload.pairedRisk;
   ok(payload?.rollingBudget);
   payload.rollingBudget.tail.deposit = 127.49;
+  file.sha256 = createHash("sha256")
+    .update(JSON.stringify(file.payload))
+    .digest("hex");
+  await rejects(readReplayEvidence(file), {
+    message: "Recorded risk results differ from the paired price scenarios.",
+  });
+});
+test("the offline verifier replays custom and matched median volume and rejects caps substituted after export", async () => {
+  const file = await exported("pump", 87, false, { cap: 2_200_000 });
+  const { pairedRisk } = await readReplayEvidence(file);
+  equal(pairedRisk?.sensitivity?.capUsd, 2_200_000);
+  const median = await readReplayEvidence(
+    await exported("pump", 87, false, { cap: "median" })
+  );
+  equal(
+    median.pairedRisk?.sensitivity?.capUsd,
+    median.pairedRisk?.sensitivity?.medianVolume
+  );
+  equal(
+    median.pairedRisk?.rollingBudget?.tail.deposit,
+    pairedRisk?.rollingBudget?.tail.deposit
+  );
+  const risk = file.payload.pairedRisk;
+  ok(risk?.input.plan);
+  risk.input.plan.cap = "median";
   file.sha256 = createHash("sha256")
     .update(JSON.stringify(file.payload))
     .digest("hex");

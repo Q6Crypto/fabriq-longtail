@@ -152,3 +152,23 @@ test("untrusted links cannot inject prices or outcomes or bypass the simulator i
     );
   }
 });
+
+test("daily cap accepts USD, median or zero and keeps the comparison on reload", async () => {
+  const day = await replay();
+  for (const cap of [0, 2_200_000, 0.25, "median"]) {
+    const path = `?horizon=30&volume=historical&cap=${cap}`;
+    const saved = restoredScenario(day, path);
+    equal(saved.cap, cap);
+    equal(scenarioSearch("pump", saved), path);
+  }
+  for (const query of [
+    "",
+    "wrong",
+    "1.001",
+    "Infinity",
+    "-5",
+    "10000000000000",
+  ]) {
+    equal(restoredScenario(day, `?cap=${query}`).cap, undefined);
+  }
+});

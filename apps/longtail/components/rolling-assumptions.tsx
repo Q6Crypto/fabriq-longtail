@@ -1,10 +1,11 @@
 import type { FeeCases } from "../app/example/fee-coverage";
-import { usd, usdAmount } from "../lib/data";
+import { nearHold, usd, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { VolumeMode } from "../lib/rolling-plan";
+import { type CapControl, DailyCapInput } from "./daily-cap";
 import "./rolling-assumptions.css";
 
-export type RollingControls = {
+export type RollingControls = Pick<CapControl, "setCap"> & {
   setMode: (mode: VolumeMode) => void;
   setKeepRange: (keep: boolean) => void;
 };
@@ -14,6 +15,7 @@ const choices = ["capped", "historical"] as const;
 export function RollingAssumptions({
   current,
   setMode,
+  setCap,
   setKeepRange,
 }: RollingControls & { current: FeeCases[number] }) {
   const {
@@ -25,7 +27,11 @@ export function RollingAssumptions({
   if (!(r && s)) {
     return null;
   }
-  const flips = s.capped.medianEdge < 0 && s.historical.medianEdge > 0;
+  const flips =
+    s.capped.medianEdge < 0 &&
+    s.historical.medianEdge > 0 &&
+    !nearHold(s.capped.medianEdge, current.capital) &&
+    !nearHold(s.historical.medianEdge, current.capital);
   return (
     <>
       <div className="rolling-fit">
@@ -60,7 +66,7 @@ export function RollingAssumptions({
         <div>
           <h3>
             {flips
-              ? "The median flips with volume."
+              ? "Volume changes who comes out ahead."
               : "How much does volume matter?"}
           </h3>
           <span>Median vs. holding · {profile}</span>
@@ -77,19 +83,17 @@ export function RollingAssumptions({
                 ? `Daily cap ${usd(s.capUsd, true)}`
                 : "Full volume"}
             </span>
-            <strong>{money(s[mode].medianEdge)}</strong>
+            <strong>
+              {nearHold(s[mode].medianEdge, current.capital) && "Near tie · "}
+              {money(s[mode].medianEdge)}
+            </strong>
             <small>
               {s[mode].covered}/{r.total} matched or beat holding
             </small>
           </button>
         ))}
       </div>
-      <p className="volume-explain">
-        Only volume up to the replay’s daily average earns fees under the cap.
-        It affects {s.clippedDays} of {s.volumeDays} days. Median volume was{" "}
-        {usd(s.medianVolume, true)}, peaking at {usd(s.peakVolume, true)}. Both
-        estimates assume the same competition.
-      </p>
+      <DailyCapInput cap={current.plan.cap} setCap={setCap} summary={s} />
     </>
   );
 }

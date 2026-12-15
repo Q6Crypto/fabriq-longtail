@@ -247,7 +247,11 @@ export function ReplayResults({
               data={data}
               paired={pairedInputs({
                 rolling,
-                plan: { mode: "capped", dailyLoss: true },
+                plan: {
+                  mode: "capped",
+                  dailyLoss: true,
+                  cap: checks.selection.cap,
+                },
                 pool: r.pool,
                 moves: book?.paired,
                 budget: liveStress.value.budget,

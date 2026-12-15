@@ -1,0 +1,100 @@
+.cap-control {
+  container-type: inline-size;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #b9b9c7;
+}
+.cap-control p {
+  font-size: 12px;
+  margin: 4px 0;
+  max-width: none;
+}
+.cap-settings,
+.cap-amount,
+.cap-options {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cap-settings {
+  margin: 8px 0 0;
+}
+.cap-options {
+  gap: 4px;
+}
+.cap-options button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  min-height: 36px;
+  padding: 5px 12px;
+  border-radius: 7px;
+  background: #1c1c22;
+  color: #d3d3e0;
+  font-size: 12px;
+  border: 1px solid transparent;
+}
+.cap-options button:hover {
+  color: white;
+  border-color: #474754;
+}
+.cap-options button[aria-pressed="true"] {
+  color: #ffaf82;
+  border-color: #69361f;
+  background: #2a1c17;
+}
+.cap-amount {
+  white-space: nowrap;
+}
+.cap-amount input {
+  min-height: 36px;
+  background: #131317;
+  color: white;
+  width: 142px;
+  padding: 5px 9px;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.cap-amount input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+.cap-settings input[type="range"] {
+  flex: 1;
+  min-width: 60px;
+  min-height: 40px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--orange);
+  cursor: pointer;
+}
+@container (width < 640px) {
+  .cap-settings {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+  .cap-options {
+    flex: 1 1 100%;
+  }
+  .cap-options button {
+    min-height: 40px;
+    flex: 1;
+  }
+  .cap-amount input {
+    width: 118px;
+    font-size: 13px;
+    min-height: 40px;
+  }
+}
+@container (width < 340px) {
+  .cap-amount {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  .cap-amount input {
+    width: 57%;
+  }
+  .cap-options button {
+    padding: 5px;
+  }
+}

@@ -1,5 +1,5 @@
 import type { FeeCases } from "../app/example/fee-coverage";
-import { rangePercent, tone, usdAmount } from "../lib/data";
+import { holdingTone, rangePercent, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Profile } from "../lib/range-recommendations";
 import { ModelCheck, WindowSummary } from "./model-check";
@@ -85,7 +85,9 @@ function RangeCard({
       </span>
       <span>
         Median vs. holding{" "}
-        <b className={tone(r.medianEdge)}>{money(r.medianEdge)}</b>
+        <b className={holdingTone(r.medianEdge, row.capital)}>
+          {money(r.medianEdge)}
+        </b>
       </span>
     </button>
   );
@@ -125,6 +127,7 @@ export function FeeCoverage({
   horizon,
   setHorizon,
   setMode,
+  setCap,
   setKeepRange,
 }: Props) {
   const current = rows.find((row) => row.profile === selected);
@@ -181,10 +184,22 @@ export function FeeCoverage({
         <>
           <RollingAssumptions
             current={current}
+            setCap={setCap}
             setKeepRange={setKeepRange}
             setMode={setMode}
           />
-          <WindowSummary report={r} />
+          <WindowSummary current={current} report={r} />
+          {r.limited !== undefined && (
+            <p className="rolling-cap">
+              <b>Thin liquidity</b> · {selected} assumes{" "}
+              {(100 * r.share).toFixed(1)}% of active liquidity. At{" "}
+              {r.limited.percent}%, {r.limited.covered} of {r.total} windows
+              match holding and the median difference is{" "}
+              {money(r.limited.median)}.
+            </p>
+          )}
+          <PeakWarning current={current} />
+          <RollingChart capital={current.capital} key={horizon} report={r} />
           <RollingSize
             capital={current.capital}
             controls={sizing}
@@ -202,18 +217,7 @@ export function FeeCoverage({
               />
             ))}
           </div>
-          {r.limited !== undefined && (
-            <p className="rolling-cap">
-              <b>Thin liquidity</b> · {selected} assumes{" "}
-              {(100 * r.share).toFixed(1)}% of active liquidity. At{" "}
-              {r.limited.percent}%, {r.limited.covered} of {r.total} windows
-              match holding and the median difference is{" "}
-              {money(r.limited.median)}.
-            </p>
-          )}
           {horizon === 1 && <ModelCheck current={current} rows={rows} />}
-          <PeakWarning current={current} />
-          <RollingChart capital={current.capital} key={horizon} report={r} />
           <p className="rolling-note">
             <a
               href="https://www.coingecko.com/en/api"

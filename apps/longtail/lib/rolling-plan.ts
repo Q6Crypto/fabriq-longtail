@@ -19,9 +19,22 @@ import {
   rollingCoverage,
 } from "./rolling-coverage";
 
+export type DailyCap = "median" | number;
+export const maxDailyCap = 1_000_000_000_000;
+export function validCap(value: unknown): value is DailyCap {
+  return (
+    value === "median" ||
+    (typeof value === "number" &&
+      Number.isFinite(value) &&
+      value >= 0 &&
+      value <= maxDailyCap &&
+      Number(value.toFixed(2)) === value)
+  );
+}
 export type VolumeMode = "capped" | "historical";
 export type RollingPlan = {
   mode: VolumeMode;
+  cap?: DailyCap;
   dailyLoss?: true;
   fit?: {
     range: PriceRange;
@@ -91,7 +104,14 @@ export function copyPlan(plan: RollingPlan): RollingPlan {
   if (plan.dailyLoss !== undefined && plan.dailyLoss !== true) {
     throw new Error("Invalid daily loss setting.");
   }
-  const options = { mode, ...(plan.dailyLoss && { dailyLoss: true as const }) };
+  if (plan.cap !== undefined && !validCap(plan.cap)) {
+    throw new Error("Invalid daily volume cap.");
+  }
+  const options = {
+    mode,
+    ...(plan.cap !== undefined && { cap: plan.cap }),
+    ...(plan.dailyLoss && { dailyLoss: true as const }),
+  };
   if (!fit) {
     return options;
   }
@@ -143,7 +163,15 @@ export function compareVolume(
     inputs.days,
     copyPlan(plan).fit
   );
-  const capUsd = volumeUsd / (result.minutes / 1440);
+  const dates = new Set(inputs.daily.map((d) => d.day));
+  const volumes = inputs.turnover
+    .filter((t) => dates.has(t.day))
+    .map((t) => t.perBps * 10_000);
+  const medianVolume = median(volumes);
+  const capUsd =
+    plan.cap === "median"
+      ? medianVolume
+      : (plan.cap ?? volumeUsd / (result.minutes / 1440));
   const rates = { feeBps, lpPercent };
   const capped = rollingCoverage(
     position,
@@ -161,17 +189,13 @@ export function compareVolume(
     return;
   }
   const rolling = plan.mode === "historical" ? historical : capped;
-  const dates = new Set(inputs.daily.map((d) => d.day));
-  const volumes = inputs.turnover
-    .filter((t) => dates.has(t.day))
-    .map((t) => t.perBps * 10_000);
   return {
     position,
     rolling,
     sensitivity: {
       mode: plan.mode,
       capUsd,
-      medianVolume: median(volumes),
+      medianVolume,
       peakVolume: Math.max(...volumes),
       clippedDays: volumes.filter((v) => v > capUsd).length,
       volumeDays: volumes.length,

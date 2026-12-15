@@ -514,12 +514,13 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const result = outcomes[profile];
   const retention = control.value.retention;
   const horizon = control.value.horizon ?? 1;
-  const { volumeMode, keepRange } = control.value;
+  const { volumeMode, keepRange, cap } = control.value;
   const { opportunity, exitClose } = savedVolume(example, profile);
   const paired = pairedInputs({
     plan: scenarioPlan(example, profile, {
       days: horizon,
       mode: volumeMode,
+      cap,
       keepRange,
     }),
     rolling: {
@@ -541,9 +542,10 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         retention,
         days: horizon,
         mode: volumeMode,
+        cap,
         keepRange,
       }),
-    [day, outcomes, book.paired, retention, horizon, volumeMode, keepRange]
+    [day, outcomes, book.paired, retention, horizon, volumeMode, keepRange, cap]
   );
   const fields = exampleFields(active, profile, example);
   const order = readOrder(day, draft);
@@ -675,6 +677,9 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
             horizon={horizon}
             rows={cases}
             selected={profile}
+            setCap={(next) =>
+              control.change({ cap: next, volumeMode: "capped" })
+            }
             setHorizon={(next) => control.change({ horizon: next })}
             setKeepRange={(keep) => control.change({ keepRange: keep })}
             setMode={(next) => control.change({ volumeMode: next })}

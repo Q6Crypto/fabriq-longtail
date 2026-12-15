@@ -1,4 +1,4 @@
-import { equal, ok } from "node:assert/strict";
+import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { dayVolume } from "../../lib/day-volume";
@@ -13,6 +13,7 @@ import {
   initialSetup,
   recalculate,
 } from "./day";
+import { feeCoverage, scenarioPlan } from "./fee-coverage";
 
 function near(actual: number, expected: number) {
   ok(Math.abs(actual - expected) < 1e-7, `${actual} differs from ${expected}`);
@@ -49,15 +50,23 @@ function run(day: Day, days: number, capUsd?: number) {
   return report;
 }
 
-// Both saved Balanced positions start within their effective bounds. Recover
-// liquidity from deposited quote units, then sample competition each minute.
-function position({ original: r, snapshot }: Day) {
-  ok(r.effectiveRange);
-  const low = r.effectiveRange.low / r.entryQuoteUsd;
-  const high = r.effectiveRange.high / r.entryQuoteUsd;
+// Recover liquidity from deposited quote units for the original position or
+// from the value of one unit for a newly fitted range.
+function position(
+  { original: r, snapshot }: Day,
+  fitted?: { low: number; high: number }
+) {
+  const bounds = fitted ?? r.effectiveRange;
+  ok(bounds);
+  const low = bounds.low / r.entryQuoteUsd;
+  const high = bounds.high / r.entryQuoteUsd;
   const spot = r.entryPrice / r.entryQuoteUsd;
   ok(low < spot && spot < high);
-  const units = r.entry.quote / (Math.sqrt(spot) - Math.sqrt(low));
+  const units = fitted
+    ? r.capital /
+      (r.entryQuoteUsd *
+        (2 * Math.sqrt(spot) - Math.sqrt(low) - spot / Math.sqrt(high)))
+    : r.entry.quote / (Math.sqrt(spot) - Math.sqrt(low));
   let sum = 0;
   for (let minute = 0; minute < r.minutes; minute++) {
     const sample = snapshot.samples.findLast((s) => s.slot <= minute);
@@ -69,10 +78,15 @@ function position({ original: r, snapshot }: Day) {
 
 // Both return series in these fixtures are contiguous. Intersect each
 // log-price segment with the range, then weight that day's capped volume.
-function reference(day: Day, days: number) {
+function reference(
+  day: Day,
+  days: number,
+  cap = terms(day.example).cap,
+  fitted?: { low: number; high: number }
+) {
   const { original: r, example } = day;
-  const { low, high, spot, units, share } = position(day);
-  const { cap, rates } = terms(example);
+  const { low, high, spot, units, share } = position(day, fitted);
+  const { rates } = terms(example);
   const rate = (rates.feeBps * rates.lpPercent * share) / 1_000_000;
   const moves = savedMoves(example);
   const volume = savedTurnover(example);
@@ -203,4 +217,75 @@ test("raising the round-trip cost affects each capped window only once", async (
     near(changed.rows[i].edge, row.edge - 3);
     near(changed.rows[i].pnl, row.pnl - 3);
   }
+});
+
+function midpoint(values: number[]) {
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = (sorted.length - 1) / 2;
+  return (sorted[Math.floor(mid)] + sorted[Math.ceil(mid)]) / 2;
+}
+
+// Exercise both even and odd samples without rounding the selected median
+// to the compact dollar amount shown in the interface.
+for (const [example, days, cap, matched, medianEdge, medianFees] of [
+  ["pump", 1, undefined, 82, "-1.78", "6.83"],
+  ["pump", 1, "median", 92, "0.43", "10.34"],
+  ["pump", 1, 2_200_000, 90, "0.04", "9.21"],
+  ["pump", 7, 2_200_000, 83, "-2.28", "24.21"],
+  ["xsol", 1, "median", 54, "1.43", "9.01"],
+  ["xsol", 1, 10_000, 47, "0.36", "6.64"],
+  ["xsol", 30, "median", 16, "-36.05", "40.83"],
+] as const) {
+  test(`${example} ${days}d Balanced applies the ${cap ?? "replay"} volume cap per day`, async () => {
+    const day = await fixture(example);
+    const cases = recalculate(day, initialSetup(example));
+    const options = { days, cap };
+    const rows = feeCoverage(day, cases, savedMoves(example), options);
+    const row = rows?.find((item) => item.profile === "Balanced");
+    ok(row?.sensitivity && row.rolling);
+    deepEqual(row.plan, scenarioPlan(example, "Balanced", options));
+    const { rolling, sensitivity } = row;
+    const volumes = savedTurnover(example).map((item) => item.perBps * 10_000);
+    const medianUsd = midpoint(volumes);
+    near(medianUsd, example === "pump" ? 2_684_402.885_45 : 15_581.1835);
+    const expectedCap =
+      cap === "median" ? medianUsd : (cap ?? terms(example).cap);
+    near(sensitivity.capUsd, expectedCap);
+    equal(
+      sensitivity.clippedDays,
+      volumes.filter((v) => v > expectedCap).length
+    );
+    const expected = reference(day, days, expectedCap, sensitivity.range);
+    equal(rolling.rows.length, expected.length);
+    for (const [i, window] of expected.entries()) {
+      const actual = rolling.rows[i];
+      equal(actual.day, window.end);
+      near(actual.fees, window.capped);
+      near(actual.edge, window.before + window.capped);
+    }
+    near(
+      sensitivity.historical.medianEdge,
+      midpoint(expected.map((v) => v.before + v.raw))
+    );
+    equal(rolling.covered, matched);
+    equal(rolling.medianEdge.toFixed(2), medianEdge);
+    equal(rolling.medianFees.toFixed(2), medianFees);
+  });
+}
+
+test("median cap excludes turnover that has no corresponding pair return", async () => {
+  const day = await fixture("pump");
+  const moves = savedMoves("pump").slice(1);
+  const dates = new Set(moves.map((m) => m.day));
+  const volumes = savedTurnover("pump")
+    .filter((v) => dates.has(v.day))
+    .map((v) => v.perBps * 10_000);
+  const rows = feeCoverage(day, recalculate(day, initialSetup("pump")), moves, {
+    days: 1,
+    cap: "median",
+  });
+  const row = rows?.find((item) => item.profile === "Balanced");
+  ok(row?.sensitivity);
+  equal(row.sensitivity.volumeDays, 179);
+  near(row.sensitivity.capUsd, midpoint(volumes));
 });

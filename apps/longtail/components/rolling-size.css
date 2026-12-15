@@ -76,6 +76,7 @@
   font-weight: 400;
 }
 .roll-amount {
+  padding-block: 0;
   background: #101014;
   border-color: #393940;
   color: #dbdbe2;
@@ -85,7 +86,7 @@
 }
 .roll-amount input {
   font: inherit;
-  min-height: 0;
+  min-height: 36px;
   background: none;
   color: white;
   width: 100%;
@@ -115,6 +116,13 @@
     flex-direction: row;
     justify-content: space-between;
     align-items: center;
+  }
+  .rolling-size summary {
+    min-height: 40px;
+    padding: 10px 0 4px;
+  }
+  .roll-amount input {
+    min-height: 40px;
   }
   .roll-amount {
     width: 40%;

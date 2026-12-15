@@ -1,5 +1,9 @@
 import { type Profile, profiles } from "../../lib/range-recommendations";
-import type { VolumeMode } from "../../lib/rolling-plan";
+import {
+  type DailyCap,
+  type VolumeMode,
+  validCap,
+} from "../../lib/rolling-plan";
 import { setSwapOrigin, swapOrigin } from "../../lib/shared-setup";
 import type { DropChoice } from "../../lib/stress-drop";
 import {
@@ -14,6 +18,7 @@ import {
 
 export type Scenario = {
   volumeMode?: VolumeMode;
+  cap?: DailyCap;
   keepRange?: boolean;
   horizon?: 1 | 7 | 30;
   profile: Profile;
@@ -79,6 +84,13 @@ function restorePricedSetup(
     settings.swapOrigin = origin;
   }
 }
+function readCap(raw: string | null) {
+  if (!raw?.trim()) {
+    return;
+  }
+  const cap = raw === "median" ? raw : Number(raw);
+  return validCap(cap) ? cap : undefined;
+}
 function scenarioDays(horizon: number) {
   return horizon === 7 || horizon === 30 ? horizon : undefined;
 }
@@ -105,6 +117,7 @@ export function restoredScenario(day: Day, search: string): Scenario {
   const horizon = Number(params.get("horizon"));
   return {
     horizon: scenarioDays(horizon),
+    cap: readCap(params.get("cap")),
     volumeMode:
       params.get("volume") === "historical" ? "historical" : undefined,
     keepRange: params.get("fit") === "replay",
@@ -153,6 +166,7 @@ export function scenarioSearch(example: Example, scenario: Scenario) {
     params.set("fit", "replay");
   }
   set("volume", scenario.volumeMode, "capped");
+  set("cap", scenario.cap, undefined);
   if (Number(budget) > 0 && Number.isFinite(Number(budget))) {
     set("budget", Number(budget), 25);
   }

@@ -647,6 +647,48 @@
   }
 }
 @media (max-width: 760px) {
+  header:has(+ .example-page) .nav a {
+    min-height: 44px;
+  }
+  .example-page .example-frozen {
+    margin-block: 4px 8px;
+    row-gap: 4px;
+  }
+  .example-page :is(.stress-drop, .volume-scenario, .rolling-cut) input,
+  .example-page
+    :is(
+      .example-frozen,
+      .example-workspace,
+      .example-comparison,
+      .example-files
+    )
+    :is(button, select),
+  .example-page
+    :is(
+      .example-live,
+      .example-powered,
+      .example-coverage,
+      .example-files .outline
+    ) {
+    min-height: 40px;
+  }
+  .example-page :is(summary, .example-timing, .entry-windows-heading a) {
+    min-height: 40px;
+    align-content: center;
+  }
+  .example-page
+    :is(.example-sources, .growth-check, .rolling-note)
+    a:not(.outline) {
+    display: inline-block;
+    min-height: 40px;
+    align-content: center;
+  }
+  .example-story {
+    padding-top: 6px;
+  }
+  .example-timing {
+    margin-top: 0;
+  }
   .example-chart,
   .example-controls,
   .example-comparison,
@@ -658,12 +700,6 @@
   }
   .example-controls input {
     font-size: 16px;
-  }
-  .example-choices button {
-    min-height: 38px;
-  }
-  .example-reset {
-    min-height: 34px;
   }
   .example-metrics {
     grid-template-columns: minmax(0, 1fr) minmax(0, 0.55fr) minmax(0, 0.7fr) minmax(
@@ -709,10 +745,6 @@
   .example-frozen button {
     flex: 1;
     padding: 0 3px;
-    min-height: 36px;
-  }
-  .example-frozen {
-    margin-top: 18px;
   }
   .example-live {
     width: 100%;

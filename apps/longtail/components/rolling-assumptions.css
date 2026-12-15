@@ -63,10 +63,6 @@
   color: #b5b5c3;
   font-size: 12px;
 }
-.fee-coverage .volume-explain {
-  max-width: none;
-  font-size: 12px;
-}
 @media (max-width: 870px) {
   .rolling-fit {
     flex-wrap: wrap;
@@ -89,5 +85,6 @@
   }
   .rolling-fit button {
     padding: 8px 3px;
+    min-height: 40px;
   }
 }
