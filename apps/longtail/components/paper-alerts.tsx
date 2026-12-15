@@ -67,7 +67,7 @@ function useDesktopAlerts() {
         changes.length === 1
           ? `${changeLabel(changes[0])} · ${bounds(changes[0])}`
           : `${changes.length} paper positions crossed their ranges.`;
-      const notice = new Notification("Fabriq · Paper trading", {
+      const notice = new Notification("Fabriq RanchLab · Paper trading", {
         body,
         tag: "longtail-paper-range",
       });
