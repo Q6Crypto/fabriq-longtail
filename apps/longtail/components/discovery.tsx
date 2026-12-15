@@ -106,7 +106,6 @@ function PoolList({
   const pools = row.pools.filter(
     (p) => !currentQuote || p.quote === currentQuote
   );
-  const { excluded } = reserveCoverage(pools);
   return (
     <div className="pool-list">
       <div className="pool-label">
@@ -127,15 +126,6 @@ function PoolList({
           </select>
         )}
       </div>
-      {excluded > 0 && (
-        <p className="reserve-note">
-          {pools.length === 1
-            ? "This pool is excluded"
-            : `${excluded} of ${pools.length} pools excluded`}{" "}
-          from liquidity totals. We show only the quote side when it accounts
-          for less than 1% of reported liquidity.
-        </p>
-      )}
       <div className="choices" key={currentQuote}>
         {pools.map((p) => (
           <div className="choice" key={p.address}>
