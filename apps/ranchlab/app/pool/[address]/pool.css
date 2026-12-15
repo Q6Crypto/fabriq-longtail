@@ -231,6 +231,22 @@ body:has(.chart-panel.expanded) {
 button.history-progress {
   color: #ff996b;
 }
+.chart-attribution {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 3px;
+  margin: 0 12px 4px;
+  min-height: 24px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.chart-attribution:hover,
+.chart-attribution:focus-visible {
+  color: white;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .chart-source {
   flex-wrap: wrap;
   gap: 6px 15px;

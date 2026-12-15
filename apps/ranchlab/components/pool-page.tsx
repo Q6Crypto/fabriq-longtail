@@ -7,6 +7,7 @@ import {
 } from "@fabriq/ranchlab-contracts";
 import {
   ArrowLeft,
+  ArrowUpRight,
   ChartCandlestick,
   ChartLine,
   Maximize2,
@@ -207,6 +208,25 @@ function PoolFallback({
         showLast
       />
     </>
+  );
+}
+
+function ChartAttribution({ source }: Pick<PoolChart, "source">) {
+  const coinGecko = source === "CoinGecko";
+  return (
+    <a
+      className="chart-attribution"
+      href={
+        coinGecko
+          ? "https://www.coingecko.com/en/api"
+          : "https://www.geckoterminal.com/"
+      }
+      rel="noopener noreferrer"
+      target="_blank"
+    >
+      Powered by {coinGecko ? "CoinGecko API" : "GeckoTerminal"}
+      <ArrowUpRight aria-hidden="true" size={13} />
+    </a>
   );
 }
 
@@ -446,6 +466,7 @@ export function PoolPage({
                         style={style}
                         timing={timing}
                       />
+                      <ChartAttribution source={history.source} />
                       {Boolean(error) && (
                         <ChartMessage
                           message={warning}
