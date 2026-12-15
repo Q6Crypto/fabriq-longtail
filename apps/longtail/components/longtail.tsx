@@ -121,7 +121,7 @@ export function Longtail() {
             </h2>
             {Boolean(error) && (
               <>
-                <p>Check the Longtail API and its latest index snapshot.</p>
+                <p>Check the RanchLab API and its latest index snapshot.</p>
                 <button className="outline" onClick={refresh} type="button">
                   Retry
                 </button>

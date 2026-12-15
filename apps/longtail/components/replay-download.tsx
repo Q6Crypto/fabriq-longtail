@@ -27,7 +27,7 @@ export function ReplayDownload({
       });
       const url = URL.createObjectURL(blob);
       link.href = url;
-      link.download = `longtail-${props.result.pool.slice(0, 8)}-${props.result.end}-${file.sha256.slice(0, 8)}.json`;
+      link.download = `ranchlab-${props.result.pool.slice(0, 8)}-${props.result.end}-${file.sha256.slice(0, 8)}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {

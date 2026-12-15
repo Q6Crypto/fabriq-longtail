@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { PoolPage } from "../../../components/pool-page";
 import "./pool.css";
 
-export const metadata = { title: "Pool chart · Fabriq Longtail" };
+export const metadata = { title: "Pool chart · Fabriq RanchLab" };
 
 export default async function Page({
   params,

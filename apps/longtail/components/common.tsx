@@ -27,7 +27,7 @@ export function Brand() {
         unoptimized
         width={110}
       />
-      <span>Longtail</span>
+      <span>RanchLab</span>
     </Link>
   );
 }

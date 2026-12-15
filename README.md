@@ -1,12 +1,12 @@
-# Fabriq Longtail
+# Fabriq RanchLab
 
 Would a Solana liquidity position have paid enough in fees to beat holding the same tokens? Test a range, compare pools and track a paper position without a wallet.
 
-[Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
+[Find a pool](https://ranchlab.fabriq.trade) · [Check the calculations](docs/methods.md)
 
 ## Try your own pool
 
-Open [SOL/USDC on Orca](https://longtail.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE) or choose a pool in Discovery. Drag the entry, close and price bounds on the chart. Run a backtest and edit the deposit or range to recalculate instantly. Compare venues for the same pair under the same assumptions.
+Open [SOL/USDC on Orca](https://ranchlab.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE) or choose a pool in Discovery. Drag the entry, close and price bounds on the chart. Run a backtest and edit the deposit or range to recalculate instantly. Compare venues for the same pair under the same assumptions.
 
 ![A PUMP/SOL backtest with native bounds moving with SOL](docs/pool.png)
 
@@ -18,13 +18,13 @@ Over longer backtests, liquidity samples can be more than seven hours apart. Con
 
 ## How Solana is used
 
-Fabriq indexes swaps, fees, prices and slots. [Helius Historical Accounts](https://www.helius.dev/docs/rpc/historical-accounts) supplies pool state at up to 100 slots per replay. Longtail models tick liquidity, Meteora bins and full-range pools separately. The [on-chain fee benchmarks](docs/methods.md#solana-account-reads-and-benchmarks) check estimates against historical account state.
+Fabriq indexes swaps, fees, prices and slots. [Helius Historical Accounts](https://www.helius.dev/docs/rpc/historical-accounts) supplies pool state at up to 100 slots per replay. RanchLab models tick liquidity, Meteora bins and full-range pools separately. The [on-chain fee benchmarks](docs/methods.md#solana-account-reads-and-benchmarks) check estimates against historical account state.
 
-On [PUMP/SOL](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW), choose **Paper trading** and **Try a mainnet example** to read a Whirlpool position’s range. Portfolio saves simulated positions in this browser’s IndexedDB. No signature or transfer is required.
+On [PUMP/SOL](https://ranchlab.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW), choose **Paper trading** and **Try a mainnet example** to read a Whirlpool position’s range. Portfolio saves simulated positions in this browser’s IndexedDB. No signature or transfer is required.
 
 ## Run it locally
 
-Install [Bun](https://bun.sh) 1.3 or later. The standalone checkout uses the hosted Longtail API by default. You need no credentials, wallet, database or private Fabriq services to run the UI.
+Install [Bun](https://bun.sh) 1.3 or later. The standalone checkout uses the hosted RanchLab API by default. You need no credentials, wallet, database or private Fabriq services to run the UI.
 
 ```sh
 git clone https://github.com/Q6Crypto/fabriq-longtail.git
@@ -49,6 +49,6 @@ Run `bun run verify-ranges` to compare the two saved markets with CoinGecko hist
 
 ## What we built from 1 December 2026
 
-Fabriq's Solana index and live feeds existed before the hackathon. Longtail is a separate application built for this track. The new work includes Discovery, CoinGecko charts and range selection, draggable time and price bounds, historical account sampling, the replay engine, risk and venue comparisons, browser-local paper positions, Portfolio and downloadable replay verification.
+Fabriq's Solana index and live feeds existed before the hackathon. RanchLab is a separate application built for this track. The new work includes Discovery, CoinGecko charts and range selection, draggable time and price bounds, historical account sampling, the replay engine, risk and venue comparisons, browser-local paper positions, Portfolio and downloadable replay verification.
 
 This repository starts with a source export on 14 December, so development history before the export is absent. The standalone repository contains the Next.js app in `apps/longtail`, the read API in `apps/longtail-api`, the data worker in `apps/longtail-worker` and the shared math in `packages/longtail-contracts`. The public worker shows the implementation with illustrative database views and a sample stream name. Operating that backend independently requires your own compatible indexed data, stream, database and provider credentials. Private feeds, deployment settings and monorepo history are excluded. Exchange icons in the standalone checkout use letter badges. The live screenshots show the hosted app. [Vela notices](apps/longtail/public/vela-notices.txt).

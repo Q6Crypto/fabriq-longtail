@@ -37,7 +37,7 @@ export async function socialCard({
           width={175}
         />
         <span style={{ borderLeft: "2px solid #3c3c40", paddingLeft: 24 }}>
-          Longtail
+          RanchLab
         </span>
       </div>
       <div

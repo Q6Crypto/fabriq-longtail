@@ -269,11 +269,6 @@ function PositionRow({
         </td>
         <td data-label="Est. LP fees">
           {paperFees(p.fees)}
-          {p.provisionalFees > 0 && (
-            <small className="paper-warning">
-              {paperFees(p.provisionalFees)} provisional
-            </small>
-          )}
           {Boolean(p.incomplete) && (
             <small className="paper-warning">Partial fees</small>
           )}
