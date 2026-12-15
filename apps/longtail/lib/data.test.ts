@@ -7,8 +7,10 @@ import {
   holdingTone,
   marketIndex,
   nearHold,
+  poolRatio,
   poolSpacing,
   rangePercent,
+  ratioPercent,
   reserveCoverage,
   rowsFor,
   tabs,
@@ -112,6 +114,63 @@ const snapshot: Discovery = {
   source: "Test",
 };
 const index = marketIndex(snapshot);
+test("Ratio uses the same percentage and sort direction for expanded pools", () => {
+  const markets = marketIndex({
+    ...snapshot,
+    pools: [
+      pool,
+      { ...pool, address: "high", fees: 3, volume: 0 },
+      { ...pool, address: "excluded", quoteOnlyUsd: 1 },
+    ],
+  });
+  const order = (asc: boolean) =>
+    rowsFor(markets, { ...filter, sort: "ratio", asc })[0].pools.map((p) =>
+      ratioPercent(poolRatio(p))
+    );
+  deepEqual(order(false), ["6.82%", "2.27%", "—"]);
+  deepEqual(order(true), ["2.27%", "6.82%", "—"]);
+  equal(ratioPercent(0), "0.00%");
+  equal(ratioPercent(0.000_001), "<0.01%");
+});
+
+test("Discovery divides total fees by displayed liquidity after filtering pools", () => {
+  const markets = marketIndex({
+    ...snapshot,
+    pools: [
+      ...snapshot.pools,
+      { ...pool, address: "skewed", fees: 3, quoteOnlyUsd: 1, tvl: 10_000 },
+    ],
+  });
+  equal(rowsFor(markets, filter)[0].ratio, 4 / 88);
+  equal(rowsFor(markets, { ...filter, category: "equity" })[0].ratio, 4 / 44);
+  equal(
+    rowsFor(markets, { ...filter, venue: "orca_whirlpool" })[0].ratio,
+    null
+  );
+});
+
+test("Discovery sorts raw fee ratios in either direction with missing ratios last", () => {
+  const pools = [
+    { base: "lower", fees: 1001, tvl: 100_000 },
+    { base: "higher", fees: 501, tvl: 50_000 },
+    { base: "zeroFees", fees: 0, tvl: 100 },
+    { base: "noFees", fees: null, tvl: 100 },
+    { base: "noLiquidity", fees: 1, tvl: null },
+    { base: "zeroLiquidity", fees: 1, tvl: 0 },
+  ];
+  const markets = marketIndex({
+    ...snapshot,
+    tokens: pools.map(({ base }) => token(base, [])),
+    pools: pools.map((p) => ({ ...pool, ...p, address: p.base })),
+  });
+  const ratios = (asc: boolean) =>
+    rowsFor(markets, { ...filter, sort: "ratio", asc }).map((row) => row.ratio);
+  const lower = 1001 / 100_000;
+  const higher = 501 / 50_000;
+  deepEqual(ratios(true), [0, lower, higher, null, null, null]);
+  deepEqual(ratios(false), [higher, lower, 0, null, null, null]);
+});
+
 test("only wholly skewed token rows replace the name, and a filtered view recalculates coverage", () => {
   const flagged = {
     ...pool,

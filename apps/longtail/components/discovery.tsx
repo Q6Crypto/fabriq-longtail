@@ -30,8 +30,10 @@ import {
   type Index,
   pageSize,
   pct,
+  poolRatio,
   poolSpacing,
   type Row,
+  ratioPercent,
   reserveCoverage,
   rowsFor,
   type Sort,
@@ -178,6 +180,10 @@ function PoolList({
               <small>LP fees</small>
               {usd(p.fees, true)}
             </div>
+            <div>
+              <small>Ratio</small>
+              {ratioPercent(poolRatio(p))}
+            </div>
           </div>
         ))}
       </div>
@@ -256,6 +262,7 @@ function TokenRow({
       </div>
       <div className="volume">{usd(row.volume, true)}</div>
       <div className="fees">{usd(row.fees, true)}</div>
+      <div className="ratio">{ratioPercent(row.ratio)}</div>
       <button
         aria-expanded={chosen}
         aria-label={`${chosen ? "Hide" : "Show"} pools for ${t.symbol}`}
@@ -276,11 +283,12 @@ function Columns({
   filter: Filter;
   onSort: (key: Sort) => void;
 }) {
-  const column = (key: Sort, label: string, css: string) => (
+  const column = (key: Sort, label: string, css: string, title?: string) => (
     <button
       aria-pressed={key === filter.sort}
       className={css}
       onClick={() => onSort(key)}
+      title={title}
       type="button"
     >
       {label}
@@ -298,6 +306,7 @@ function Columns({
       {column("tvl", "Liquidity", "liquidity")}
       {column("volume", "24h volume", "volume")}
       {column("fees", "24h LP fees", "fees")}
+      {column("ratio", "Ratio", "ratio", "24h LP fees ÷ liquidity")}
     </div>
   );
 }
@@ -360,6 +369,7 @@ function Filters({
             >
               <option value="volume">Volume</option>
               <option value="fees">LP fees</option>
+              <option value="ratio">Ratio</option>
               <option value="price">Price</option>
               <option value="change24h">24h change</option>
               <option value="tvl">Liquidity</option>

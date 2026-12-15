@@ -106,7 +106,33 @@ export function poolSpacing({
     ? { label: "Tick spacing", value: binStep }
     : null;
 }
-export type Sort = "price" | "volume" | "fees" | "tvl" | "change24h" | "size";
+export type Sort =
+  | "price"
+  | "volume"
+  | "fees"
+  | "tvl"
+  | "change24h"
+  | "size"
+  | "ratio";
+function feeRatio(fees: number | null, liquidity: number | null) {
+  if (fees === null || liquidity === null || liquidity <= 0) {
+    return null;
+  }
+  const ratio = fees / liquidity;
+  return Number.isFinite(ratio) ? ratio : null;
+}
+export function poolRatio(pool: Pool) {
+  return pool.quoteOnlyUsd === undefined ? feeRatio(pool.fees, pool.tvl) : null;
+}
+export function ratioPercent(ratio: number | null) {
+  if (ratio === null) {
+    return "—";
+  }
+  if (ratio > 0 && ratio < 0.0001) {
+    return "<0.01%";
+  }
+  return `${(ratio * 100).toFixed(2)}%`;
+}
 export type Filter = {
   category: string;
   venue: string;
@@ -203,6 +229,22 @@ function listFor(token: Token, idx: Index, filter: Filter) {
       (!active || pool.eligible)
   );
 }
+function compareMetric(
+  left: number | null,
+  right: number | null,
+  asc: boolean
+) {
+  if (left === right) {
+    return 0;
+  }
+  if (left === null) {
+    return 1;
+  }
+  if (right === null) {
+    return -1;
+  }
+  return (left - right) * (asc ? 1 : -1);
+}
 export function rowsFor(idx: Index, f: Filter) {
   const query = f.term.trim();
   const term = query.toLowerCase();
@@ -224,6 +266,9 @@ export function rowsFor(idx: Index, f: Filter) {
     if (!group) {
       continue;
     }
+    if (f.sort === "ratio") {
+      pools.sort((a, b) => compareMetric(poolRatio(a), poolRatio(b), f.asc));
+    }
     if (group === "address" && t.mint !== query) {
       // listFor returns a copy. Surface the pasted pool when expanded
       // without changing the index or excluding other pools from totals.
@@ -231,6 +276,8 @@ export function rowsFor(idx: Index, f: Filter) {
         (a, b) => Number(b.address === query) - Number(a.address === query)
       );
     }
+    const fees = sum(pools, "fees");
+    const tvl = sum(pools, "tvl");
     groups[group].push({
       token: t,
       pools,
@@ -238,24 +285,15 @@ export function rowsFor(idx: Index, f: Filter) {
       price: t.price,
       change24h: t.change24h,
       volume: sum(pools, "volume"),
-      fees: sum(pools, "fees"),
-      tvl: sum(pools, "tvl"),
+      fees,
+      tvl,
+      ratio: feeRatio(fees, tvl),
     });
   }
-  const compare = (a: Row, b: Row) => {
-    const left = a[f.sort],
-      right = b[f.sort];
-    if (left === right) {
-      return b.size - a.size || a.token.symbol.localeCompare(b.token.symbol);
-    }
-    if (left === null) {
-      return 1;
-    }
-    if (right === null) {
-      return -1;
-    }
-    return (left - right) * (f.asc ? 1 : -1);
-  };
+  const compare = (a: Row, b: Row) =>
+    compareMetric(a[f.sort], b[f.sort], f.asc) ||
+    b.size - a.size ||
+    a.token.symbol.localeCompare(b.token.symbol);
   return [
     ...groups.address.sort(compare),
     ...groups.ticker.sort(compare),
@@ -271,4 +309,5 @@ export type Row = {
   volume: number | null;
   tvl: number | null;
   fees: number | null;
+  ratio: number | null;
 };

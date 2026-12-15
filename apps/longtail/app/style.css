@@ -364,7 +364,7 @@ select:hover,
 }
 .row-grid {
   display: grid;
-  grid-template-columns: minmax(182px, 1.9fr) 1.1fr 1fr 1.28fr 1fr 1fr 1.12fr 1.1fr 42px;
+  grid-template-columns: minmax(182px, 1.9fr) 1.1fr 1fr 1.28fr 1fr 1fr 1.12fr 1.1fr 0.8fr 36px;
   align-items: center;
   text-align: right;
   column-gap: 14px;
@@ -560,8 +560,8 @@ select:hover,
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(115px, 1fr) repeat(
       3,
-      minmax(0, 1fr)
-    );
+      minmax(86px, 1fr)
+    ) 0.8fr;
   align-items: center;
   gap: 16px;
   border-top: 1px solid var(--line);
@@ -675,7 +675,7 @@ footer {
     padding: 0 24px;
   }
   .row-grid {
-    grid-template-columns: 1.8fr 1fr 1fr 1.1fr 1fr 1fr 1.1fr 1fr 28px;
+    grid-template-columns: 1.8fr 1fr 1fr 1.1fr 1fr 1fr 1.1fr 1fr 0.8fr 28px;
     gap: 10px;
     padding: 0 10px;
   }
@@ -696,7 +696,7 @@ footer {
 }
 @media (max-width: 1050px) {
   .row-grid {
-    grid-template-columns: minmax(165px, 1.55fr) 1.05fr 1fr 1fr 1fr 1fr 1fr 30px;
+    grid-template-columns: minmax(165px, 1.55fr) 1.05fr 1fr 1fr 1fr 1fr 1fr 0.8fr 30px;
   }
   .row-grid .venues {
     display: none;
@@ -711,7 +711,7 @@ footer {
 }
 @media (max-width: 875px) {
   .row-grid {
-    grid-template-columns: minmax(155px, 1.5fr) 1fr 1fr 1fr 1fr 30px;
+    grid-template-columns: minmax(155px, 1.5fr) 1fr 1fr 1fr 1fr 0.8fr 30px;
   }
   .row-grid .change,
   .row-grid .liquidity {
@@ -734,6 +734,7 @@ footer {
   }
   .choice {
     gap: 10px;
+    font-size: 12px;
   }
   .headline {
     margin: 23px 0 18px;
@@ -803,10 +804,10 @@ footer {
     margin-right: 16px;
   }
   .row-grid {
-    grid-template-columns: minmax(123px, 1.4fr) minmax(77px, 1fr) minmax(
+    grid-template-columns: minmax(123px, 1.4fr) minmax(85px, 1fr) minmax(
         68px,
         0.95fr
-      ) minmax(64px, 0.9fr) 20px;
+      ) minmax(76px, 0.9fr) minmax(50px, 0.75fr) 20px;
     gap: 5px;
     padding: 0 9px;
   }
@@ -860,17 +861,17 @@ footer {
     padding: 12px;
   }
   .choice {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(8, minmax(0, 1fr));
     padding: 12px 0;
     gap: 10px 6px;
     font-size: 12px;
   }
   .choice-name {
-    grid-column: span 4;
+    grid-column: span 5;
     gap: 6px;
   }
   .choice-address {
-    grid-column: span 2;
+    grid-column: span 3;
     justify-items: end;
     justify-self: end;
   }
@@ -890,8 +891,11 @@ footer {
   .tools input {
     padding: 0 6px;
   }
-  .token-row :is(.amount, .volume, .liquidity, .change, .fees) {
+  .token-row :is(.amount, .volume, .liquidity, .change, .fees, .ratio) {
     font-size: clamp(10px, 2.9vw, 12px);
+  }
+  .token-row .amount {
+    letter-spacing: -0.035em;
   }
   .token .reserve-alert span:first-child {
     display: none;
@@ -920,13 +924,20 @@ footer {
 }
 @media (max-width: 475px) {
   .row-grid {
-    grid-template-columns: minmax(108px, 1.35fr) minmax(80px, 1fr) minmax(
-        76px,
-        1fr
-      ) 19px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(80px, 1fr) minmax(76px, 1fr) minmax(
+        50px,
+        0.72fr
+      ) 18px;
+    padding: 0 5px;
+    gap: 3px;
   }
   .row-grid .trend {
     display: none;
+  }
+}
+@media (max-width: 405px) {
+  .choice > div:not(.choice-name, .choice-address) {
+    grid-column: span 4;
   }
 }
 @media (max-width: 370px) {
@@ -943,7 +954,7 @@ footer {
 @media (max-width: 365px) {
   .choice-name,
   .choice-address {
-    grid-column: span 3;
+    grid-column: span 4;
   }
   .wrap {
     padding-inline: 12px;
@@ -952,9 +963,13 @@ footer {
     margin-right: -12px;
   }
   .row-grid {
-    grid-template-columns: minmax(0, 1fr) 80px 75px 13px;
-    padding: 0 5px;
-    gap: 3px;
+    grid-template-columns: minmax(0, 1fr) 74px 74px 48px 13px;
+  }
+  .expand {
+    width: 14px;
+  }
+  .expand svg {
+    width: 14px;
   }
   .token-row .mark {
     display: none;
