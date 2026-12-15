@@ -2,8 +2,8 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { intervalMs } from "@fabriq/longtail-contracts";
-import { checkExample, defaults, recalculate } from "../app/example/day";
 import { dayBook } from "./day-book";
+import { checkExample, defaults, recalculate } from "./fixtures/day";
 import { edgeScenario } from "./range-outcomes";
 import { type Recommendations, stressDays } from "./range-recommendations";
 import { stressDistribution } from "./stress-distribution";
@@ -11,7 +11,7 @@ import { xsolBook } from "./xsol-book";
 
 async function load(name: "pump" | "xsol" | "meteora" = "pump") {
   const file = name === "meteora" ? "pump-meteora" : `${name}-day`;
-  const url = new URL(`../public/${file}.json`, import.meta.url);
+  const url = new URL(`./fixtures/data/${file}.json`, import.meta.url);
   const day = await checkExample(JSON.parse(readFileSync(url, "utf8")), name);
   return {
     result: day.original,

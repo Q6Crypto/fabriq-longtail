@@ -40,8 +40,8 @@ function RollingComparison({
       daily closes using the replay’s average liquidity share.
       <br />
       <b>Capped at {usd(capUsd, true)}/day</b> · {rolling.covered} of{" "}
-      {rolling.total} matched or beat holding after costs ({rolling.halfCovered}{" "}
-      at half fees). Median vs. holding <b>{money(rolling.medianEdge)}</b>.{" "}
+      {rolling.total} matched or beat holding ({rolling.halfCovered} at half
+      fees). Median vs. holding <b>{money(rolling.medianEdge)}</b>.{" "}
       {windowInsight(rolling.rows).profitable} made money. Median net{" "}
       {money(rolling.medianPnl)}.{" "}
       {rolling.limited !== undefined && (
@@ -104,10 +104,9 @@ function Coverage({
         )}
         <b>Fixed-fee stress test</b> · Fees and range stay fixed across{" "}
         {coverage.total} earlier {coverage.days}-day price moves. The LP matches
-        holding after costs in <b>{coverage.covered}</b> scenarios at{" "}
-        {usdAmount(fees)}, and <b>{coverage.halfCovered}</b> at half fees (
-        {usdAmount(fees / 2)}). Median fees needed ·{" "}
-        <b>{usdAmount(coverage.median)}</b>.
+        holding in <b>{coverage.covered}</b> scenarios at {usdAmount(fees)}, and{" "}
+        <b>{coverage.halfCovered}</b> at half fees ({usdAmount(fees / 2)}).
+        Median fees needed · <b>{usdAmount(coverage.median)}</b>.
         {coverage.days > 1 && " Windows overlap."}
         {percent === 100 && (
           <span className="sim-warning">
@@ -123,7 +122,6 @@ function Coverage({
         <RollingSize
           capital={result.capital}
           controls={sizing}
-          costUsd={result.costUsd ?? 0}
           report={comparison.rolling}
         />
       )}

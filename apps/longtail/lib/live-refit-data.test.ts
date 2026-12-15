@@ -217,13 +217,13 @@ test("hourly CSV traces each fit to the prior day and reconciles all fees after 
         capital: "211",
         low: "",
         high: "",
-        overhead: "0.05",
         lookback: splitLookback(1440),
       }
     );
     ok(result);
     const [header, ...lines] = hourlyAuditCsv(result).split("\r\n");
     const names = header.split(",");
+    ok(!names.includes("round_trip_usd"));
     const hours = lines.map((row) => {
       const cells = row.split(",");
       equal(cells.length, names.length);

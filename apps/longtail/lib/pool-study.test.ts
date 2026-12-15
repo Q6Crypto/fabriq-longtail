@@ -39,7 +39,6 @@ const fields = {
   low: "",
   high: "",
   capital: "1000",
-  overhead: "0.05",
   lookback: splitLookback(60),
 };
 const balanced = { profile: "Balanced" } as const;
@@ -56,30 +55,40 @@ describe("Pool daily studies", () => {
     equal(studyWindow(t + intervalMs["1h"], t - 1), t - intervalMs["1d"]);
     equal(studyWindow(t + intervalMs["1h"], t + intervalMs["1d"]), t);
   });
-  test("reproduces the saved daily result with a fresh fee stress and audit files", () => {
+  test("uses principal and LP fees for every entry and the fee stress test", () => {
     const s = calculate();
-    close(s.selected.totalEdge, 48.85, 2);
-    close(s.stress.low, 36.46, 2);
-    close(s.stress.high, 61.23, 2);
-    equal(s.costs.fixed, 0.05);
+    close(s.selected.totalEdge, 50.35, 2);
+    close(s.stress.low, 37.96, 2);
+    close(s.stress.high, 62.73, 2);
+    for (const row of s.selected.rows) {
+      const exit = row.principal * s.settings.capital + row.fees;
+      close(row.pnl, exit - s.settings.capital, 8);
+      close(row.edge, exit - row.hold * s.settings.capital, 8);
+    }
     equal(s.baseline, data.book.samples[0][3]);
     equal(s.slot, data.book.samples[0][1]);
-    equal(entryCsv(s).split("\r\n").length, 31);
+    const [header, ...lines] = entryCsv(s).split("\r\n");
+    const columns = header.split(",");
+    ok(!columns.includes("round_trip_usd"));
+    ok(!columns.includes("fixed_usd"));
+    equal(lines.length, 30);
+    for (const [i, line] of lines.entries()) {
+      const cells = line.split(",");
+      equal(cells.length, columns.length);
+      equal(
+        Number(cells[columns.indexOf("fees_usd_est")]),
+        s.selected.rows[i].fees
+      );
+    }
     equal(sampleCsv(s).split("\r\n").length, 125);
   });
-  test("charges the fixed amount once per entry regardless of deposit size", () => {
+  test("validates the deposit and adjusts the LP share independently of chart bounds", () => {
     const original = calculate();
-    close(
-      calculate({ ...fields, overhead: "1.05" }).selected.totalEdge,
-      original.selected.totalEdge - 30,
-      8
-    );
     const half = calculate({ ...fields, capital: "500", low: "2", high: "1" });
-    equal(half.settings.costUsd, 0.05);
     ok(half.selected.rows[0].share < original.selected.rows[0].share);
     equal(poolStudy(data, balanced, { ...fields, capital: "" }), undefined);
     equal(
-      poolStudy(data, balanced, { ...fields, overhead: "1001" }),
+      poolStudy(data, balanced, { ...fields, capital: "0.001" }),
       undefined
     );
   });

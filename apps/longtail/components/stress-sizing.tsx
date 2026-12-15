@@ -12,7 +12,7 @@ import {
   stressDays,
   stressHorizon,
 } from "../lib/range-recommendations";
-import { duration, type FormValues, roundTripCost } from "../lib/simulation";
+import { duration, type FormValues } from "../lib/simulation";
 import { stressDistribution } from "../lib/stress-distribution";
 import { type DropChoice, stressDrop } from "../lib/stress-drop";
 import { LossHistory } from "./loss-history";
@@ -175,9 +175,7 @@ function SizeFeedback({
     );
   }
   return invalid ? (
-    <output>
-      No deposit fits this scenario. Check the budget and fixed costs.
-    </output>
+    <output>No deposit fits this scenario. Check your loss budget.</output>
   ) : null;
 }
 
@@ -196,20 +194,18 @@ function BudgetControls({
   setBudget: (value: string) => void;
   adverse?: number;
 }) {
-  const fixed = Number(fields.overhead || 0);
   const current =
     Number(fields.capital) === result.capital &&
     Number(fields.low) === result.range?.low &&
-    Number(fields.high) === result.range?.high &&
-    (result.costUsd ?? 0) === roundTripCost(fields);
+    Number(fields.high) === result.range?.high;
   const amount =
     current && adverse !== undefined
       ? stressSize({
           adverse,
           capital: result.capital,
           budget: Number(budget),
-          fixed,
-          costUsd: result.costUsd ?? 0,
+          fixed: 0,
+          costUsd: 0,
         })
       : undefined;
   const applied = amount === result.capital;
@@ -245,7 +241,7 @@ function BudgetControls({
         <SizeFeedback
           current={current}
           invalid={amount === undefined && budget !== ""}
-          noLossRate={-adverse - fixed <= 1e-10 * result.capital}
+          noLossRate={-adverse <= 1e-10 * result.capital}
           quote={quote}
         />
       )}
@@ -354,12 +350,10 @@ function SizeSummary({
   baseSymbol,
   scenarios,
   budget,
-  costUsd,
 }: {
   baseSymbol: string;
   scenarios: ReturnType<typeof useScenarios>;
   budget: string;
-  costUsd?: number;
 }) {
   const { label, jointChoice, drop, preview, adverse, days } = scenarios;
   const total = drop.frequency?.total;
@@ -392,7 +386,7 @@ function SizeSummary({
         {jointChoice === undefined &&
           drop.active === "worst" &&
           `${days}d close · `}
-        No LP fees · {costUsd ? "After costs" : "Zero costs"}
+        No LP fees
       </span>
       {preview !== undefined && Number(budget) > 0 && (
         <span className="stress-breaches">
@@ -493,7 +487,6 @@ export function StressSizing({
       <SizeSummary
         baseSymbol={baseSymbol}
         budget={budget}
-        costUsd={result.costUsd}
         scenarios={scenarios}
       />
       {joint !== undefined && (

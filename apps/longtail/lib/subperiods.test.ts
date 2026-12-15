@@ -120,7 +120,7 @@ test("equal periods trim only trailing minutes and incompatible windows produce 
 
 test("the verified one-day PUMP/SOL example splits into four six-hour LPs without losing pool fees", async () => {
   const raw = await readFile(
-    new URL("../public/pump-day.json", import.meta.url),
+    new URL("./fixtures/data/pump-day.json", import.meta.url),
     "utf8"
   );
   const evidence = JSON.parse(raw);

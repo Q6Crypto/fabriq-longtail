@@ -49,7 +49,7 @@
   padding: 20px;
   margin-top: 12px;
 }
-#pool-daily-results .example-choices {
+#pool-daily-results .refit-profiles {
   display: grid;
   min-width: 0;
   grid-template-columns: 1.28fr 1fr 1.1fr;
@@ -60,7 +60,7 @@
   background: #0b0b0e;
   margin: 0;
 }
-#pool-daily-results .example-choices button {
+#pool-daily-results .refit-profiles button {
   min-width: 0;
   color: #c5c5d1;
   font-size: 12px;
@@ -68,10 +68,10 @@
   border-radius: 6px;
   min-height: 40px;
 }
-#pool-daily-results .example-choices button:hover {
+#pool-daily-results .refit-profiles button:hover {
   background: var(--raised);
 }
-#pool-daily-results .example-choices [aria-pressed="true"] {
+#pool-daily-results .refit-profiles [aria-pressed="true"] {
   font-weight: 600;
   color: #ff945f;
   background: #ff651e1f;
@@ -89,7 +89,7 @@
   }
 }
 @media (max-width: 365px) {
-  #pool-daily-results .example-choices button {
+  #pool-daily-results .refit-profiles button {
     font-size: 11px;
     padding: 0 1px;
   }

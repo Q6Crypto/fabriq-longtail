@@ -31,7 +31,7 @@ import {
   useState,
 } from "react";
 import { initialSort, nextSort } from "../lib/comparison-sort";
-import { shortUtcTime, time, usd } from "../lib/data";
+import { shortUtcTime, time } from "../lib/data";
 import type { WindowEdit } from "../lib/move-window";
 import { chartSelection, openForChart, paperMinutes } from "../lib/paper-chart";
 import { profiles, type Recommendations } from "../lib/range-recommendations";
@@ -44,7 +44,6 @@ import {
   lookbackUnits,
   movePrice,
   priceText,
-  roundTripCost,
   splitLookback,
   unitLabel,
 } from "../lib/simulation";
@@ -296,42 +295,7 @@ function initialValues(
     ...initialBounds(bars, price),
     lookback: splitLookback(lookback),
     capital: "1000",
-    overhead: "0.05",
   };
-}
-function FixedCosts({
-  fields,
-  change,
-}: {
-  fields: FormValues;
-  change: Update;
-}) {
-  const amount = roundTripCost(fields);
-  return (
-    <details className="sim-costs">
-      <summary>
-        Fixed costs{" "}
-        <span>{amount === undefined ? "Check costs" : usd(amount)}</span>
-      </summary>
-      <label>
-        Network fees &amp; unrecovered rent
-        <span className="sim-input">
-          <span>$</span>
-          <input
-            inputMode="decimal"
-            min="0"
-            onChange={(event) => change({ overhead: event.target.value })}
-            onKeyDown={preventLiveSubmit}
-            placeholder="0"
-            step="any"
-            type="number"
-            value={fields.overhead ?? ""}
-          />
-          <span>USD</span>
-        </span>
-      </label>
-    </details>
-  );
 }
 function RunControls({
   running,
@@ -630,7 +594,6 @@ function PositionInputs({
           />
           <span>USD</span>
         </div>
-        <FixedCosts change={change} fields={fields} />
         {Boolean(allowImport) && (
           <OrcaImport
             change={change}

@@ -10,7 +10,7 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
-import { savedVolume } from "../../longtail/app/example/fee-coverage";
+import { savedVolume } from "../../longtail/lib/fixtures/fee-coverage";
 import { pairedInputs } from "../../longtail/lib/paired-evidence";
 import { createReplayEvidence } from "../../longtail/lib/replay-evidence";
 import { savedMoves } from "../../longtail/lib/saved-moves";
@@ -91,22 +91,21 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
   }
 });
 
-test("each bundled URL keeps just the fixed charge when the deposit changes", async () => {
+test("bundled URLs start at zero P&L when resized and ignore legacy cost overrides", async () => {
   for (const [i, { url }] of examples.entries()) {
     const edited = new URL(url);
     expect(edited.searchParams.has("costUsd")).toBe(false);
     edited.searchParams.set("capital", "212.82");
     const result = await request(edited.href).json();
-    expect(result.costs).toEqual({ fixedUsd: 0.05, swapBps: 0 });
-    expect(result.costUsd).toBe(0.05);
-    expect(result.pnlSeries[0].pnl).toBe(-result.costUsd);
+    expect(result.costs).toBeUndefined();
+    expect(result.costUsd).toBeUndefined();
+    expect(result.pnlSeries[0].pnl).toBe(0);
     expect(result.pnlSeries.at(-1).pnl).toBe(result.pnl);
     if (i === 1) {
-      expect(result.pnl).toBeCloseTo(-2.351_54, 5);
+      expect(result.pnl).toBeCloseTo(-2.301_54, 5);
     }
-    const free = await request(`${edited.href}&costUsd=0`).json();
-    expect(free.pnl - result.pnl).toBeCloseTo(result.costUsd, 9);
-    expect(free.fees).toBe(result.fees);
+    const legacy = await request(`${edited.href}&costUsd=4.95`).json();
+    expect(legacy).toEqual(result);
   }
 });
 
@@ -134,13 +133,12 @@ test("the three PUMP venues replay the same day and each resolves to its own dep
   }
 });
 
-test("offline changes recompute positions, respect USD costs and pin omitted closes to the frozen duration", async () => {
+test("offline changes recompute positions and pin omitted closes to the frozen duration", async () => {
   const { input, url } = examples[0];
   const original = await request(url).json();
   const edited = {
     ...input,
     end: undefined,
-    costUsd: 3,
     capital: 1500,
     range: { low: 0.002, high: 0.0028 },
   };
@@ -152,11 +150,10 @@ test("offline changes recompute positions, respect USD costs and pin omitted clo
   expect(revised.end).toBe(input.end);
   expect(revised.effectiveRange).not.toEqual(original.effectiveRange);
   expect(revised.fees).not.toBe(original.fees);
-  const free = await request(
-    `/v1/simulation?${simulationQuery({ ...edited, costUsd: 0 })}`
-  ).json();
-  expect(free.pnl - revised.pnl).toBeCloseTo(3, 9);
-  expect(free.fees).toBe(revised.fees);
+  expect(revised.pnl).toBeCloseTo(
+    revised.holdValue + revised.impermanentLoss + revised.fees - edited.capital,
+    9
+  );
 });
 
 test("unsupported windows, bad inputs, external hosts and writes fail locally", () => {
@@ -166,7 +163,7 @@ test("unsupported windows, bad inputs, external hosts and writes fail locally", 
       .status;
   expect(run({ pool: "A".repeat(44) })).toBe(404);
   expect(run({ capital: 0 })).toBe(400);
-  expect(run({ costUsd: input.capital + 1 })).toBe(400);
+  expect(request(`${url}&costUsd=${input.capital + 1}`).status).toBe(200);
   expect(run({ range: { low: 2, high: 1 } })).toBe(400);
   expect(run({ minutes: 61 })).toBe(422);
   // Mixing the 15-minute DLMM close with the same pool's day must fail.
@@ -268,7 +265,7 @@ test("offline repricing reuses paired returns but discards range-specific fee we
         quote: quoteMint,
       },
     },
-    costs: { fixedUsd: 0.05, swapBps: 0 },
+    costs: { fixedUsd: 0, swapBps: 0 },
     paired: pairedInputs({
       pool: input.pool,
       budget: "25",
@@ -308,7 +305,7 @@ test("offline repricing reuses paired returns but discards range-specific fee we
   });
 });
 
-test("an unsplit capture keeps its original charge and needs a total when resizing", async () => {
+test("an unsplit legacy capture replays without charges at any deposit", async () => {
   const file = await editedFile();
   file.payload.input.costs = undefined;
   file.sha256 = new Bun.CryptoHasher("sha256")
@@ -321,12 +318,15 @@ test("an unsplit capture keeps its original charge and needs a total when resizi
     });
     const index = await api(new Request(`${base}/v1/example`)).json();
     const url = new URL(index.examples[0].url);
-    url.searchParams.delete("costUsd");
-    expect((await api(new Request(url)).json()).costUsd).toBe(3.75);
+    expect(url.searchParams.has("costUsd")).toBe(false);
+    const original = await api(new Request(url)).json();
+    expect(original.pnl).toBeCloseTo(file.payload.result.pnl + 3.75, 9);
     url.searchParams.set("capital", "250");
-    expect(api(new Request(url)).status).toBe(422);
+    const resized = await api(new Request(url)).json();
+    expect(resized.capital).toBe(250);
+    expect(resized.pnlSeries[0].pnl).toBe(0);
     url.searchParams.set("costUsd", "0.91");
-    expect((await api(new Request(url)).json()).costUsd).toBe(0.91);
+    expect(await api(new Request(url)).json()).toEqual(resized);
   });
 });
 
@@ -339,18 +339,19 @@ test("an imported edit and its bundled original stay distinct and identical file
     expect(JSON.stringify(index)).not.toContain("Longtail test");
     const added = index.examples.at(-1);
     expect(added.sha256).toBe(edit.sha256);
-    expect(added.costs).toEqual({ fixedUsd: 0.05, swapBps: 0 });
+    expect(added.costs).toBeUndefined();
+    expect(added.input.costUsd).toBeUndefined();
     expect(added.sharedClose).toEqual(edit.payload.sharedExit?.mark);
     const url = new URL(added.url);
     const result = await api(new Request(`${url}&replay=1`)).json();
-    expect(result.costUsd).toBe(0.05);
+    expect(result.costUsd).toBeUndefined();
     expect(result.snapshot.market.inverted).toBe(true);
     expect(result.sharedExit.pnl).toBeCloseTo(
-      (edit.payload.sharedExit?.pnl ?? 0) + 3.7,
+      (edit.payload.sharedExit?.pnl ?? 0) + 3.75,
       9
     );
     const first = await api(new Request(index.examples[0].url)).json();
-    expect(first.costUsd).toBe(0.05);
+    expect(first.costUsd).toBeUndefined();
     expect(first.sharedExit).toBeUndefined();
     expect(api(new Request(`${url}&capture=${edit.sha256}`)).status).toBe(400);
     url.searchParams.set("capture", examples[2].sha256);
@@ -360,7 +361,7 @@ test("an imported edit and its bundled original stay distinct and identical file
   });
 });
 
-test("files-only mode reprices shared marks with only the fixed portion of historical costs", async () => {
+test("files-only mode reprices shared marks without historical or requested costs", async () => {
   const full = await editedFile(true);
   await withFile(full, async (path) => {
     const api = await offlineHandler("no fixture directory", {
@@ -373,30 +374,24 @@ test("files-only mode reprices shared marks with only the fixed portion of histo
     const url = new URL(index.examples[0].url);
     expect(api(new Request(`${url}&low=1&high=2`)).status).toBe(422);
     url.searchParams.set("capital", "0.02");
-    expect(api(new Request(url)).status).toBe(400);
+    expect(api(new Request(url)).status).toBe(200);
     url.searchParams.set("capital", "2000");
     const result = await api(new Request(url)).json();
     expect(result.pool).toBe(full.payload.input.pool);
     expect(result.model).toBe("full");
     expect(result.effectiveRange).toBeNull();
-    expect(result.costUsd).toBe(0.05);
+    expect(result.costUsd).toBeUndefined();
     const mark = result.sharedExit.mark;
     expect(result.sharedExit.pnl).toBeCloseTo(
       result.exit.base * mark.baseUsd +
         result.exit.quote * mark.quoteUsd +
         result.fees -
-        0.05 -
         2000,
       10
     );
     url.searchParams.set("costUsd", "1");
     const override = await api(new Request(url)).json();
-    expect(override.costs).toBeUndefined();
-    expect(override.sharedExit.pnl - result.sharedExit.pnl).toBeCloseTo(
-      -0.95,
-      10
-    );
-    expect(override.pnl - result.pnl).toBeCloseTo(-0.95, 10);
+    expect(override).toEqual(result);
   });
 });
 

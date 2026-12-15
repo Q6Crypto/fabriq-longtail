@@ -5,7 +5,7 @@ import {
 } from "@fabriq/longtail-contracts";
 import { type EntryChoices, entryStudy } from "./entry-study";
 import type { LiveRefitData } from "./live-refit-data";
-import { type FormValues, roundTripCost } from "./simulation";
+import type { FormValues } from "./simulation";
 
 export function studyWindow(now: number, end?: number) {
   const day = intervalMs["1d"];
@@ -14,11 +14,7 @@ export function studyWindow(now: number, end?: number) {
 
 export function validStudyTerms(fields: FormValues) {
   const capital = Number(fields.capital);
-  return (
-    capital >= 0.01 &&
-    capital <= maxCapital &&
-    roundTripCost(fields) !== undefined
-  );
+  return capital >= 0.01 && capital <= maxCapital;
 }
 
 export function poolStudy(
@@ -26,16 +22,13 @@ export function poolStudy(
   choices: EntryChoices,
   fields: FormValues
 ) {
-  const capital = Number(fields.capital);
-  const costUsd = roundTripCost(fields);
-  if (!validStudyTerms(fields) || costUsd === undefined) {
+  if (!validStudyTerms(fields)) {
     return;
   }
   const { book, days, feeBps, lpPercent, quoteSource } = data;
   const [, slot, , baseline] = book.samples[0];
   const settings = {
-    capital,
-    costUsd,
+    capital: Number(fields.capital),
     feeBps,
     lpPercent: choices.retention ?? lpPercent ?? 0,
   };
@@ -50,11 +43,9 @@ export function poolStudy(
   });
   return {
     ...study,
-    source: "live" as const,
     quoteSource,
     audit: data.audit,
     quality: data.quality,
-    example: book.pool,
     defaultPercent: lpPercent,
     schedule: data.schedule,
     indexedPercent: data.indexedPercent,

@@ -120,15 +120,7 @@ export type FormValues = {
   high: string;
   lookback: Lookback;
   capital: string;
-  overhead?: string;
 };
-
-export function roundTripCost(form: FormValues) {
-  const fixed = Number(form.overhead || 0);
-  if (Number.isFinite(fixed) && fixed >= 0 && fixed <= Number(form.capital)) {
-    return fixed;
-  }
-}
 
 export function parseSimulation(
   market: Pick<Pool, "address" | "dex" | "binStep">,
@@ -155,16 +147,6 @@ export function parseSimulation(
       ? `${unit.label} must be a whole number from 0 to ${unit.max}.`
       : "Choose a lookback between 1 minute and 30 days.";
   }
-  const costUsd = roundTripCost(form);
-  if (costUsd === undefined) {
-    return "Enter non-negative costs up to the deposit amount.";
-  }
-  const input = {
-    pool: market.address,
-    capital,
-    range,
-    minutes,
-    ...(costUsd ? { costUsd } : {}),
-  };
+  const input = { pool: market.address, capital, range, minutes };
   return end === undefined ? input : { ...input, end };
 }

@@ -50,7 +50,7 @@ export function hourlyCheck(
   return checks;
 }
 
-// Only derived aggregates enter the offline demo. verify-ranges recomputes
+// Only derived aggregates enter the archived fixtures. verify-ranges recomputes
 // all six from the two hourly CoinGecko series, including the SOL mark.
 export const savedHourly = {
   pump: {

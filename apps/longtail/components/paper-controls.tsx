@@ -144,10 +144,6 @@ export function OpenPaperDetails({
           </div>
         )}
         <div>
-          <dt>Cost at entry</dt>
-          <dd>{usd(p.costUsd ?? 0)}</dd>
-        </div>
-        <div>
           <dt>Est. LP fees</dt>
           <dd>
             {paperFees(p.fees)}

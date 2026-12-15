@@ -14,18 +14,18 @@ export type EntryChoices = {
 
 type Terms = {
   capital: number;
-  costUsd: number;
+  costUsd?: number;
   feeBps: number;
   lpPercent: number;
 };
 
-type Basis = {
+type Basis<T extends Terms> = {
   pool: string;
   days: readonly RefitDay[];
   book: DepthHistory;
   baseline: number;
   slot: number;
-  settings: Terms;
+  settings: T;
   choices: EntryChoices;
 };
 
@@ -39,7 +39,7 @@ export function feeTest(
   return { low, high, crosses, tie: crosses || nearHold(edge, capital) };
 }
 
-export function entryStudy({
+export function entryStudy<T extends Terms>({
   pool,
   days,
   book,
@@ -47,20 +47,25 @@ export function entryStudy({
   slot,
   settings,
   choices,
-}: Basis) {
+}: Basis<T>) {
   const { profile, competition = 1 } = choices;
   const fixed = refitRows(days, profile);
   const { series, longest } = sampledRows(fixed, book, pool, profile);
   const sampled = !choices.fixedDepth;
   const inputs = sampled ? series : fixed;
+  // Only archived studies supply a fixed deduction.
+  const pricing = {
+    ...settings,
+    costUsd: settings.costUsd ?? 0,
+    competitor: baseline,
+  };
   const cases = competitionLevels.map((multiplier) => ({
     multiplier,
-    ...refitReport(inputs, { ...settings, competitor: baseline, multiplier }),
+    ...refitReport(inputs, { ...pricing, multiplier }),
   }));
   const selected = cases.find((c) => c.multiplier === competition) ?? cases[1];
   const alternate = refitReport(sampled ? fixed : series, {
-    ...settings,
-    competitor: baseline,
+    ...pricing,
     multiplier: selected.multiplier,
   });
   const losses = selected.rows.filter(
@@ -68,10 +73,7 @@ export function entryStudy({
       row.edge > 0 && !nearHold(row.edge, settings.capital) && row.pnl < 0
   ).length;
 
-  const limit = breakEvenCompetition(inputs, {
-    ...settings,
-    competitor: baseline,
-  });
+  const limit = breakEvenCompetition(inputs, pricing);
   const totalFees = selected.rows.reduce((sum, row) => sum + row.fees, 0);
   // A sensitivity range for varying fee income only. This is not a confidence interval.
   const stress = feeTest(
@@ -91,7 +93,6 @@ export function entryStudy({
     baseline,
     slot,
     settings,
-    costs: { fixed: settings.costUsd },
     losses,
     profile,
     pool,
@@ -103,7 +104,6 @@ export type Study = ReturnType<typeof entryStudy>;
 export type PricedDay = Study["selected"]["rows"][number];
 
 export function entryCsv({
-  costs,
   settings,
   selected,
   profile,
@@ -118,8 +118,7 @@ export function entryCsv({
     "profile",
     "entry_utc",
     "usd",
-    "round_trip_usd",
-    "fixed_usd",
+    ...(costUsd === undefined ? [] : ["round_trip_usd", "fixed_usd"]),
     "depth_source",
     "reference_slot",
     "reference_liquidity",
@@ -148,8 +147,7 @@ export function entryCsv({
     profile,
     new Date(r.day).toISOString(),
     capital,
-    costUsd,
-    costs.fixed,
+    ...(costUsd === undefined ? [] : [costUsd, costUsd]),
     sampled ? "sampled" : "fixed",
     sampled ? null : slot,
     sampled ? null : baseline,

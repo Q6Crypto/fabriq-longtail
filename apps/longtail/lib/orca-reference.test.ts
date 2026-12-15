@@ -289,7 +289,7 @@ function checkDay(expected: {
 
 test("Orca PUMP/SOL native-unit replay of all 1440 minutes reconciles partial crossings and drawdown", () => {
   const { partial } = checkDay({
-    file: "../public/pump-day.json",
+    file: "./fixtures/data/pump-day.json",
     dex: "orca_whirlpool",
     step: 16,
     pool: "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW",
@@ -302,7 +302,7 @@ test("Orca PUMP/SOL native-unit replay of all 1440 minutes reconciles partial cr
 
 test("Raydium CLMM xSOL/SOL native-unit replay reconciles all 1440 minutes on the 60-tick grid", () => {
   const { partial, timeInRange } = checkDay({
-    file: "../public/xsol-day.json",
+    file: "./fixtures/data/xsol-day.json",
     dex: "raydium_clmm",
     step: 60,
     pool: "Gc7JmCgTDyE54ux1GnchJtgLMHyQfgcEMFqwiittVdXS",

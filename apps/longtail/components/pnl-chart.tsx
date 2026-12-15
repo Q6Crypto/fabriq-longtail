@@ -144,7 +144,7 @@ function PnlCompare({
   if (hold === undefined) {
     return (
       <div className="pnl-heading">
-        <h3>P&amp;L after fixed costs</h3>
+        <h3>Position P&amp;L</h3>
         <div>
           <time dateTime={new Date(point.time).toISOString()}>
             {time(point.time)}

@@ -11,7 +11,7 @@ async function scenario(
   overhead = "0.05",
   retention?: number
 ) {
-  const file = new URL(`../../public/${example}-day.json`, import.meta.url);
+  const file = new URL(`./data/${example}-day.json`, import.meta.url);
   const day = await checkExample(
     JSON.parse(readFileSync(file, "utf8")),
     example
@@ -84,7 +84,7 @@ test("a gross fee scenario for the thin pool never claims unrecorded trading day
   );
 });
 test("reapplying a monthly size recomputes actual breaches and preserves fixed costs", async () => {
-  const file = new URL("../../public/xsol-day.json", import.meta.url);
+  const file = new URL("./data/xsol-day.json", import.meta.url);
   const day = await checkExample(
     JSON.parse(readFileSync(file, "utf8")),
     "xsol"

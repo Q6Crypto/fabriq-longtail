@@ -7,12 +7,12 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
-import { checkExample, defaults, recalculate } from "../app/example/day";
-import { restoredScenario } from "../app/example/scenario";
 import { nearHold } from "./data";
 import { rangeRanks } from "./day-book";
 import { dayRetention } from "./day-retention";
 import { dayVolume } from "./day-volume";
+import { checkExample, defaults, recalculate } from "./fixtures/day";
+import { restoredScenario } from "./fixtures/scenario";
 import { checkWindow } from "./replay-sources";
 import {
   sampledLpPercent,
@@ -155,7 +155,10 @@ test("zero depth earns nothing and missing observations never borrow future dept
 test("traded candle ranks, quote-aware volume and a holding reversal reproduce offline", async () => {
   const day = await checkExample(
     JSON.parse(
-      readFileSync(new URL("../public/pump-day.json", import.meta.url), "utf8")
+      readFileSync(
+        new URL("./fixtures/data/pump-day.json", import.meta.url),
+        "utf8"
+      )
     )
   );
   const profiles = recalculate(day, defaults);

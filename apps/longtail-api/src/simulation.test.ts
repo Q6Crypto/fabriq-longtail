@@ -71,6 +71,16 @@ test("ranked peers can only request a specific comparison and pool", () => {
   }
 });
 
+test("simulation requests omit deductions even when replaying legacy URLs", () => {
+  const input = { pool, minutes: 60, capital: 500, range: null };
+  const query = new URLSearchParams(
+    simulationQuery({ ...input, costUsd: 0.05 })
+  );
+  expect(query.has("costUsd")).toBe(false);
+  query.set("costUsd", "0.05");
+  expect(simulationInput(query)).toEqual(input);
+});
+
 test("a 1 minute full range and 30 day price range both round-trip", () => {
   for (const input of [
     { pool, minutes: 1, capital: 0.01, range: null },

@@ -14,10 +14,7 @@ import { restoredScenario, scenarioSearch } from "./scenario";
 async function run(name: Example, params = "") {
   const day = await checkExample(
     JSON.parse(
-      readFileSync(
-        new URL(`../../public/${name}-day.json`, import.meta.url),
-        "utf8"
-      )
+      readFileSync(new URL(`./data/${name}-day.json`, import.meta.url), "utf8")
     ),
     name
   );

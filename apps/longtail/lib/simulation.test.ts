@@ -92,31 +92,23 @@ test("lookback fields round-trip presets and mixed durations to exact minutes", 
   equal(lookbackMinutes({ days: "1", hours: "2", minutes: "" }), 1560);
 });
 
-test("fixed fees survive the API query and legacy swap rates are ignored", () => {
+test("legacy fee fields never reach a simulation request", () => {
   const market = { address: "A", dex: "raydium_cpmm" };
   const fields = {
     low: "",
     high: "",
     capital: "1000",
     lookback: splitLookback(60),
-    overhead: "0.25",
     swapBps: "10",
   };
-  const order = parseSimulation(market, fields);
-  ok(typeof order !== "string");
-  equal(order.costUsd, 0.25);
-  const larger = parseSimulation(market, { ...fields, capital: "2500" });
-  ok(typeof larger !== "string");
-  equal(larger.costUsd, 0.25);
-  const query = new URLSearchParams(simulationQuery(order));
-  deepEqual(simulationInput(query), order);
-  for (const invalid of ["-1", "1001", "Infinity", "abc"]) {
-    query.set("costUsd", invalid);
-    equal(simulationInput(query), null);
-    equal(
-      typeof parseSimulation(market, { ...fields, overhead: invalid }),
-      "string"
-    );
+  for (const overhead of ["0.25", "-1", "1001", "Infinity", "abc"]) {
+    const legacy = { ...fields, overhead };
+    const order = parseSimulation(market, legacy);
+    ok(typeof order !== "string");
+    deepEqual(order, { pool: "A", capital: 1000, range: null, minutes: 60 });
+    const query = new URLSearchParams(simulationQuery(order));
+    equal(query.has("costUsd"), false);
+    deepEqual(simulationInput(query), order);
   }
 });
 

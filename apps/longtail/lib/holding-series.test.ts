@@ -7,14 +7,17 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
-import { captures, checkExample } from "../app/example/day";
+import { captures, checkExample } from "./fixtures/day";
 import { holdingSeries } from "./holding-series";
 
 const minute = intervalMs["1m"];
 
 for (const capture of ["pump", "xsol", "raydium", "meteora"] as const) {
   test(`${capture} holding values match decoded prices at every downsampled LP mark`, async () => {
-    const file = new URL(`../public${captures[capture].file}`, import.meta.url);
+    const file = new URL(
+      `./fixtures/data${captures[capture].file}`,
+      import.meta.url
+    );
     const { original, snapshot } = await checkExample(
       JSON.parse(readFileSync(file, "utf8")),
       capture

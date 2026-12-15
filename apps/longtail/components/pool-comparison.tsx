@@ -392,7 +392,6 @@ function ComparisonHeading({
             ? `from ${shortUtcTime(result.start)}`
             : `ending ${shortUtcTime(result.end)}`}{" "}
           UTC
-          {(result.costUsd ?? 0) > 0 && ` · ${usd(result.costUsd)} costs`}
         </small>
       </div>
       {historical ? (

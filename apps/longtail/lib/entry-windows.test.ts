@@ -4,11 +4,11 @@ import { test } from "node:test";
 import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { checkExample, defaults, recalculate } from "../app/example/day";
 import { EntryWindows } from "../components/entry-windows";
+import { checkExample, defaults, recalculate } from "./fixtures/day";
 
 test("entry timing flags the token deposited in each one-sided window", async () => {
-  const sample = new URL("../public/pump-day.json", import.meta.url);
+  const sample = new URL("./fixtures/data/pump-day.json", import.meta.url);
   const day = await checkExample(JSON.parse(readFileSync(sample, "utf8")));
   const { snapshot, original } = day;
   const symbols = { baseSymbol: "PUMP", quoteSymbol: "SOL" };
@@ -23,7 +23,7 @@ test("entry timing flags the token deposited in each one-sided window", async ()
   const balanced = render(original);
   equal(balanced.split("only at entry").length - 1, 1);
   equal(balanced.includes("SOL only at entry"), true);
-  equal(balanced.includes("$0.05 in fixed costs"), true);
+  equal(balanced.includes("costs"), false);
   equal(render(original, {}).includes("Quote token only at entry"), true);
   equal(
     render(recalculate(day, defaults).Conservative).includes("only at entry"),

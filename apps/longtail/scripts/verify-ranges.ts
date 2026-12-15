@@ -220,7 +220,10 @@ async function verifyDay(capture: Capture) {
   const { name, pool, book, digest, expectedVolume } = capture;
   const file = JSON.parse(
     await readFile(
-      new URL(`../public/${name.toLowerCase()}-day.json`, import.meta.url),
+      new URL(
+        `../lib/fixtures/data/${name.toLowerCase()}-day.json`,
+        import.meta.url
+      ),
       "utf8"
     )
   );

@@ -2,18 +2,11 @@ import type { SimulationResult } from "@fabriq/longtail-contracts";
 import { Link2 } from "lucide-react";
 import { useState } from "react";
 import { setupPath } from "../lib/shared-setup";
-import type { FormValues } from "../lib/simulation";
 
-export function ShareSetup({
-  fields,
-  result,
-}: {
-  fields: FormValues;
-  result: SimulationResult;
-}) {
+export function ShareSetup({ result }: { result: SimulationResult }) {
   const [copied, setCopied] = useState("");
   const [manual, showManual] = useState("");
-  const path = setupPath(result, fields);
+  const path = setupPath(result);
   async function copy() {
     const url = new URL(path, window.location.origin).href;
     try {
@@ -28,7 +21,7 @@ export function ShareSetup({
     <div className="replay-download">
       <button
         onClick={copy}
-        title="Share the deposit, costs, range and UTC window. The recipient chooses when to run it."
+        title="Share the deposit, range and UTC window. The recipient chooses when to run it."
         type="button"
       >
         <Link2 aria-hidden size={14} />

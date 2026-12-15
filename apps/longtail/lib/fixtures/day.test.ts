@@ -21,7 +21,7 @@ import {
   recalculate,
 } from "./day";
 
-const sample = new URL("../../public/pump-day.json", import.meta.url);
+const sample = new URL("./data/pump-day.json", import.meta.url);
 const fixture = () => JSON.parse(readFileSync(sample, "utf8"));
 
 test("the saved day verifies and all three pre-entry ranges replay offline", async () => {
@@ -69,7 +69,7 @@ test("same-window venue comparison follows the primary range, costs and capital"
   for (const venue of ["raydium", "meteora"] as const) {
     const raw = JSON.parse(
       readFileSync(
-        new URL(`../../public${captures[venue].file}`, import.meta.url),
+        new URL(`./data${captures[venue].file}`, import.meta.url),
         "utf8"
       )
     );
@@ -103,7 +103,7 @@ test("same-window venue comparison follows the primary range, costs and capital"
 
 function loadPeer(name: "raydium" | "meteora") {
   const raw = readFileSync(
-    new URL(`../../public${captures[name].file}`, import.meta.url),
+    new URL(`./data${captures[name].file}`, import.meta.url),
     "utf8"
   );
   return checkExample(JSON.parse(raw), name);
@@ -195,7 +195,7 @@ test("a changed minute fails verification before the example can render", async 
 
 test("Raydium is an independent thin-pool example with a negative margin even in range all day", async () => {
   const raw = JSON.parse(
-    readFileSync(new URL("../../public/xsol-day.json", import.meta.url), "utf8")
+    readFileSync(new URL("./data/xsol-day.json", import.meta.url), "utf8")
   );
   await rejects(checkExample(raw));
   await rejects(checkExample(fixture(), "xsol"));

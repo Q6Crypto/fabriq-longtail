@@ -67,12 +67,6 @@ export function ReplayRisk({
             {money(stress)}
           </strong>
         </div>
-        <div>
-          Fixed costs
-          <strong>
-            {r.costUsd ? usdAmount(r.costUsd) : "Excluded · $0.00"}
-          </strong>
-        </div>
       </div>
       <div className="risk-line">
         <span>
@@ -84,7 +78,7 @@ export function ReplayRisk({
               <b className={tone(vsHold)}>{usdAmount(Math.abs(vsHold))}</b>
             </>
           )}
-          {r.costUsd ? " after fixed costs" : " with no costs deducted"}.
+          .
         </span>
         {edges !== undefined && (
           <span>
@@ -135,10 +129,10 @@ export function RangeOutcomes({
   snapshot: ReplaySnapshot;
   choose: (name: Profile) => void;
 }) {
-  const { pool, capital, costUsd } = r;
+  const { pool, capital } = r;
   const rows = useMemo(
-    () => profileOutcomes(snapshot, book, { pool, capital, costUsd }),
-    [snapshot, book, pool, capital, costUsd]
+    () => profileOutcomes(snapshot, book, { pool, capital }),
+    [snapshot, book, pool, capital]
   );
   if (!rows.length) {
     return null;
@@ -205,8 +199,8 @@ export function RangeOutcomes({
       <p>
         Select a range to apply it. Requested → effective widths use the same
         pre-entry close, before and after {r.model === "bins" ? "bin" : "tick"}{" "}
-        rounding. Each row compares the same deposit and costs with holding its
-        own starting tokens.
+        rounding. Each row compares the same deposit with holding its own
+        starting tokens.
       </p>
     </div>
   );

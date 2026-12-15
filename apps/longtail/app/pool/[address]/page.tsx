@@ -16,16 +16,7 @@ export default async function Page({
   const values = await searchParams;
   const { mode, position } = values;
   const setup = new URLSearchParams();
-  for (const key of [
-    "minutes",
-    "end",
-    "capital",
-    "low",
-    "high",
-    "costUsd",
-    "bps",
-    "fixed",
-  ]) {
+  for (const key of ["minutes", "end", "capital", "low", "high"]) {
     const value = values[key];
     if (typeof value === "string" && value.length <= 48) {
       setup.set(key, value);

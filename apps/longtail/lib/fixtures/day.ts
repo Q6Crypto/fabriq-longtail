@@ -63,7 +63,7 @@ export type Day = {
   snapshot: ReplaySnapshot;
   example: Example;
 };
-export type Settings = Pick<FormValues, "capital" | "overhead">;
+export type Settings = Pick<FormValues, "capital"> & { overhead: string };
 export const defaults: Settings = { capital: "1000", overhead: "0.05" };
 export function initialSetup(_example: Example): Settings {
   return { ...defaults };
@@ -75,18 +75,31 @@ export function exampleFields(
   example: Example = "pump"
 ): FormValues {
   const { low, high } = examples[example].book.bands[profile];
-  return { ...settings, low, high, lookback: splitLookback(1440) };
+  return {
+    capital: settings.capital,
+    low,
+    high,
+    lookback: splitLookback(1440),
+  };
 }
 
 export function readOrder(
   { original, snapshot, example }: Day,
   settings: Settings
 ) {
-  return parseSimulation(
+  const order = parseSimulation(
     { address: original.pool, ...snapshot.market },
     exampleFields(settings, "Balanced", example),
     original.end
   );
+  // Preserve deductions only when checking archived benchmark scenarios.
+  if (typeof order === "string") {
+    return order;
+  }
+  const costUsd = Number(settings.overhead || 0);
+  return Number.isFinite(costUsd) && costUsd >= 0 && costUsd <= order.capital
+    ? { ...order, costUsd }
+    : "Invalid archived costs.";
 }
 
 export async function checkExample(

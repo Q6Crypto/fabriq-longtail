@@ -7,12 +7,12 @@ import {
   getAddressDecoder,
   getProgramDerivedAddress,
 } from "@solana/addresses";
+import { dayGrowth } from "../../longtail/lib/day-growth";
 import {
   checkExample,
   defaults,
   recalculate,
-} from "../../longtail/app/example/day";
-import { dayGrowth } from "../../longtail/lib/day-growth";
+} from "../../longtail/lib/fixtures/day";
 import captures from "../../longtail/lib/orca-day.json";
 
 // Independent of the client decoder. The two accounts at each endpoint
@@ -170,7 +170,10 @@ test("Orca day links all six initialized ticks to the replay and reconciles thre
   equal(captures.length, 4);
   const start = await endpoint(0, 481_133_935);
   const end = await endpoint(2, 481_534_296);
-  const file = new URL("../../longtail/public/pump-day.json", import.meta.url);
+  const file = new URL(
+    "../../longtail/lib/fixtures/data/pump-day.json",
+    import.meta.url
+  );
   const day = await checkExample(JSON.parse(readFileSync(file, "utf8")));
   const { rows, samples } = day.snapshot;
   equal(day.original.pool, pool);

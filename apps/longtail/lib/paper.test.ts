@@ -71,21 +71,30 @@ function terms(range: PriceRange | null = null, dex = "raydium_cpmm") {
   }
   return draft;
 }
-test("paper P&L deducts the chosen round-trip cost once across settlement, close and reload", () => {
-  const draft = paperDraft(chart(), {
+test("new paper positions ignore legacy cost inputs and start at full value", () => {
+  const legacyInput = {
     pool: "pool",
     capital: 1000,
     range: null,
     minutes: 1,
     costUsd: 2.5,
-  });
+  };
+  const draft = paperDraft(chart(), legacyInput);
   ok(typeof draft !== "string");
-  const record = startPaper(draft, start, "budget");
+  const record = startPaper(draft, start, "new");
+  equal("costUsd" in record, false);
   const opened = paperView(record, {}, start);
-  near(opened.pnl, -2.5);
+  near(opened.pnl, 0);
+  near(opened.value, record.capital);
+});
+test("legacy open positions retain all LP fees through settlement, close and reload", () => {
+  const record = { ...startPaper(terms(), start, "old"), costUsd: 2.5 };
+  near(paperView(record, {}, start).pnl, 0);
   const adjusted = settlePaper(record, page());
   const marked = paperView(adjusted, {}, start + 2 * minute);
-  near(marked.pnl, marked.fees - 2.5);
+  ok(marked.fees > 0);
+  near(marked.pnl, marked.fees);
+  near(marked.value, record.capital + marked.fees);
   const saved = closePaper(adjusted, marked, start + 2 * minute);
   const restored = paperView(
     JSON.parse(JSON.stringify(saved)),
@@ -93,7 +102,19 @@ test("paper P&L deducts the chosen round-trip cost once across settlement, close
     start + 24 * minute
   );
   near(restored.pnl, marked.pnl);
-  equal(restored.costUsd, 2.5);
+  near(restored.value, marked.value);
+});
+test("historical closed positions keep their recorded value and P&L", () => {
+  const record = { ...startPaper(terms(), start, "closed"), costUsd: 2.5 };
+  const historical = {
+    ...paperView(record, {}, start),
+    value: 997.5,
+    pnl: -2.5,
+  };
+  const saved = closePaper(record, historical, start);
+  const restored = paperView(saved, {}, start + minute);
+  equal(restored.value, historical.value);
+  equal(restored.pnl, historical.pnl);
 });
 function page(from = start, minutes = 2): PaperHistory {
   const rows: PaperHistory["rows"] = Array.from({ length: minutes }, (_, i) => [

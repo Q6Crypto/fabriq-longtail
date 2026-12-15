@@ -2,8 +2,8 @@ import { equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { restoreReplay } from "@fabriq/longtail-contracts/replay";
-import { checkExample, defaults, recalculate } from "../app/example/day";
 import { largeFeeShare } from "./fee-capacity";
+import { checkExample, defaults, recalculate } from "./fixtures/day";
 import { pricePeer } from "./peer-replay";
 
 test("large fee shares use the unrounded fraction of all recorded pool fees", () => {
@@ -31,7 +31,7 @@ test("missing, unavailable and invalid fee shares do not raise warnings", () => 
 });
 
 test("sizing the saved PUMP replay triggers the same warning in a peer row", async () => {
-  const file = new URL("../public/pump-day.json", import.meta.url);
+  const file = new URL("./fixtures/data/pump-day.json", import.meta.url);
   const day = await checkExample(JSON.parse(readFileSync(file, "utf8")));
   equal(largeFeeShare(day.original), undefined);
   const { Balanced: larger } = recalculate(day, {

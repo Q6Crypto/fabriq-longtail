@@ -1,11 +1,11 @@
 import { equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkExample, defaults, recalculate } from "../app/example/day";
 import { dayBook } from "./day-book";
+import { checkExample, defaults, recalculate } from "./fixtures/day";
 import { edgeScenario, stressSize } from "./range-outcomes";
 
-const file = new URL("../public/pump-day.json", import.meta.url);
+const file = new URL("./fixtures/data/pump-day.json", import.meta.url);
 const day = checkExample(JSON.parse(readFileSync(file, "utf8")));
 
 function close(actual: number | undefined, expected: number) {

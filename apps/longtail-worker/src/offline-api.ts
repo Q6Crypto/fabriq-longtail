@@ -67,19 +67,11 @@ async function readCapture(path: string) {
   // Only accept a path at startup. A URL selects an already verified capture
   // by checksum, even when multiple setups share the same pool and window.
   query.set("capture", evidence.sha256);
-  const split = evidence.payload.input.costs;
-  // First verify the untouched capture, then use today's fixed-only pricing.
-  const costs = split && { fixedUsd: split.fixedUsd, swapBps: 0 };
-  if (costs) {
-    input.costUsd = costs.fixedUsd;
-    query.delete("costUsd");
-  }
   return {
     pair: `${baseMint}/${quoteMint}`,
     baseMint,
     quoteMint,
     input,
-    costs,
     paired: pairedRisk?.input,
     appDownload: pairedRisk?.source === "Pool OHLCV",
     sharedClose: sharedExit?.mark,
@@ -120,7 +112,8 @@ async function frozenWindows(root: string) {
       ? path
       : join(root, "apps/longtail/docs", name);
   };
-  const saved = (name: string) => join(root, "apps/longtail/public", name);
+  const saved = (name: string) =>
+    join(root, "apps/longtail/lib/fixtures/data", name);
   const pumpClose = Date.UTC(2026, 11, 14, 20);
   return Promise.all([
     readWindow(await doc("example-replay.json"), 60, pump),
@@ -185,26 +178,6 @@ function simulate(params: URLSearchParams, windows: Window[]) {
 }
 
 function reprice(input: Window["input"], selected: Window, detailed: boolean) {
-  const costs = input.costUsd === undefined ? selected.costs : undefined;
-  if (costs) {
-    input.costUsd = costs.fixedUsd;
-  } else if (input.costUsd === undefined) {
-    // Legacy downloads may only have the total. Do not invent a rate or
-    // silently drop a nonzero cost when using a custom request URL.
-    if (selected.input.costUsd && input.capital !== selected.input.capital) {
-      return json(
-        {
-          error:
-            "This capture has no cost breakdown. Set costUsd for the new deposit.",
-        },
-        422
-      );
-    }
-    input.costUsd = selected.input.costUsd ?? 0;
-  }
-  if (input.costUsd > input.capital) {
-    return json({ error: "Saved costs exceed the deposit." }, 400);
-  }
   try {
     const result = replay(input, selected.market, selected.data);
     // Gross fee weights depend on the original range. A new range can reuse
@@ -219,9 +192,8 @@ function reprice(input: Window["input"], selected: Window, detailed: boolean) {
     return json({
       ...result,
       mode: "offline",
-      costs,
       pairedRisk: pairedReport(result, selected.snapshot, paired, {
-        fixedUsd: costs?.fixedUsd,
+        fixedUsd: 0,
         audience: selected.appDownload ? "app" : "archive",
       }),
       sharedExit:
@@ -276,7 +248,7 @@ export async function offlineHandler(
       return json({
         mode: "offline",
         usage:
-          "Edit capital or USD bounds in a capture URL. Only the fixed cost applies. An explicit costUsd overrides it. For older imports without a breakdown, review the recorded total when resizing. Shared closing prices appear under sharedExit. Append &replay=1 for historical input rows.",
+          "Edit capital or USD bounds in a capture URL. Shared closing prices appear under sharedExit. Append &replay=1 for historical input rows.",
         evidenceCaveat,
         examples: windows.map(
           ({
@@ -284,7 +256,6 @@ export async function offlineHandler(
             baseMint,
             quoteMint,
             input,
-            costs,
             sharedClose,
             snapshot,
             sha256,
@@ -294,7 +265,6 @@ export async function offlineHandler(
             baseMint,
             quoteMint,
             input,
-            costs,
             sharedClose,
             venue: snapshot.market.dex,
             startUtc: new Date(snapshot.start).toISOString(),

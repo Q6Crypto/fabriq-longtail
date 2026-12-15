@@ -212,8 +212,8 @@ function record(
     }),
     snapshot: exportSnapshot(snapshot),
     notes: [
-      "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
-      "Every P&L mark reserves the round-trip cost once. Drawdown starts from the original deposit.",
+      "UTC timestamps are milliseconds. Position values, bounds and fees are USD. Token balances exclude fees.",
+      "Drawdown starts from the original deposit.",
       ...(paired
         ? [
             "Paired USD returns are fractions ending on the given UTC day. Loss sizing earns no fees. Fixed-fee counts hold replay fee income constant and compare the same price moves at half fees. Actual historical fee income varies.",

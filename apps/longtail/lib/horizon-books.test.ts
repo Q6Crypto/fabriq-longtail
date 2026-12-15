@@ -1,7 +1,7 @@
 import { deepEqual, equal, match, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { intervalMs, type PoolCandles } from "@fabriq/longtail-contracts";
-import { examples } from "../app/example/day";
+import { examples } from "./fixtures/day";
 import { horizonBook, horizonDigest } from "./horizon-books";
 import {
   profiles,

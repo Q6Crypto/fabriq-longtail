@@ -13,8 +13,7 @@ import {
 import { pairedInputs } from "../lib/paired-evidence";
 import { money } from "../lib/pnl-plot";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
-import type { FormValues } from "../lib/simulation";
-import { duration, roundTripCost, snapshotSummary } from "../lib/simulation";
+import { duration, type FormValues, snapshotSummary } from "../lib/simulation";
 import { EntryWindows } from "./entry-windows";
 import { PnlChart } from "./pnl-chart";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
@@ -163,17 +162,12 @@ export function ReplaySummary({
 
 function windowControls(
   stress: ReturnType<typeof useLiveStress>,
-  resize: (capital: string) => void,
-  fixedUsd?: number
+  resize: (capital: string) => void
 ) {
-  if (fixedUsd === undefined) {
-    return;
-  }
   return {
     budget: stress.value.budget,
     setBudget: (budget: string) => stress.change({ budget }),
     resize,
-    fixedUsd,
   };
 }
 export function ReplayResults({
@@ -205,10 +199,9 @@ export function ReplayResults({
   const liveStress = useLiveStress();
   const rolling =
     checks.opportunity?.omittedMinutes === 0 ? book?.rolling : undefined;
-  const costs =
-    Number(fields.capital) === r.capital &&
-    roundTripCost(fields) === (r.costUsd ?? 0)
-      ? { fixedUsd: r.costUsd ?? 0, swapBps: 0 }
+  const sizing =
+    Number(fields.capital) === r.capital
+      ? windowControls(liveStress, resize)
       : undefined;
   useEffect(() => {
     const panel = section.current;
@@ -231,11 +224,11 @@ export function ReplayResults({
         <h2>{updating ? "Updating results…" : "Simulation results"}</h2>
         <div className="result-actions">
           <VenueLink pool={data.market} />
-          {!updating && <ShareSetup fields={fields} result={r} />}
+          {!updating && <ShareSetup result={r} />}
           {snapshot !== undefined && !updating && (
             <ReplayDownload
               book={book}
-              costs={costs}
+              costs={{ fixedUsd: 0, swapBps: 0 }}
               data={data}
               paired={pairedInputs({
                 rolling,
@@ -288,7 +281,7 @@ export function ReplayResults({
           paired={book?.paired}
           result={r}
           rolling={rolling}
-          sizing={windowControls(liveStress, resize, costs?.fixedUsd)}
+          sizing={sizing}
           snapshot={snapshot}
         />
       )}

@@ -18,7 +18,7 @@ const budget = 25;
 const fixed = 0.05;
 
 async function fixture(example: Example) {
-  const file = new URL(`../../public/${example}-day.json`, import.meta.url);
+  const file = new URL(`./data/${example}-day.json`, import.meta.url);
   return await checkExample(JSON.parse(readFileSync(file, "utf8")), example);
 }
 

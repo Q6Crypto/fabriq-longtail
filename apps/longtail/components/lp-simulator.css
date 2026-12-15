@@ -230,29 +230,6 @@
   margin-top: 7px;
   gap: 7px;
 }
-.sim-costs {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--muted);
-}
-.sim-costs summary {
-  cursor: pointer;
-  color: #b3b3bf;
-}
-.sim-costs summary:hover {
-  color: var(--orange);
-}
-.sim-costs summary span {
-  float: right;
-  font-variant-numeric: tabular-nums;
-}
-.sim-costs > label {
-  display: block;
-  margin-top: 12px;
-}
-.sim-costs input {
-  min-width: 0;
-}
 .sim-input:focus-within {
   border-color: var(--orange);
 }

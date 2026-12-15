@@ -102,10 +102,7 @@ export function PairedSizing({
           budget. Gains count as zero loss. The 95th percentile uses the first
           rank covering at least 95% of these scenarios.
         </p>
-        <p>
-          We assume no LP fees and one fixed cost per position. Intraday and
-          future losses can be larger.
-        </p>
+        <p>We assume no LP fees. Intraday and future losses can be larger.</p>
       </details>
     </div>
   );

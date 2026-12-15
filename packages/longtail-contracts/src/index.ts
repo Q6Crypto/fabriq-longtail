@@ -349,9 +349,6 @@ export function validRange({ low, high }: PriceRange) {
     high <= 1e30
   );
 }
-function validCost(cost: number, capital: number) {
-  return cost >= 0 && cost <= capital;
-}
 export function simulationInput(
   params: URLSearchParams,
   now = Date.now()
@@ -379,13 +376,7 @@ export function simulationInput(
     capital,
     range,
   };
-  if (params.has("costUsd")) {
-    const cost = readNumber(params, "costUsd");
-    if (!validCost(cost, capital)) {
-      return null;
-    }
-    input.costUsd = cost;
-  }
+  // Legacy cost parameters are ignored when replaying a shared URL.
   if (params.has("end")) {
     const values = params.getAll("end");
     const end = Number(values[0]);
@@ -403,7 +394,7 @@ export function simulationInput(
   return input;
 }
 export function simulationQuery(
-  { pool, minutes, end, capital, range, costUsd }: SimulationInput,
+  { pool, minutes, end, capital, range }: SimulationInput,
   options?: { replay: boolean; compare?: boolean }
 ) {
   const params = new URLSearchParams({
@@ -413,9 +404,6 @@ export function simulationQuery(
   });
   if (end !== undefined) {
     params.set("end", String(end));
-  }
-  if (costUsd !== undefined) {
-    params.set("costUsd", String(costUsd));
   }
   if (range) {
     params.set("low", String(range.low));

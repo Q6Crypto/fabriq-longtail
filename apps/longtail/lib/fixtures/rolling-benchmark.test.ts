@@ -14,7 +14,7 @@ function close(actual: number, expected: number, label: string) {
 }
 
 async function pumpFixture() {
-  const file = new URL("../../public/pump-day.json", import.meta.url);
+  const file = new URL("./data/pump-day.json", import.meta.url);
   return await checkExample(JSON.parse(readFileSync(file, "utf8")), "pump");
 }
 
@@ -189,7 +189,7 @@ for (const example of ["pump", "xsol"] as const) {
   const lpPercent = example === "pump" ? 87 : 84;
   for (const days of [1, 7, 30] as const) {
     test(`${example} Balanced · ${days}-day rolling LP fees and edge reconcile to tick math`, async () => {
-      const file = new URL(`../../public/${example}-day.json`, import.meta.url);
+      const file = new URL(`./data/${example}-day.json`, import.meta.url);
       const day = await checkExample(
         JSON.parse(readFileSync(file, "utf8")),
         example

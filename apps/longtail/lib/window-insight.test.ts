@@ -1,7 +1,7 @@
 import { deepStrictEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkExample } from "../app/example/day";
+import { checkExample } from "./fixtures/day";
 import { rollingCoverage } from "./rolling-coverage";
 import { savedMoves } from "./saved-moves";
 import { savedTurnover } from "./saved-turnover";
@@ -48,7 +48,7 @@ test("a cluster requires all covered windows to form a single proper span", () =
 });
 
 async function balanced(example: "xsol" | "pump", days: number) {
-  const file = new URL(`../public/${example}-day.json`, import.meta.url);
+  const file = new URL(`./fixtures/data/${example}-day.json`, import.meta.url);
   const day = await checkExample(
     JSON.parse(readFileSync(file, "utf8")),
     example

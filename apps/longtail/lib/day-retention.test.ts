@@ -10,7 +10,7 @@ type Capture = { addr: string; slot: number; bytes: string };
 test("the frozen LP share matches both Whirlpool captures and the replay pool", () => {
   const local = new URL("./orca-day.json", import.meta.url);
   const captures: Capture[] = JSON.parse(readFileSync(local, "utf8"));
-  const day = new URL("../public/pump-day.json", import.meta.url);
+  const day = new URL("./fixtures/data/pump-day.json", import.meta.url);
   const { payload } = JSON.parse(readFileSync(day, "utf8"));
   const pool = captures.filter((r) => r.addr === payload.input.pool);
   deepEqual(

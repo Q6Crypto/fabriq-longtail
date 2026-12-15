@@ -190,10 +190,6 @@ footer a:hover {
   background: var(--raised);
   border-color: #595960;
 }
-.discovery-replay {
-  color: #ff985d;
-  white-space: nowrap;
-}
 @media (max-width: 570px) {
   .nav:has(.portfolio-link) .brand span {
     display: none;
@@ -209,21 +205,6 @@ footer a:hover {
   .portfolio-link svg,
   .nav:has(.portfolio-link) .live {
     display: none;
-  }
-}
-@media (max-width: 485px) {
-  .connection:has(.discovery-replay) .live,
-  .discovery-replay svg {
-    display: none;
-  }
-  .connection:has(.discovery-replay) .portfolio-link {
-    margin-right: 0;
-    padding-inline: 5px;
-  }
-}
-@media (max-width: 355px) {
-  .nav:has(.discovery-replay) .brand img {
-    width: 70px;
   }
 }
 .live {

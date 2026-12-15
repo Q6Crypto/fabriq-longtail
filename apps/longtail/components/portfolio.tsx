@@ -266,7 +266,6 @@ function PositionRow({
         <td data-label="Position value">
           {usd(p.value)}
           <small>From {usd(p.capital)}</small>
-          <small>{usd(p.costUsd ?? 0)} costs</small>
         </td>
         <td data-label="Est. LP fees">
           {paperFees(p.fees)}
@@ -480,9 +479,8 @@ function Holdings({ book }: { book: PaperBook }) {
       <Positions book={book} history positions={closed} title="History" />
       <footer>
         Settled fees use sampled active liquidity, with TVL estimates when depth
-        is missing. Unsettled fees use TVL and the pool’s 24h fee rate. Paper
-        P&amp;L deducts the cost saved at entry once. USD ranges follow the
-        quote token.
+        is missing. Unsettled fees use TVL and the pool’s 24h fee rate. USD
+        ranges follow the quote token.
       </footer>
     </>
   );

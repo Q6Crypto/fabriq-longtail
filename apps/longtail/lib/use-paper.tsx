@@ -1,5 +1,4 @@
 "use client";
-import { usePathname } from "next/navigation";
 
 import {
   createContext,
@@ -112,8 +111,7 @@ function useBook(): PaperBook {
     () => [...groupOpen(records ?? []).keys()].sort().join(","),
     [records]
   );
-  const path = usePathname();
-  const { feeds, now } = useFeeds(path === "/example" ? "" : keys, {
+  const { feeds, now } = useFeeds(keys, {
     reload,
     storageError,
   });

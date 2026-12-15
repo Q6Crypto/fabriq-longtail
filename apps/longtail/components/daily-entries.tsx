@@ -1,5 +1,4 @@
 import { Download } from "lucide-react";
-import type { DailyEntries as SavedEntries } from "../app/example/refit";
 import { holdingTone, nearHold, tone, usdAmount } from "../lib/data";
 import {
   type EntryChoices,
@@ -15,7 +14,6 @@ import { RollingChart } from "./rolling-chart";
 import "./daily-entries.css";
 import "./fee-coverage.css";
 
-type DailyEntries = SavedEntries | PoolStudy;
 type EntryControl = { change: (patch: Partial<EntryChoices>) => void };
 
 function percent(fraction: number) {
@@ -61,21 +59,18 @@ function FeeThreshold({ row, baseline }: { row: PricedDay; baseline: number }) {
   );
 }
 
-function EntryTotals({ study }: { study: DailyEntries }) {
+function EntryTotals({ study }: { study: PoolStudy }) {
   const { selected: s, settings } = study;
   const count = s.rows.length;
   return (
     <div className="refit-totals">
       <div>
         <b>{count} separate entries · No compounding</b>
-        <span>
-          {usdAmount(settings.capital)} each · {usdAmount(settings.costUsd)} in
-          fixed costs per entry
-        </span>
+        <span>{usdAmount(settings.capital)} each</span>
       </div>
       <dl>
         <div>
-          <dt>LP net P&amp;L</dt>
+          <dt>LP P&amp;L</dt>
           <dd className={tone(s.totalPnl)}>{money(s.totalPnl)}</dd>
         </div>
         <div>
@@ -92,7 +87,7 @@ function EntryTotals({ study }: { study: DailyEntries }) {
     </div>
   );
 }
-function FeeSensitivity({ study }: { study: DailyEntries }) {
+function FeeSensitivity({ study }: { study: PoolStudy }) {
   const { low, high } = study.stress;
   const budget = study.settings.capital * study.selected.rows.length;
   if (low === high) {
@@ -116,7 +111,7 @@ function FeeSensitivity({ study }: { study: DailyEntries }) {
   );
 }
 
-function SplitNote({ study }: { study: DailyEntries }) {
+function SplitNote({ study }: { study: PoolStudy }) {
   const { schedule, defaultPercent, settings } = study;
   const share = settings.lpPercent;
   if (share === 100 && defaultPercent !== 100) {
@@ -147,7 +142,7 @@ function FeeBasis({
   study,
   control,
 }: {
-  study: DailyEntries;
+  study: PoolStudy;
   control: EntryControl;
 }) {
   const { defaultPercent, schedule, settings } = study;
@@ -172,7 +167,7 @@ function FeeBasis({
   );
 }
 
-function EntrySummary({ study }: { study: DailyEntries }) {
+function EntrySummary({ study }: { study: PoolStudy }) {
   const { selected: s, losses, settings } = study;
   const assumed =
     study.schedule !== undefined || settings.lpPercent !== study.defaultPercent;
@@ -187,9 +182,8 @@ function EntrySummary({ study }: { study: DailyEntries }) {
         <p>
           {study.stress.tie === true && <b>No clear winner. </b>}
           <b>
-            {s.wins} of {total} entries beat holding
+            {s.wins} of {total} entries beat holding.
           </b>{" "}
-          after fixed costs.{" "}
           {losses > 0 && (
             <>
               {losses} of those {s.wins} still lost money.{" "}
@@ -233,7 +227,7 @@ function EntrySummary({ study }: { study: DailyEntries }) {
   );
 }
 
-function DepthLimit({ study }: { study: DailyEntries }) {
+function DepthLimit({ study }: { study: PoolStudy }) {
   const { limit } = study;
   if (limit === "unlimited") {
     return <b>Fees aren’t needed to match holding.</b>;
@@ -268,8 +262,8 @@ function HourlyDownload({ study }: { study: PoolStudy }) {
   );
 }
 
-function EntryMethod({ study }: { study: DailyEntries }) {
-  const { slot, settings, example, profile, baseline } = study;
+function EntryMethod({ study }: { study: PoolStudy }) {
+  const { slot, settings, pool, profile, baseline } = study;
   return (
     <div className="refit-method">
       <details>
@@ -312,7 +306,7 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           )}{" "}
           The model holds the fee rate at {settings.feeBps} bps with{" "}
           {settings.lpPercent}% going to LPs. The break-even multiple is where
-          total estimated fees cover impermanent loss and fixed costs.
+          total estimated fees cover impermanent loss.
         </p>
         <p>
           Each day uses its own volume. Depth is sampled at the active tick and
@@ -320,17 +314,17 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           only and gives no probability of future returns.
         </p>
       </details>
-      {study.source === "live" && <HourlyDownload study={study} />}
+      <HourlyDownload study={study} />
       {study.sampled === true && (
         <a
-          download={`longtail-${example}-${profile}-depth.csv`}
+          download={`longtail-${pool}-${profile}-depth.csv`}
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv(study))}`}
         >
           <Download aria-hidden size={14} /> Solana depth CSV
         </a>
       )}
       <a
-        download={`longtail-${example}-${profile}-entries.csv`}
+        download={`longtail-${pool}-${profile}-entries.csv`}
         href={`data:text/csv;charset=utf-8,${encodeURIComponent(entryCsv(study))}`}
       >
         <Download aria-hidden size={14} />
@@ -344,20 +338,16 @@ function DepthSource({
   study,
   control,
 }: {
-  study: DailyEntries;
+  study: PoolStudy;
   control: EntryControl;
 }) {
   const { selected, settings } = study;
-  const fixedSource =
-    study.source === "saved"
-      ? "Replay opening only"
-      : "First day’s opening only";
   const sampleInfo = `100 Solana samples · up to ${Math.floor(study.longest / 60)}h ${study.longest % 60}m apart`;
   return (
     <fieldset aria-label="Liquidity source" className="refit-source">
       {[
         { sampled: true, description: sampleInfo },
-        { sampled: false, description: fixedSource },
+        { sampled: false, description: "First day’s opening only" },
       ].map(({ sampled, description }) => {
         const active = study.sampled === sampled;
         const total = active ? selected.totalEdge : study.alternateEdge;
@@ -402,14 +392,12 @@ export function DailyTest({
   study,
   control,
 }: {
-  study: DailyEntries;
+  study: PoolStudy;
   control: EntryControl;
 }) {
   const { cases, selected, settings, profile, baseline } = study;
   const { rows } = selected;
   const basis = study.sampled ? "historical" : "fixed";
-  const anchor =
-    study.source === "saved" ? "the later replay’s" : "the first day’s";
   const report = {
     rows,
     days: 1,
@@ -419,22 +407,18 @@ export function DailyTest({
   return (
     <section
       aria-label="Daily range test"
-      className="panel example-comparison refit-panel"
-      id={study.source === "saved" ? "daily" : "pool-daily-results"}
+      className="panel refit-panel"
+      id="pool-daily-results"
     >
       <div className="refit-head">
         <div>
-          <h2>
-            {study.source === "saved"
-              ? "Would the result have repeated?"
-              : "30 daily entries"}
-          </h2>
+          <h2>30 daily entries</h2>
           <p>
             Use the previous 24 hours to set each range. Test the next 24 with
             hourly prices and volume.
           </p>
         </div>
-        <fieldset aria-label="Daily range profile" className="example-choices">
+        <fieldset aria-label="Daily range profile" className="refit-profiles">
           {profiles.map((name) => (
             <button
               aria-pressed={name === profile}
@@ -460,7 +444,7 @@ export function DailyTest({
             <p>
               {study.sampled
                 ? "1× uses the most recent Solana sample at each hour’s start. Liquidity can move between samples."
-                : `1× holds ${anchor} opening liquidity constant on all 30 days.`}
+                : "1× holds the first day’s opening liquidity constant on all 30 days."}
             </p>
           </div>
           <label>

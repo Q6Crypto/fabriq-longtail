@@ -2,11 +2,11 @@ import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { maxCapital } from "@fabriq/longtail-contracts";
-import { checkExample, initialSetup, recalculate } from "../app/example/day";
+import { checkExample, initialSetup, recalculate } from "./fixtures/day";
 import { quoteCost } from "./quote-cost";
 
 function fixture(example: "xsol" | "pump") {
-  const url = new URL(`../public/${example}-day.json`, import.meta.url);
+  const url = new URL(`./fixtures/data/${example}-day.json`, import.meta.url);
   return checkExample(JSON.parse(readFileSync(url, "utf8")), example);
 }
 

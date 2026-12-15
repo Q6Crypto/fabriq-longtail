@@ -66,9 +66,8 @@ export function ReplayCoverage({
         <summary>How to read the data</summary>
         <p>
           Holding uses the original tokens at the same prices as the LP. The
-          chart compares them at the displayed LP marks. Only the LP pays the
-          fixed costs. Differences use unrounded values, so the displayed totals
-          can differ by a cent.
+          chart compares them at the displayed LP marks. Differences use
+          unrounded values, so the displayed totals can differ by a cent.
         </p>
         <p>
           When a minute has no direct price, the replay estimates it from the

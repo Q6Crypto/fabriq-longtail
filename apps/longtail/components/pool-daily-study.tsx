@@ -88,8 +88,8 @@ function StudyContext({
   if (!data) {
     return (
       <>
-        Test your deposit and costs over 30 days. Each range uses the previous
-        day’s prices instead of the chart bounds.
+        Test your deposit over 30 days. Each range uses the previous day’s
+        prices instead of the chart bounds.
       </>
     );
   }
@@ -157,7 +157,7 @@ function DailyRun({
     market.createdAt !== undefined && market.createdAt > end - 31 * day;
   let message = error;
   if (!valid) {
-    message = "Check your deposit and fixed costs above.";
+    message = "Check your deposit above.";
   }
   if (young) {
     message =

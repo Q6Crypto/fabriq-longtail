@@ -11,10 +11,7 @@ import { freshScenario, restoredScenario, scenarioSearch } from "./scenario";
 const replay = () =>
   checkExample(
     JSON.parse(
-      readFileSync(
-        new URL("../../public/pump-day.json", import.meta.url),
-        "utf8"
-      )
+      readFileSync(new URL("./data/pump-day.json", import.meta.url), "utf8")
     )
   );
 test("shareable setups round-trip prices, fee splits, stress controls and venue mode", async () => {
@@ -53,10 +50,7 @@ test("shareable setups round-trip prices, fee splits, stress controls and venue 
 test("old xSOL swap quotes disappear when resizing, reopening or sharing", async () => {
   const day = await checkExample(
     JSON.parse(
-      readFileSync(
-        new URL("../../public/xsol-day.json", import.meta.url),
-        "utf8"
-      )
+      readFileSync(new URL("./data/xsol-day.json", import.meta.url), "utf8")
     ),
     "xsol"
   );
@@ -75,8 +69,8 @@ test("old xSOL swap quotes disappear when resizing, reopening or sharing", async
     ).split("?")[1];
     const market = { address: result.pool, ...day.snapshot.market };
     equal(
-      readSetup(query, market, result.end + 60_000)?.fields.overhead,
-      "0.05"
+      readSetup(query, market, result.end + 60_000)?.fields.capital,
+      capital
     );
   }
 });

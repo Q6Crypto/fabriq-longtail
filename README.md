@@ -2,19 +2,7 @@
 
 Would a Solana liquidity position have paid enough in fees to beat holding the same tokens? Test a range, compare pools and track a paper position without a wallet.
 
-[Try the three-step demo](https://longtail.fabriq.trade/demo) · [Explore both replays](https://longtail.fabriq.trade/example) · [Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
-
-**Thirty daily PUMP/SOL positions lost $280.20 in total.** Holding the same tokens lost $329.05. The LP finished $48.85 ahead across 30 separate $1,000 deposits. Each entry includes a $0.05 fixed cost. Swap costs are excluded.
-
-## One decision in three minutes
-
-[Open the interactive demo](https://longtail.fabriq.trade/demo). It runs from a verified capture without a wallet or API keys. The links below open the full analysis for each step.
-
-1. **Start with one day.** In the [Balanced replay](https://longtail.fabriq.trade/example), the position lost $10.90. Select **Difference** to see why it still beat holding by $7.15. Estimated fees covered impermanent loss and costs.
-2. **Try 30 earlier days.** Open [30 entries](https://longtail.fabriq.trade/example#daily). Each range uses only prices available before that day. LP beat holding 23 times, but just 13 positions made money.
-3. **Test the LP fee share.** [Change the share from 87% to 70%](https://longtail.fabriq.trade/example?share=70#daily). The total advantage narrows to $0.44. Holding price history, range and depth constant isolates how much the pool’s fee split matters.
-
-![PUMP and SOL LP value against holding, with editable costs and range choices](docs/example.png)
+[Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
 
 ## Try your own pool
 
@@ -22,11 +10,9 @@ Open [SOL/USDC on Orca](https://longtail.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtR
 
 ![A PUMP/SOL backtest with native bounds moving with SOL](docs/pool.png)
 
-Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit fixed costs, range profile or competing liquidity locally. Download the [hourly inputs](docs/methods.md#reconstruct-a-live-study) to check each range and fee calculation.
+Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit the range profile or competing liquidity locally. Download the [hourly inputs](docs/methods.md#reconstruct-a-live-study) to check each range and fee calculation.
 
-The daily study assumes a constant base fee. The saved studies sample liquidity roughly every seven hours. Conditions can change between samples. The [thin-pool example](https://longtail.fabriq.trade/example?pool=xsol&size=priced#daily) assumes Raydium pays 84% of swap fees to LPs. Across 30 separate $50 deposits, LP trailed holding by $5.74. Assuming LPs kept all fees would shrink that shortfall to $1.78.
-
-![Thirty separate $50 xSOL entries with sampled and fixed liquidity](docs/outcome.png)
+The daily study assumes a constant base fee. Liquidity samples can be more than seven hours apart. Conditions can change between samples. P&L includes LP fee income and excludes network charges, rent and swap costs.
 
 ## How CoinGecko API is used
 
@@ -34,7 +20,7 @@ The daily study assumes a constant base fee. The saved studies sample liquidity 
 
 ## How Solana is used
 
-Fabriq indexes swaps, fees, prices and slots. [Helius Historical Accounts](https://www.helius.dev/docs/rpc/historical-accounts) supplies pool state at up to 100 slots per replay. Longtail models tick liquidity, Meteora bins and full-range pools separately. For the saved Balanced day, Fabriq estimates $8.18 in fees. [Orca fee growth](docs/methods.md#coingecko-volume-and-on-chain-fee-evidence) implies $8.11 per $1,000 of existing liquidity. The estimates differ in dilution and timing.
+Fabriq indexes swaps, fees, prices and slots. [Helius Historical Accounts](https://www.helius.dev/docs/rpc/historical-accounts) supplies pool state at up to 100 slots per replay. Longtail models tick liquidity, Meteora bins and full-range pools separately. The [on-chain fee benchmarks](docs/methods.md#solana-account-reads-and-benchmarks) check estimates against historical account state.
 
 On [PUMP/SOL](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW), choose **Paper trading** and **Try a mainnet example** to read a Whirlpool position’s range. Portfolio saves simulated positions in this browser’s IndexedDB. No signature or transfer is required.
 
@@ -49,17 +35,17 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open [http://127.0.0.1:3036](http://127.0.0.1:3036) using that exact origin. Once Next.js is running you can explore [the frozen replay](http://127.0.0.1:3036/example) without access to an external API. To point the UI elsewhere, copy `.env.example` to `apps/longtail/.env.local` and change `NEXT_PUBLIC_LONGTAIL_API` before starting Next.js.
+Open [http://127.0.0.1:3036](http://127.0.0.1:3036) using that exact origin. To point the UI elsewhere, copy `.env.example` to `apps/longtail/.env.local` and change `NEXT_PUBLIC_LONGTAIL_API` before starting Next.js.
 
 ```sh
 bun run check-types
 bun run test
-bun run verify-replay apps/longtail/public/pump-day.json
+bun run verify-replay apps/longtail/lib/fixtures/data/pump-day.json
 ```
 
 **Run the backend offline.** Start `bun run dev:replay` and open the [replay index](http://127.0.0.1:3042/v1/example). Six verified captures cover Orca, Raydium and Meteora. Edit the deposit or range in a simulation URL to recalculate locally.
 
-**Bring your own window.** Download a replay from any supported live pool or use **JSON** on a saved venue card. Run `bun run dev:replay --files-only my-replay.json` to serve that capture alone. Omit `--files-only` to include the bundled examples. Files stay on your machine. The worker reads them at startup and verifies each checksum, token balance and result. The checksum cannot authenticate the source data.
+**Bring your own window.** Download a replay from any supported live pool. Run `bun run dev:replay --files-only my-replay.json` to serve that capture alone. Omit `--files-only` to include the bundled test captures. Files stay on your machine. The worker reads them at startup and verifies each checksum, token balance and result. The checksum cannot authenticate the source data.
 
 Run `bun run verify-ranges` to compare the two saved markets with CoinGecko history through the hosted candles endpoint. [Methods and verification](docs/methods.md) covers the inputs, limits and reconciliation steps.
 

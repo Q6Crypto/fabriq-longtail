@@ -9,8 +9,8 @@ import {
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
-import { checkExample, type Example } from "../app/example/day";
 import { dayVolume } from "./day-volume";
+import { checkExample, type Example } from "./fixtures/day";
 import { horizonBook } from "./horizon-books";
 import { rollingCoverage } from "./rolling-coverage";
 import { compareVolume, copyPlan, type RollingPlan } from "./rolling-plan";
@@ -34,7 +34,7 @@ function fitted(
 }
 
 async function scenario(example: Example, days: 7 | 30) {
-  const file = new URL(`../public/${example}-day.json`, import.meta.url);
+  const file = new URL(`./fixtures/data/${example}-day.json`, import.meta.url);
   const { original, snapshot } = await checkExample(
     JSON.parse(readFileSync(file, "utf8")),
     example

@@ -1,11 +1,11 @@
 import { deepEqual, equal } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkExample, defaults, recalculate } from "../app/example/day";
 import { dayBook } from "./day-book";
+import { checkExample, defaults, recalculate } from "./fixtures/day";
 import { depthCoverage, widthAtAnchor } from "./replay-coverage";
 
-const file = new URL("../public/pump-day.json", import.meta.url);
+const file = new URL("./fixtures/data/pump-day.json", import.meta.url);
 const example = checkExample(JSON.parse(readFileSync(file, "utf8")));
 
 test("coverage and requested versus effective widths use the same pre-entry anchor", async () => {

@@ -1,15 +1,15 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkExample } from "../app/example/day";
 import { depthSensitivity } from "./depth-sensitivity";
+import { checkExample } from "./fixtures/day";
 
 for (const example of ["pump", "xsol"] as const) {
   test(`${example} depth test preserves the opening position and exit marks while thinning observations`, async () => {
     const { original, snapshot } = await checkExample(
       JSON.parse(
         readFileSync(
-          new URL(`../public/${example}-day.json`, import.meta.url),
+          new URL(`./fixtures/data/${example}-day.json`, import.meta.url),
           "utf8"
         )
       ),

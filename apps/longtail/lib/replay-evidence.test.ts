@@ -151,13 +151,12 @@ test("risk budget reprices with fixed costs and variable friction and floors to 
   equal(stressSize({ ...spec, adverse: -0.25 }), undefined);
 });
 
-test("shared setups round trip the fixed fee, timestamps and range rules", () => {
+test("shared setups retain timestamps and range rules without archived costs", () => {
   const { result, data } = fixture();
   const fields = {
     low: "95",
     high: "105",
     capital: "1000",
-    overhead: "0.25",
     lookback: splitLookback(2),
   };
   const path = setupPath(result, fields);
@@ -168,13 +167,15 @@ test("shared setups round trip the fixed fee, timestamps and range rules", () =>
   ok(shared);
   const input = parseSimulation(data.market, shared.fields, shared.end);
   ok(typeof input !== "string");
-  equal(input.costUsd, 0.25);
+  deepEqual(input, {
+    pool,
+    capital: result.capital,
+    minutes: result.minutes,
+    range: result.range,
+    end: result.end,
+  });
   equal(readSetup(query, fixture(true).data.market, now), undefined);
   equal(readSetup(query, data.market, result.start), undefined);
-  equal(
-    readSetup(query.replace("fixed=0.25", "fixed=0.50"), data.market, now),
-    undefined
-  );
 });
 
 test("portable replay verifies all balances offline and omits unrelated live data", async () => {

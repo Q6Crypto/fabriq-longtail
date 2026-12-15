@@ -118,10 +118,7 @@ test("captured hourly factors span 30 nonoverlapping days and every profile", ()
 async function studyFor(name: Example) {
   const day = await checkExample(
     JSON.parse(
-      readFileSync(
-        new URL(`../../public/${name}-day.json`, import.meta.url),
-        "utf8"
-      )
+      readFileSync(new URL(`./data/${name}-day.json`, import.meta.url), "utf8")
     ),
     name
   );
@@ -207,10 +204,7 @@ test("thin-pool evidence preserves fee shortfalls and distinguishes absolute los
 test("xSOL opens at $50 and the original $1,000 stress link remains reproducible", async () => {
   const day = await checkExample(
     JSON.parse(
-      readFileSync(
-        new URL("../../public/xsol-day.json", import.meta.url),
-        "utf8"
-      )
+      readFileSync(new URL("./data/xsol-day.json", import.meta.url), "utf8")
     ),
     "xsol"
   );

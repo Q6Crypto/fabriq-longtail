@@ -28,10 +28,7 @@ async function replayInputs(
   mode?: "historical" | "capped" | { cap: "median" | number }
 ) {
   const raw = JSON.parse(
-    readFileSync(
-      new URL(`../../public/${example}-day.json`, import.meta.url),
-      "utf8"
-    )
+    readFileSync(new URL(`./data/${example}-day.json`, import.meta.url), "utf8")
   );
   const day = await checkExample(raw, example);
   const settings = initialSetup(example);

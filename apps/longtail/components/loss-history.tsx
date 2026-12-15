@@ -93,9 +93,9 @@ export function LossHistory({
           Each bar applies the drop from the opening price to the lowest price
           over {days === 1 ? "a traded day" : `${days} traded days`} to the same
           deposit. We order bars from smallest to largest loss. Orange bars
-          exceed {usdAmount(budget)}. We keep your quote-token shock fixed,
-          count costs once and assume no fees. Gains count as zero loss. These
-          scenarios cannot predict future odds.
+          exceed {usdAmount(budget)}. We keep your quote-token shock fixed and
+          assume no fees. Gains count as zero loss. These scenarios cannot
+          predict future odds.
         </p>
       </details>
     </div>

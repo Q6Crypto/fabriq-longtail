@@ -6,7 +6,6 @@ import "./rolling-size.css";
 
 export type RollingSizeControls = {
   budget: string;
-  fixedUsd: number;
   setBudget: (budget: string) => void;
   resize: (amount: string) => void;
   invalid?: boolean;
@@ -14,7 +13,6 @@ export type RollingSizeControls = {
 type Props = {
   report: RollingReport;
   capital: number;
-  costUsd: number;
   controls: RollingSizeControls;
 };
 
@@ -55,12 +53,12 @@ function SizeChoice({
   );
 }
 
-export function RollingSize({ report, capital, costUsd, controls }: Props) {
-  const { budget, fixedUsd } = controls;
+export function RollingSize({ report, capital, controls }: Props) {
+  const { budget } = controls;
   const risk = rollingBudget(report, {
     capital,
-    costUsd,
-    fixedUsd,
+    costUsd: 0,
+    fixedUsd: 0,
     budgetUsd: Number(budget),
   });
   return (
@@ -122,22 +120,18 @@ export function RollingSize({ report, capital, costUsd, controls }: Props) {
       {controls.invalid === true && (
         <div>Correct the setup before applying a size.</div>
       )}
-      {risk !== undefined && risk.budgetUsd <= fixedUsd && (
-        <div>The budget must exceed fixed costs of {usdAmount(fixedUsd)}.</div>
-      )}
       <details>
         <summary>How sizing works · No fee income assumed</summary>
         <p>
           For each {report.days}-day window, we measure the largest loss from
-          the deposit at entry or a daily close, including the fixed cost. We
-          sort the losses and use the first value at or above the 95th
-          percentile. “Over” counts those still above budget at the proposed
-          size.
+          the deposit at entry or a daily close. We sort the losses and use the
+          first value at or above the 95th percentile. “Over” counts those still
+          above budget at the proposed size.
         </p>
         <p>
-          Applying a size updates the deposit across the page. Fixed costs stay
-          constant. Changing volume affects the after-fee count only. Intraday
-          losses, future losses and actual trading costs can be higher.
+          Applying a size updates the deposit across the page. Changing volume
+          affects the after-fee count only. Intraday and future losses can be
+          higher.
         </p>
       </details>
     </section>
