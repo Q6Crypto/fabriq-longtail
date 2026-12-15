@@ -1,7 +1,8 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import { ArrowUp, Columns3, Shield, SlidersHorizontal } from "lucide-react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { type MouseEvent, useEffect, useLayoutEffect, useState } from "react";
 import type { Example } from "../app/example/day";
+import { type DailyEntries, replaySummary } from "../app/example/refit";
 import { holdingTone, tone } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import "./example-navigation.css";
@@ -65,6 +66,21 @@ export function useExampleNavigation(example: Example) {
   }, [example]);
   return section;
 }
+// Clicking the current hash emits no hashchange. Keep the selected tab
+// and its navigation visible even when returning from a manual scroll.
+function refocusComparison(event: MouseEvent<HTMLAnchorElement>) {
+  if (
+    window.location.hash === event.currentTarget.hash &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  ) {
+    event.preventDefault();
+    document.getElementById("compare")?.scrollIntoView();
+  }
+}
+
 export function CompareNav({
   section,
   example,
@@ -81,12 +97,7 @@ export function CompareNav({
             aria-current={id === section ? "location" : false}
             href={`#${id}`}
             key={id}
-            onClick={(event) => {
-              if (window.location.hash === `#${id}`) {
-                event.preventDefault();
-                focusAnchor(example, window.location.hash);
-              }
-            }}
+            onClick={refocusComparison}
           >
             {title}
           </a>
@@ -94,23 +105,42 @@ export function CompareNav({
     </nav>
   );
 }
-export function QuickNav({ result }: { result: SimulationResult }) {
-  const [pinned, setPinned] = useState(false);
+function useScrolledPast(selector: string, top: number) {
+  const [past, setPast] = useState(false);
   useEffect(() => {
-    const element = document.querySelector(".example-metrics");
+    const element = document.querySelector(selector);
     if (!element || typeof IntersectionObserver === "undefined") {
       return;
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        setPinned(entry.boundingClientRect.bottom < 60);
+        setPast(entry.boundingClientRect.bottom < top);
       },
-      { rootMargin: "-58px 0px 0px" }
+      { rootMargin: `-${top}px 0px 0px` }
     );
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
-  const delta = result.finalValue - result.holdValue;
+  }, [selector, top]);
+  return past;
+}
+
+export function QuickNav({
+  section,
+  result,
+  study,
+}: {
+  section: Section;
+  result: SimulationResult;
+  study?: DailyEntries;
+}) {
+  const pinned = useScrolledPast(".example-metrics", 58);
+  // The selected comparison stays mounted while the reader edits the 24h
+  // setup. Switch totals only when the comparison reaches the sticky bar.
+  const comparing = useScrolledPast(".example-workspace", 124);
+  const { label, net, delta, capital } = replaySummary(
+    result,
+    comparing ? study : undefined
+  );
   return (
     <nav aria-label="Replay shortcuts" className="example-jump">
       <a href="#results">
@@ -135,17 +165,18 @@ export function QuickNav({ result }: { result: SimulationResult }) {
       >
         <Shield aria-hidden size={14} /> Size
       </button>
-      <a href="#compare">
+      <a href={`#${section}`} onClick={refocusComparison}>
         <Columns3 aria-hidden size={14} /> Compare
       </a>
       {Boolean(pinned) && (
         <div className="jump-readout">
+          <strong>{label}</strong>
           <span>
-            Net P&amp;L <b className={tone(result.pnl)}>{money(result.pnl)}</b>
+            Net <b className={tone(net)}>{money(net)}</b>
           </span>
           <span>
             Vs. holding{" "}
-            <b className={holdingTone(delta, result.capital)}>{money(delta)}</b>
+            <b className={holdingTone(delta, capital)}>{money(delta)}</b>
           </span>
         </div>
       )}

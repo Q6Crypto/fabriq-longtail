@@ -9,7 +9,7 @@ import {
   minRate,
 } from "../demo/decision";
 import { checkExample, recalculate } from "./day";
-import { dailyEntries } from "./refit";
+import { dailyEntries, replaySummary } from "./refit";
 import { restoredScenario } from "./scenario";
 
 const capture = new URL("../../public/pump-day.json", import.meta.url);
@@ -62,4 +62,22 @@ test("demo slider, fee band and linked full scenario agree to sub-cent precision
     ok(Math.abs(again.stress.high - trial.high) < 1e-8);
     ok(Math.abs(again.settings.costUsd - trial.perEntry) < 1e-8);
   }
+});
+
+test("24 bps handoff distinguishes a one-day advantage from the 30-entry shortfall", async () => {
+  const day = await read();
+  const scenario = restoredScenario(day, "?bps=24");
+  const result = recalculate(day, scenario.settings)[scenario.profile];
+  const study = dailyEntries(day, result, scenario);
+  ok(study);
+  const replay = replaySummary(result);
+  const daily = replaySummary(result, study);
+  equal(replay.label, "24h replay");
+  equal(replay.delta.toFixed(2), "4.75");
+  equal(replay.net.toFixed(2), "-13.30");
+  equal(replay.capital, 1000);
+  equal(daily.label, "30 entries");
+  equal(daily.delta.toFixed(2), "-23.15");
+  equal(daily.net.toFixed(2), "-352.20");
+  equal(daily.capital, 30_000);
 });

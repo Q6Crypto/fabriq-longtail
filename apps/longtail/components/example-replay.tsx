@@ -535,6 +535,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   );
   const result = outcomes[profile];
   const study = dailyEntries(day, result, control.value);
+  const activeStudy = section === "daily" ? study : undefined;
   const retention = control.value.retention;
   const horizon = control.value.horizon ?? 1;
   const { volumeMode, keepRange, cap } = control.value;
@@ -614,7 +615,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           <ArrowUpRight aria-hidden size={16} />
         </Link>
       </div>
-      <QuickNav result={result} />
+      <QuickNav result={result} section={section} study={activeStudy} />
       <div className="example-workspace">
         <Readout
           benchmark={baseline[profile]}
@@ -656,8 +657,12 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         </div>
       </div>
       <CompareNav example={example} section={section} />
-      {section === "daily" && study && (
-        <DailyTest applyCost={applyCost} control={control} study={study} />
+      {activeStudy !== undefined && (
+        <DailyTest
+          applyCost={applyCost}
+          control={control}
+          study={activeStudy}
+        />
       )}
       {section === "venues" && (
         <SavedVenues

@@ -98,7 +98,7 @@
   .jump-readout {
     display: flex;
     justify-content: space-between;
-    row-gap: 3px;
+    gap: 3px 6px;
     flex-wrap: wrap;
     align-items: center;
     font-size: 12px;
@@ -106,6 +106,13 @@
     padding: 5px 6px 9px;
     color: #a8a8b9;
     width: 100%;
+  }
+  .jump-readout strong {
+    color: #e1e1ed;
+    font-weight: 590;
+  }
+  .jump-readout span {
+    white-space: nowrap;
   }
   .jump-readout b {
     color: #f5f5f7;
@@ -176,5 +183,6 @@
   }
   .jump-readout {
     font-size: 11px;
+    padding-inline: 2px;
   }
 }

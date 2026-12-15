@@ -119,3 +119,24 @@ export function dailyEntries(
 }
 
 export type DailyEntries = NonNullable<ReturnType<typeof dailyEntries>>;
+
+// The benchmark compares one deposit for the replay and the sum of
+// independent deposits for the daily study, including the near-tie threshold.
+export function replaySummary(result: SimulationResult, study?: DailyEntries) {
+  if (study) {
+    const { selected, settings } = study;
+    const count = selected.rows.length;
+    return {
+      label: `${count} entries`,
+      net: selected.totalPnl,
+      delta: selected.totalEdge,
+      capital: settings.capital * count,
+    };
+  }
+  return {
+    label: "24h replay",
+    net: result.pnl,
+    delta: result.finalValue - result.holdValue,
+    capital: result.capital,
+  };
+}

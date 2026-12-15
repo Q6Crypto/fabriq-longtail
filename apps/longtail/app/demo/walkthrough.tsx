@@ -52,9 +52,9 @@ function DayResult({ day, study }: { day: Day; study: DailyEntries }) {
           Holding lost {usdAmount(r.capital - r.holdValue)}.
         </h1>
         <p>
-          Providing liquidity left <strong>{usdAmount(edge)} more</strong> than
-          holding the same tokens. Fees covered both impermanent loss and
-          trading costs.
+          Providing liquidity left <strong>{usdAmount(edge)} more</strong> after
+          costs. Holding assumes you already own the same tokens and pay no swap
+          fees.
         </p>
       </div>
       <div className="walk-stage">
@@ -102,9 +102,11 @@ function MonthResult({ study }: { study: DailyEntries }) {
           <br />A near tie overall.
         </h1>
         <p>
-          Only <strong>{selected.profitable} positions made money</strong>. At{" "}
-          {study.costs.current} bps in swap costs per entry, larger losses on a
-          few days erased most of the gains against holding.
+          Only <strong>{selected.profitable} positions made money</strong>. Each
+          $1,000 entry assumes {study.costs.current} basis points (bps) in swap
+          costs, or{" "}
+          {usdAmount((settings.capital * study.costs.current) / 10_000)}, plus{" "}
+          {usdAmount(study.costs.fixed)} fixed.
         </p>
       </div>
       <div className="walk-stage">
@@ -251,7 +253,7 @@ function CostResult({
           {title}.
         </h1>
         <p>
-          Each basis point costs $0.10 per $1,000 entry.{" "}
+          One basis point (bp) is 0.01%, or $0.10 per $1,000 entry.{" "}
           {study.costs.estimate !== undefined && (
             <>
               The {study.costs.estimate.rate} bps estimate comes from the single
