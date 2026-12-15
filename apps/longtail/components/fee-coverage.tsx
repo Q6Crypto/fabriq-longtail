@@ -179,6 +179,14 @@ export function FeeCoverage({
         {horizon}d windows use CoinGecko prices and daily volume.{" "}
         {horizon > 1 && "Windows overlap. "}The headline stays on the 24h
         replay.
+        {r !== undefined && (
+          <>
+            {" "}
+            Timing uses a <b>{(100 * r.share).toFixed(2)}%</b> liquidity share,
+            weighted by time across the replay samples. The 30 entries tab
+            starts with opening depth.
+          </>
+        )}
       </p>
       {r ? (
         <>
@@ -227,12 +235,9 @@ export function FeeCoverage({
               Powered by CoinGecko API
             </a>{" "}
             · One range fits the saved entry and stays fixed across earlier
-            windows. Each pays one round trip. We use the replay’s average share
-            of active liquidity
-            {r.limited === undefined &&
-              ` (${(100 * r.share).toFixed(2)}% for ${selected})`}{" "}
-            and uniform volume between daily closes. Actual depth, intraday
-            swings and fees can differ. Both LP and holding can lose money.
+            windows. Each pays one round trip. We spread volume uniformly
+            between daily closes. Actual depth, intraday swings and fees can
+            differ. Both LP and holding can lose money.
           </p>
         </>
       ) : (

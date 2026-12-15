@@ -42,13 +42,21 @@ The [PUMP example](https://longtail.fabriq.trade/example#daily) sums 30 independ
 
 The [calculation](../apps/longtail/lib/refit-history.ts) produces [daily position factors](../apps/longtail/lib/refit-captures.ts) rounded to 13 significant digits. Run `bun run verify-ranges` to rebuild them from 744 paired hourly observations per pool. The **30 entries CSV** contains every daily input needed to recompute the displayed P&L from those factors. The ordinary replay JSON describes the separate headline position.
 
+### Competition and the hourly check
+
+The **30 entries** tab holds competing liquidity fixed at a multiple of the replay’s opening depth. For each entry, the deposit’s share is its native liquidity divided by the sum of its liquidity and the assumed competition. The break-even multiple solves for zero combined P&L relative to holding. The calculation reprices every day’s fees as the multiple changes. For Balanced PUMP at $1,000, the threshold is 0.791×. Individual days have different thresholds.
+
+**Timing** instead computes the deposit’s share at each sampled depth, weighting by minutes until the next sample. The same Balanced PUMP replay position takes 0.463% at opening depth and 0.5149% on a time-weighted basis. The 30 independently fitted positions each have their own liquidity share.
+
+The check under the daily chart uses the saved replay’s exact ticks and 24 hours. Balanced PUMP at 1× and 87% retention earns an estimated $7.09 from hourly candles. The five-minute model with sampled depth gives $8.10. Indexed minute fees give $8.18. The hourly and five-minute estimates differ in both candle size and liquidity sampling. This comparison does not establish which would have been more accurate on other days. Run `bun run verify-ranges` to reproduce each range’s hourly volume and overlap using CoinGecko pool and SOL/USDC data.
+
 ## Rolling windows
 
 [Timing](https://longtail.fabriq.trade/example#entry-windows) applies earlier CoinGecko price paths and pool volume to the selected deposit and native range. Choose one, seven or thirty days in the saved example. A live eligible SOL-quoted concentrated pool uses the backtest duration in whole days. Each window needs consecutive traded UTC closes on both pools, a prior close and pool volume. We require at least 20 complete windows. Longer windows overlap, so the counts cannot be read as independent odds.
 
 1. Start each window with the same entry balances. Compound each token’s daily USD returns, keeping the position open through every day. Revalue the ending inventory against holding and deduct one round trip.
 2. For each day, compute the fraction of the log-price segment between closes inside the snapped native range. Multiply it by that day’s eligible pool volume, the assumed fee rate, the LP cut and the position’s estimated share of active liquidity. Sum the dollar fees without compounding.
-3. Compare the result with half that fee income. Above 5% active share, also test competition at a hypothetical 5% share. The chart starts on the worst difference versus holding. Choose **Net P&L** to see the lowest absolute return. Each bar represents one window ending on the indicated date. Bar height uses a square-root scale.
+3. Compare the result with half that fee income. Above 5% active share, also test competition at a hypothetical 5% share. The chart starts on the worst difference versus holding. Choose **Net P&L** to see the lowest absolute return. Each bar represents one window ending on the indicated date. Both bar charts use a linear dollar scale.
 
 **Volume sensitivity.** By default we credit fees on the smaller of each day’s CoinGecko volume and the detailed replay’s daily average. Lower-volume days keep their own volume. Choose **Median day** for the exact median of days with matched token returns and pool turnover, or enter a USD ceiling. Each day earns fees on the smaller of its turnover and that ceiling, including in multi-day windows. **Full volume** uses daily turnover without that cap. All use the same liquidity samples. Edited links preserve the selected limit in `cap`, and downloads store it under `pairedRisk.input.plan.cap`. The verifier recomputes the median and both volume paths. This tests whether unusually high trading volume drives the result. The cap tests a hypothetical volume limit. Historical depth is unknown. Amber bars identify windows with estimated fees above the deposit.
 

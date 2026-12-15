@@ -37,9 +37,10 @@ function validHour(b: Candle) {
 export function hourlyHistory(
   pages: PoolCandles[],
   source: Source,
-  cutoff: number
+  cutoff: number,
+  days = 31
 ) {
-  const from = cutoff - 31 * day;
+  const from = cutoff - days * day;
   const seen = new Map<number, Candle>();
   for (const page of pages) {
     if (
@@ -67,8 +68,8 @@ export function hourlyHistory(
       seen.set(bar.time, bar);
     }
   }
-  if (seen.size !== 31 * 24) {
-    throw new Error("Expected 31 complete days of hourly observations");
+  if (seen.size !== days * 24) {
+    throw new Error(`Expected ${days} complete days of hourly observations`);
   }
   return [...seen.values()].sort((a, b) => a.time - b.time);
 }
@@ -90,12 +91,11 @@ export type RefitDay = readonly [
   ...factors: RefitFactors[],
 ];
 
-function factors(
+export function hourlyExposure(
   position: Position,
-  price: number,
   offset: number,
   { asset, sol }: { asset: Candle[]; sol: Candle[] }
-): RefitFactors {
+) {
   let eligibleVolume = 0;
   let active = 0;
   const end = offset + 23;
@@ -116,6 +116,20 @@ function factors(
     eligibleVolume += b.volume * fraction;
     active += fraction;
   }
+  return { eligibleVolume, active: active / 24 };
+}
+
+function factors(
+  position: Position,
+  price: number,
+  offset: number,
+  { asset, sol }: { asset: Candle[]; sol: Candle[] }
+): RefitFactors {
+  const { eligibleVolume, active } = hourlyExposure(position, offset, {
+    asset,
+    sol,
+  });
+  const end = offset + 23;
   const exitQuote = sol[end].close;
   const exit = asset[end].close / exitQuote;
   const hold = value(position.entry, exit) * exitQuote;
@@ -128,7 +142,7 @@ function factors(
     round(eligibleVolume),
     round(position.bounds.low / price),
     round(position.bounds.high / price),
-    round(active / 24),
+    round(active),
   ];
 }
 

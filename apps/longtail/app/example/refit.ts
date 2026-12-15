@@ -1,8 +1,12 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import { nearHold } from "../../lib/data";
+import { savedHourly } from "../../lib/hourly-check";
 import { refits } from "../../lib/refit-captures";
 import { refitRows } from "../../lib/refit-history";
-import { refitReport } from "../../lib/refit-math";
+import { breakEvenCompetition, refitReport } from "../../lib/refit-math";
+import { activeShare } from "../../lib/rolling-coverage";
+import { stressPosition } from "../../lib/stress-distribution";
+import { volumeResult } from "../../lib/volume-replay";
 import type { Day } from "./day";
 import { savedVolume } from "./fee-coverage";
 import { competitionLevels, type Scenario } from "./scenario";
@@ -36,7 +40,37 @@ export function dailyEntries(
     (row) =>
       row.edge > 0 && !nearHold(row.edge, settings.capital) && row.pnl < 0
   ).length;
+  const position = stressPosition(result, snapshot);
+  if (!position) {
+    return;
+  }
+  const replayShare = position.depth / (position.depth + baseline);
+  const sampleShare = activeShare(snapshot, position, result.minutes);
+  const hourly = savedHourly[example][profile];
+  const hourlyFees =
+    (hourly.eligibleVolume *
+      settings.feeBps *
+      settings.lpPercent *
+      replayShare) /
+    1_000_000;
+  const fiveMinute = volumeResult(result, snapshot, opportunity, {
+    retention: settings.lpPercent / 100,
+  });
+  const limit = breakEvenCompetition(inputs, {
+    ...settings,
+    competitor: baseline,
+  });
   return {
+    limit,
+    calibration: {
+      replayShare,
+      sampleShare,
+      hourlyFees,
+      active: hourly.active,
+      fiveMinute: fiveMinute?.fees,
+      minute: result.fees,
+      minuteActive: result.inRange,
+    },
     cases,
     selected,
     baseline,

@@ -1,6 +1,6 @@
 import { deepStrictEqual, equal, ok, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { type RefitRow, refitReport } from "./refit-math";
+import { breakEvenCompetition, type RefitRow, refitReport } from "./refit-math";
 
 const settings = {
   capital: 1000,
@@ -207,4 +207,29 @@ test("invalid numbers, duplicated dates and inconsistent activity never become r
   ]) {
     throws(() => refitReport([position(1, fields)], settings));
   }
+});
+
+test("the break-even depth reprices each entry, independent of win counts", () => {
+  const rows = [
+    position(1),
+    position(2, { depth: 7, eligibleVolume: 24_000 }),
+    position(3, { depth: 1, eligibleVolume: 225_000 }),
+  ];
+  const factor = breakEvenCompetition(rows, settings);
+  ok(typeof factor === "number");
+  const at = (m: number) =>
+    refitReport(rows, { ...settings, competitor: settings.competitor * m })
+      .totalEdge;
+  ok(Math.abs(at(factor)) < 1e-9);
+  ok(at(factor * 0.999) > 0 && at(factor * 1.001) < 0);
+  equal(breakEvenCompetition(rows, { ...settings, lpPercent: 0 }), undefined);
+  equal(
+    breakEvenCompetition([position(1, { principal: 1, hold: 1 })], {
+      ...settings,
+      costUsd: 0,
+    }),
+    "unlimited"
+  );
+  const exact = breakEvenCompetition([position(1)], settings);
+  ok(typeof exact === "number" && Math.abs(exact - 1) < 1e-12);
 });

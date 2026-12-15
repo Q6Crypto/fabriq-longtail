@@ -18,6 +18,7 @@ import {
 } from "../lib/day-book";
 import { dayVolume } from "../lib/day-volume";
 import { horizonBook, horizonDigest } from "../lib/horizon-books";
+import { hourlyCheck, savedHourly } from "../lib/hourly-check";
 import { pairedMoves, SOL_MARKET } from "../lib/paired-history";
 import { profileOutcomes } from "../lib/range-outcomes";
 import {
@@ -69,8 +70,9 @@ async function candles(
   return page;
 }
 
-async function hours(pool: Pick<Market, "address" | "base">, entry: number) {
-  const until = recommendationCutoff(entry, "1d");
+// Two 400-hour pages cover both 31 complete UTC days prior to the
+// example and the following replay day, even with an intraday start.
+async function hours(pool: Pick<Market, "address" | "base">, until: number) {
   const first = await candles(pool, "1h", until);
   const oldest = Math.min(...first.bars.map((b) => b.time));
   strictEqual(oldest < until, true);
@@ -252,8 +254,20 @@ async function verifyDay(capture: Capture) {
   const risk = file.payload.pairedRisk;
   const example = name === "PUMP" ? "pump" : "xsol";
   await verifyHorizons(pool, example, original.start);
-  const assetPages = await hours(pool, original.start);
-  const solPages = await hours(SOL_MARKET, original.start);
+  const assetPages = await hours(pool, original.end);
+  const solPages = await hours(SOL_MARKET, original.end);
+  deepStrictEqual(
+    hourlyCheck(snapshot, profileOutcomes(snapshot, book, original), {
+      assetPages,
+      solPages,
+      pool,
+    }),
+    savedHourly[example],
+    "Replay-day hourly volume or active fraction changed"
+  );
+  console.log(
+    `${name}/SOL · Verified hourly overlap and eligible volume on the replay day.`
+  );
   const derived = fitHistory({
     assetPages,
     solPages,

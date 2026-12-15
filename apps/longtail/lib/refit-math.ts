@@ -198,3 +198,52 @@ export function refitReport(
       .length,
   };
 }
+
+// Hold each position's native liquidity and each day's eligible volume
+// fixed. Every fee share decreases with competition. Solve for zero
+// *total* edge rather than interpolating win counts or the median.
+export function breakEvenCompetition(
+  rows: readonly RefitRow[],
+  settings: RefitSettings
+) {
+  checkSettings(settings);
+  const { capital, costUsd, feeBps, lpPercent, competitor } = settings;
+  if (!(competitor > 0 && rows.length)) {
+    return;
+  }
+  const required = rows.reduce(
+    (sum, r) => sum + (r.hold * capital - r.principal * capital + costUsd),
+    0
+  );
+  if (required <= 0) {
+    return "unlimited" as const;
+  }
+  const terms = rows.map((r) => ({
+    depth: (r.depth * capital) / competitor,
+    revenue: (r.eligibleVolume * feeBps * lpPercent) / 1_000_000,
+  }));
+  const fees = (m: number) =>
+    terms.reduce((sum, t) => sum + (t.revenue * t.depth) / (t.depth + m), 0);
+  const maximum = terms.reduce((sum, t) => sum + t.revenue, 0);
+  if (
+    Math.abs(maximum - required) <=
+    8 * Number.EPSILON * Math.max(maximum, required)
+  ) {
+    return 0;
+  }
+  if (maximum < required) {
+    return;
+  }
+  // For m>0, sum(revenue*depth/m) bounds total fees from above.
+  let high = terms.reduce((sum, t) => sum + t.revenue * t.depth, 0) / required;
+  let low = 0;
+  for (let step = 0; step < 64; step++) {
+    const mid = (low + high) / 2;
+    if (fees(mid) >= required) {
+      low = mid;
+    } else {
+      high = mid;
+    }
+  }
+  return low;
+}

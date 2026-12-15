@@ -34,7 +34,7 @@ import {
 } from "../app/example/fee-coverage";
 import { type DailyEntries, dailyEntries } from "../app/example/refit";
 import {
-  freshScenario,
+  launchScenario,
   restoredScenario,
   type Scenario,
   type ScenarioControl,
@@ -373,7 +373,7 @@ function Controls({
             Fees use hourly totals. A larger deposit can earn less per dollar.
           </span>
           <div>
-            {["100", "1000", "2500"].map((capital) => (
+            {["50", "100", "1000", "2500"].map((capital) => (
               <button
                 aria-pressed={draft.capital === capital}
                 key={capital}
@@ -579,8 +579,9 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
     }
   }
   function reset() {
-    setDraft(defaults);
-    set(freshScenario(example));
+    const start = launchScenario(day);
+    setDraft(start.settings);
+    set(start);
     restart((key) => key + 1);
   }
   const { Aggressive: tight, Balanced: middle } = outcomes;
@@ -803,7 +804,8 @@ export function ExampleReplay() {
     if (example === active) {
       return;
     }
-    const path = example === "xsol" ? "/example?pool=xsol" : "/example";
+    const path =
+      example === "xsol" ? "/example?pool=xsol&size=priced" : "/example";
     window.history.pushState(null, "", path);
     select(example);
   }

@@ -8,7 +8,12 @@ import { refits } from "../../lib/refit-captures";
 import { fitHistory, refitRows } from "../../lib/refit-history";
 import { checkExample, type Example, examples } from "./day";
 import { dailyEntries, entryCsv } from "./refit";
-import { freshScenario } from "./scenario";
+import {
+  freshScenario,
+  launchScenario,
+  restoredScenario,
+  scenarioSearch,
+} from "./scenario";
 
 const hour = intervalMs["1h"];
 const entry = Date.UTC(2026, 11, 1);
@@ -126,6 +131,12 @@ async function studyFor(name: Example) {
 test("independent PUMP hourly benchmark flips at double liquidity", async () => {
   const s = await studyFor("pump");
   equal(s.losses, 10);
+  ok(typeof s.limit === "number" && Math.abs(s.limit - 0.791_307_373_3) < 1e-8);
+  equal(s.calibration.replayShare.toFixed(6), "0.004630");
+  equal(s.calibration.sampleShare?.toFixed(6), "0.005149");
+  equal(s.calibration.hourlyFees.toFixed(2), "7.09");
+  equal(s.calibration.fiveMinute?.toFixed(2), "8.10");
+  equal(s.calibration.minute.toFixed(2), "8.18");
   equal(s.selected.totalEdge.toFixed(2), "-51.37");
   equal(s.selected.totalPnl.toFixed(2), "-380.42");
   equal(s.selected.totalHold.toFixed(2), "-329.05");
@@ -185,4 +196,27 @@ test("thin-pool evidence preserves fee shortfalls and distinguishes absolute los
   ok(Math.abs(s.selected.totalPnl - pnl) < 1e-8);
   ok(Math.abs(s.selected.totalHold - holding) < 1e-8);
   ok(Math.abs(s.selected.totalEdge - (pnl - holding)) < 1e-8);
+});
+test("xSOL opens at a costed size and the original $1,000 stress link remains reproducible", async () => {
+  const day = await checkExample(
+    JSON.parse(
+      readFileSync(
+        new URL("../../public/xsol-day.json", import.meta.url),
+        "utf8"
+      )
+    ),
+    "xsol"
+  );
+  const fresh = launchScenario(day);
+  equal(fresh.settings.capital, "50");
+  equal(fresh.settings.swapBps, "50.59");
+  equal(fresh.settings.swapOrigin?.capital, 50);
+  deepStrictEqual(restoredScenario(day, "?pool=xsol&size=priced"), fresh);
+  const link = scenarioSearch("xsol", fresh);
+  deepStrictEqual(restoredScenario(day, link).settings, fresh.settings);
+  equal(restoredScenario(day, "?pool=xsol").settings.capital, "1000");
+  equal(
+    restoredScenario(day, "?pool=xsol&capital=45&size=priced").settings.capital,
+    "45"
+  );
 });

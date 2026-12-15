@@ -1,7 +1,7 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { feeRate, usdAmount } from "../lib/data";
-import { quoteCost } from "../lib/quote-cost";
+import { appliedRate, budgetRate, quoteCost } from "../lib/quote-cost";
 import type { FormValues } from "../lib/simulation";
 import "./swap-check.css";
 
@@ -34,11 +34,6 @@ function outdated(origin: SwapFields["swapOrigin"], result: SimulationResult) {
   ) {
     return origin;
   }
-}
-function budgetRate(swapUsd: number | undefined, capital: number) {
-  return swapUsd === undefined
-    ? undefined
-    : Math.ceil((swapUsd / capital) * 1_000_000) / 100;
 }
 export function SwapCheck({
   quote,
@@ -105,18 +100,7 @@ export function SwapCheck({
               current === rate ||
               fixed + (result.capital * rate) / 10_000 > result.capital
             }
-            onClick={() =>
-              edit({
-                swapBps: String(rate),
-                swapOrigin: {
-                  capital: result.capital,
-                  low: result.range?.low,
-                  high: result.range?.high,
-                  start: result.start,
-                  end: result.end,
-                },
-              })
-            }
+            onClick={() => edit(appliedRate(result, rate))}
             type="button"
           >
             {current === rate ? "Using" : "Use"} {rate} bps

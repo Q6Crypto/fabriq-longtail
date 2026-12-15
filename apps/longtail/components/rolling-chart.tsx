@@ -33,9 +33,9 @@ export function RollingChart<T extends RollingReport["rows"][number]>({
   const max = Math.max(0, ...rows.map((r) => r[field]));
   const worst = net ? windowInsight(rows).worstNet : worstEdge;
   const min = Math.min(0, worst);
-  // High-volume days can dwarf the rest. Keep the sign and label both limits.
-  const scale = 100 / (Math.sqrt(max) + Math.sqrt(-min) || 1);
-  const zero = scale * Math.sqrt(max);
+  // A dollar of loss occupies the same height as a dollar of gain.
+  const scale = 100 / (max - min || 1);
+  const zero = scale * max;
   const step = 1000 / total;
   const index =
     cursor === undefined
@@ -103,12 +103,12 @@ export function RollingChart<T extends RollingReport["rows"][number]>({
             {rows.map((row, i) => (
               <rect
                 fill={barColor(row[field], row.fees > capital)}
-                height={Math.sqrt(Math.abs(row[field])) * scale}
+                height={Math.abs(row[field]) * scale}
                 key={row.day}
                 opacity={i === index ? 1 : 0.72}
                 width={step * 0.84}
                 x={i * step + step * 0.08}
-                y={zero - Math.sqrt(Math.max(0, row[field])) * scale}
+                y={zero - Math.max(0, row[field]) * scale}
               />
             ))}
             <path
@@ -165,7 +165,7 @@ export function RollingChart<T extends RollingReport["rows"][number]>({
       </div>
       <div className="rolling-dates">
         <span>{label(rows[0].day)}</span>
-        <span>{days}d · UTC · √ scale</span>
+        <span>{days}d · UTC · linear scale</span>
         <span>{label(rows[total - 1].day)}</span>
       </div>
       {detail?.(current)}

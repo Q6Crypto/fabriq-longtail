@@ -5,7 +5,13 @@ import {
   type PricedDay,
 } from "../app/example/refit";
 import type { ScenarioControl } from "../app/example/scenario";
-import { holdingTone, nearHold, tone, usdAmount } from "../lib/data";
+import {
+  holdingTone,
+  nearHold,
+  rangePercent,
+  tone,
+  usdAmount,
+} from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import { profiles } from "../lib/range-recommendations";
 import { RollingChart } from "./rolling-chart";
@@ -140,6 +146,59 @@ function EntrySummary({ study }: { study: DailyEntries }) {
   );
 }
 
+function DepthLimit({ study }: { study: DailyEntries }) {
+  const { limit } = study;
+  if (limit === "unlimited") {
+    return <b>Fees aren’t needed to match holding.</b>;
+  }
+  if (limit === undefined) {
+    return <b>Even all eligible fees fall short overall.</b>;
+  }
+  return (
+    <b>
+      Break-even across 30 entries ≈ {Number(limit.toPrecision(3))}× opening
+      depth.
+    </b>
+  );
+}
+
+function HourlyCheck({ study }: { study: DailyEntries }) {
+  const { calibration: c } = study;
+  return (
+    <details className="refit-calibration">
+      <summary>
+        Check the replay day · Hourly fees <b>{usdAmount(c.hourlyFees)}</b> at
+        1× · Indexed <b>{usdAmount(c.minute)}</b>
+      </summary>
+      <p>
+        The same {study.profile} range on the saved 24h replay was active{" "}
+        {rangePercent(c.active)} using hourly candles and{" "}
+        {rangePercent(c.minuteActive)} using minute data. At the opening depth
+        it held {percent(c.replayShare)} of active liquidity.
+        {c.sampleShare !== undefined && (
+          <>
+            {" "}
+            The one-day Timing model instead weights the share by time across
+            samples, giving {percent(c.sampleShare)}.
+          </>
+        )}
+      </p>
+      <p>
+        CoinGecko hourly volume uses the opening depth here.
+        {c.fiveMinute !== undefined && (
+          <>
+            {" "}
+            With five-minute candles and changing depth, estimated fees are{" "}
+            {usdAmount(c.fiveMinute)}.
+          </>
+        )}{" "}
+        Both use {study.settings.lpPercent}% LP retention. The minute replay
+        uses Fabriq’s indexed fees. This checks a single day. The 30 earlier
+        days each use a fresh range.
+      </p>
+    </details>
+  );
+}
 function EntryMethod({ study }: { study: DailyEntries }) {
   const { slot, settings, example, profile, baseline } = study;
   return (
@@ -238,8 +297,8 @@ export function DailyTest({
         <div>
           <h3>Competing liquidity</h3>
           <p>
-            1× uses the replay’s opening depth for every hour. Actual
-            competition on these days is unknown.
+            <DepthLimit study={study} /> 1× uses the replay’s opening liquidity.
+            Historical competition is unknown.
           </p>
         </div>
         <label>
@@ -287,6 +346,7 @@ export function DailyTest({
         detail={(row) => <FeeThreshold baseline={baseline} row={row} />}
         report={report}
       />
+      <HourlyCheck study={study} />
       <EntryMethod study={study} />
     </section>
   );

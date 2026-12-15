@@ -167,3 +167,21 @@ export function quoteCost(
     return { ...limits, swapUsd, impactUsd: entry.impact + exit.impact };
   }
 }
+
+export function budgetRate(swapUsd: number | undefined, capital: number) {
+  return swapUsd === undefined
+    ? undefined
+    : Math.ceil((swapUsd / capital) * 1_000_000) / 100;
+}
+export function appliedRate(result: SimulationResult, rate: number) {
+  return {
+    swapBps: String(rate),
+    swapOrigin: {
+      capital: result.capital,
+      low: result.range?.low,
+      high: result.range?.high,
+      start: result.start,
+      end: result.end,
+    },
+  };
+}

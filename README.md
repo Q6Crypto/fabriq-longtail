@@ -2,7 +2,7 @@
 
 Would LP fees have paid for the risk? Test a Solana pool, compare the same deposit across venues and track a paper position without a wallet.
 
-**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** [Repeat the decision on 30 earlier days](https://longtail.fabriq.trade/example#daily) with fresh ranges and hourly CoinGecko prices and volume. Using the replay’s opening liquidity, 18 of 30 entries beat holding. **The full set finished $51.37 behind holding.** The median advantage was +$1.29 per entry, but larger losses pulled the average down to −$1.71. [Double the competing liquidity](https://longtail.fabriq.trade/example?depth=2#daily) and 11 entries beat holding. Historical competition is unknown.
+**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** [Repeat the decision over 30 earlier days](https://longtail.fabriq.trade/example#daily) with hourly CoinGecko data. At the replay’s opening liquidity, LP won 18 times but finished **$51.37 behind holding** overall. Actual competition on those days is unknown.
 
 [Try the interactive example](https://longtail.fabriq.trade/example) · [Open Discovery](https://longtail.fabriq.trade) · [Load this setup with fresh data](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW?minutes=1440&capital=1000&end=1797278400000&costUsd=1.65&low=0.00236513954&high=0.00249736032&fixed=0.05&bps=16)
 
@@ -47,14 +47,21 @@ For an optional online check, run `bun run verify-ranges`. It checks the two pri
 
 [Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) supplies the price chart, three pre-entry ranges, downside sizing and a second estimate of fees and closing value. [Top pools](https://docs.coingecko.com/reference/top-pools-contract-address) ranks pools matched to Solana addresses and both token mints.
 
-- **[What if you opened a fresh position every day?](https://longtail.fabriq.trade/example#daily)** Each day fits a range using only the previous 24 hours. For Balanced PUMP on 4 December, the LP beat holding by $11.19 but lost $146.34. Select a bar to see the fee share needed to match holding. Download **30 entries CSV** for the full calculation. [Method and assumptions](docs/methods.md#thirty-separate-entries).
+- **[What if you opened a fresh position every day?](https://longtail.fabriq.trade/example#daily)** Each day fits a range using only the previous 24 hours. For Balanced PUMP on 4 December, the LP beat holding by $11.19 but lost $146.34. Select a bar to see the fee share needed to match holding. **Check the replay day** compares hourly fees at opening liquidity with the five-minute estimate and indexed fees. Download **30 entries CSV** for the full calculation. [Method and assumptions](docs/methods.md#thirty-separate-entries).
 - **[Check the daily model](https://longtail.fabriq.trade/example?range=Aggressive#entry-windows)** against the 24-hour replay. Both endpoint prices fall inside Aggressive’s range. Daily closes imply $22.45 in fees. Five-minute CoinGecko data gives $6.24, close to Fabriq’s $6.10. The missed crossings change which range looks best.
+
+<details>
+<summary>More examples with volume limits, loss budgets and venue comparisons</summary>
+
+- **[How much competition erases the advantage?](https://longtail.fabriq.trade/example#daily)** For 30 independent $1,000 Balanced entries, the median advantage is +$1.29, but larger losses pull the average down to −$1.71. Break-even is about 0.79× opening liquidity. [Double the competing liquidity](https://longtail.fabriq.trade/example?depth=2#daily) and 11 entries beat holding.
 - **[Does higher volume change the answer?](https://longtail.fabriq.trade/example#entry-windows)** For Balanced PUMP, limiting each day’s fee-bearing volume to the replay’s $1.36M gives a median of −$1.78 versus holding across 180 prior moves. [Set $2.2M](https://longtail.fabriq.trade/example?cap=2200000#entry-windows) and the median becomes a near tie at +$0.04. [Median day](https://longtail.fabriq.trade/example?cap=median#entry-windows) gives +$0.43. If the gap between the five-minute and daily fee estimates repeated, that median would fall to −$0.81. **Full volume** gives +$4.73 before this stress test.
 - **[Try 30 days on xSOL](https://longtail.fabriq.trade/example?pool=xsol&horizon=30#entry-windows)**. With a 30-day range fit and the daily cap, just 5 of 58 windows made money. Of the 16 that matched or beat holding, 11 still lost money. Select **Full volume** to see where fees exceed the deposit. Overlapping windows and unknown competing liquidity make these estimates particularly uncertain.
 - **[Size for the full 30 days](https://longtail.fabriq.trade/example?pool=xsol&capital=127.49&horizon=30#entry-windows)**. At $127.49, 50 of 58 xSOL windows exceeded $25 at a daily close before LP fees. Apply the $33.06 deposit based on the 95th percentile and two windows still exceed the budget. At $31.60 none of these windows did. Losses between closes or in future markets can be larger.
 - **[Size by loss budget](https://longtail.fabriq.trade/example?drop=tail#budget)** tests the same opening inventory against earlier daily lows. With Balanced PUMP and SOL unchanged, 112 of 180 moves exceeded $25. Sizing for the 95th percentile reduces the deposit to $212.82 and leaves 9 moves over budget.
 - **[Move both tokens together](https://longtail.fabriq.trade/example?paired=tail#budget)** applies PUMP and SOL returns from matching UTC closes. Here 62 of 180 moves exceeded $25. Closing prices miss intraday extremes. Both tests assume zero LP fees and include costs.
 - **[Compare venues](https://longtail.fabriq.trade/example?range=Aggressive&bps=37#venues)** using the same range and costs. Try **CoinGecko** under **Exit prices**. Changing only the PUMP mark moves Orca from +$0.06 to −$0.23 versus holding. The −$0.09 check above also replaces fees. Copy the address bar to reproduce edits.
+
+</details>
 
 ![CoinGecko pool ranking alongside same-window results across Orca, Meteora and Raydium](docs/pools.png)
 
@@ -76,11 +83,18 @@ Open a [real Orca example](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2
 
 ## What happens in a thin pool?
 
-[Raydium xSOL/SOL](https://longtail.fabriq.trade/example?pool=xsol) stayed active all day and trailed holding by $9.77 **assuming 25 bps of swap costs and $0.05 fixed**. At $1,000, price impact is unknown beyond the next possible change in liquidity. [Try $50](https://longtail.fabriq.trade/example?pool=xsol&capital=50) to see a bounded estimate of 50.59 bps, including $0.09 of price impact. Neither is an execution quote.
+Selecting xSOL in the demo opens a [$50 position](https://longtail.fabriq.trade/example?pool=xsol&size=priced). At that size, both swaps stay within the sampled ticks and the replay applies the estimated 50.59 bps.
+
+The original [$1,000 xSOL stress test](https://longtail.fabriq.trade/example?pool=xsol) stayed active all day and trailed holding by $9.77 **assuming 25 bps of swap costs and $0.05 fixed**. At $1,000, price impact is unknown beyond the next possible change in liquidity. The $50 calculation includes $0.09 of price impact. These are model estimates.
+
+<details>
+<summary>Stress the $1,000 position with different fee splits and competition</summary>
 
 **[Do the wins outweigh the losses?](https://longtail.fabriq.trade/example?pool=xsol#daily)** The $1,000 xSOL entries had a median advantage of $0.34 at 1× depth, yet lost $287.38 in total against holding. The model credits all gross fees to LPs and the position’s share peaks at 47.75%. [Set the LP share of fees to 90%](https://longtail.fabriq.trade/example?pool=xsol&share=90#daily) and the median falls to −$0.45.
 
 **[How much does competition matter?](https://longtail.fabriq.trade/example?pool=xsol#entry-windows)** With capped volume and the replay’s 26.6% share of active liquidity, 55 of 87 one-day scenarios match or beat holding. At a hypothetical 5% share that falls to 5. [Full volume](https://longtail.fabriq.trade/example?pool=xsol&volume=historical#entry-windows) gives 61 and 17 respectively. The chart starts on the worst window. Drag or use the arrow keys to inspect the others.
+
+</details>
 
 ![Raydium xSOL rolling scenarios comparing capped and full daily volume on a 30-day range](docs/outcome.png)
 

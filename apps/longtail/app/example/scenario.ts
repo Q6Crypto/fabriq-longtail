@@ -1,3 +1,4 @@
+import { appliedRate, budgetRate, quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
 import {
   type DailyCap,
@@ -10,9 +11,11 @@ import {
   type Day,
   type Example,
   type ExitMode,
+  examples,
   initialSetup,
   priceOptions,
   readOrder,
+  recalculate,
   type Settings,
 } from "./day";
 
@@ -46,6 +49,23 @@ export function freshScenario(example: Example): Scenario {
     choice: "intraday",
   };
 }
+// Keep old links and the saved $1,000 capture reproducible. Opening
+// xSOL from the market switch starts within both known tick intervals.
+export function launchScenario(day: Day) {
+  const scenario = freshScenario(day.example);
+  if (day.example === "xsol") {
+    const settings = { ...scenario.settings, capital: "50" };
+    const result = recalculate(day, settings).Balanced;
+    const cost = quoteCost(result, day.snapshot, Number(examples.xsol.bps));
+    const rate = budgetRate(cost?.swapUsd, result.capital);
+    scenario.settings =
+      rate === undefined
+        ? settings
+        : { ...settings, ...appliedRate(result, rate) };
+  }
+  return scenario;
+}
+
 function amount(params: URLSearchParams, key: string, fallback: string) {
   const raw = params.get(key);
   if (raw === null) {
@@ -98,6 +118,18 @@ function scenarioDays(horizon: number) {
 }
 export function restoredScenario(day: Day, search: string): Scenario {
   const params = new URLSearchParams(search);
+  if (
+    day.example === "xsol" &&
+    params.get("size") === "priced" &&
+    params.size === 2 &&
+    params.get("pool") === "xsol"
+  ) {
+    return launchScenario(day);
+  }
+  return restoreInputs(day, params);
+}
+
+function restoreInputs(day: Day, params: URLSearchParams): Scenario {
   const initial = freshScenario(day.example);
   const settings: Settings = {
     capital: amount(params, "capital", initial.settings.capital),

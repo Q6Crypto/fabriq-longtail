@@ -66,7 +66,7 @@ export function RollingAssumptions({
         <div>
           <h3>
             {flips
-              ? "Volume changes who comes out ahead."
+              ? "The median changes sign with volume."
               : "How much does volume matter?"}
           </h3>
           <span>Median vs. holding · {profile}</span>

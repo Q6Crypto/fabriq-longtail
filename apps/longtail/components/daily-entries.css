@@ -171,6 +171,22 @@
 .refit-method a:hover {
   text-decoration: underline;
 }
+.refit-calibration {
+  font-size: 12px;
+}
+.refit-calibration p {
+  max-width: 90ch;
+  margin: 5px 0;
+}
+.refit-calibration summary {
+  cursor: pointer;
+  min-height: 40px;
+  align-content: center;
+  color: #bec9df;
+}
+.refit-calibration + .refit-method {
+  margin-top: -14px;
+}
 .refit-method {
   align-items: flex-start;
   font-size: 12px;

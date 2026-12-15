@@ -104,7 +104,10 @@ export function DailyCapInput({
         {historical
           ? "Full volume uses every day’s turnover. Edit the cap to limit it."
           : `The cap limits fees on ${summary.clippedDays} of ${summary.volumeDays} days.`}{" "}
-        Both estimates assume the same competing liquidity.
+        {!historical &&
+          cap === undefined &&
+          " The replay average is an assumption."}{" "}
+        Both use the same competing liquidity.
       </p>
     </div>
   );

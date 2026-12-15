@@ -32,7 +32,7 @@ type WindowResult = {
 
 // Assume each minute of the sampled replay is equally representative of
 // competition while active. The final snapshot has no time weight.
-function activeShare(
+export function activeShare(
   snapshot: ReplaySnapshot,
   position: Position,
   minutes: number
