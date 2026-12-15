@@ -56,7 +56,6 @@ import {
   PaperSummary,
 } from "./paper-controls";
 import { PoolComparison } from "./pool-comparison";
-import { PoolDailyStudy } from "./pool-daily-study";
 import { PaperPositions } from "./portfolio";
 import { RangePresets } from "./range-presets";
 import { ReplayResults, ReplaySummary } from "./replay-results";
@@ -767,13 +766,6 @@ export function Simulator(props: Props) {
           showLast={paper}
         />
       )}
-      <PoolDailyStudy
-        end={timing.end}
-        fields={form.fields}
-        hidden={expanded || paper}
-        market={data.market}
-        profile={form.presets.profile}
-      />
       {session !== undefined && (
         <ReplayResults
           book={paper || running ? undefined : form.presets.book}

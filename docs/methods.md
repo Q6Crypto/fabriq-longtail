@@ -16,20 +16,6 @@ The loss budget estimates the largest deposit that fits a chosen loss under the 
 
 Rolling scenarios reuse estimated competition and range assumptions. Turnover caps, LP retention and time in range affect the fees. Daily endpoints can miss crossings and overstate time in a narrow band. Compare those scenarios with a detailed replay before interpreting the result.
 
-## Thirty separate entries
-
-Eligible tick pools support a study of 30 independent 24-hour positions. Each day starts at midnight UTC with a fresh deposit, using the preceding day to fit a range. Returns do not compound. A position can finish ahead of holding while still losing money. The aggregate difference measures the sum of outcomes across these separate deposits.
-
-### Reconstruct a live study
-
-**Hourly inputs CSV** is available after a live study. Each of the 720 test hours is paired with its training hour one day earlier. The file records inputs derived from CoinGecko prices and volume, Fabriq quotes, and sampled on-chain depth. It omits API credentials and unrelated market fields. Recalculating the results checks the math. The file cannot authenticate the provider observations.
-
-For SOL quotes, CoinGecko SOL/USDC supplies the 721 boundary prices. For other quotes, the worker tracks each Fabriq observation’s source and age since the last completed minute with a usable price. The opening mark can predate the 30 days. A quote is rejected at 60 minutes of age, including at entry or close. A reused boundary can also come from reserves. The separate minute totals count reserve updates and carried minutes once each, excluding the opening mark. Unchanged prices alone do not indicate a carry.
-
-1. Group rows by entry date. Sort the nonblank training log distances, each measured as the larger excursion from the entry USD anchor in either direction. For each of 40%, 70% and 90%, take the value at rank `ceil(fraction × count)`, starting at one. Divide by `tick_spacing × ln(1.0001)` and round up. The tight range uses at least one step. Each wider range adds at least one step over the previous one.
-2. Multiply the USD anchor by `exp(±steps × tick_spacing × ln(1.0001))`. Apply [price precision](../apps/longtail/lib/simulation.ts), divide by the opening quote USD value and [snap outward to native ticks](../packages/longtail-contracts/src/position.ts) using the pool orientation and token decimals. Use the closing USD prices to value exit inventory and the original token mix.
-3. Intersect each hour’s native low and high with the snapped band in log space. Multiply gross pool fees by that fraction, the LP retention fraction and the position share. Share is position liquidity divided by position liquidity plus active liquidity times the depth multiplier. Sum by day. Hourly sums can differ by a rounding residue from interval totals, which use 13 significant digits.
-
 ## Solana account reads and benchmarks
 
 Fabriq supplies the indexed swaps, pool fees, token prices and slot history. Live swaps update the chart while indexed minutes settle. The worker calls [Helius Historical Accounts](https://www.helius.dev/docs/rpc/historical-accounts) at up to 100 distinct indexed slots per replay. For each supported pool it reads pool state and, where needed, the active bin array or vaults at the same slot. A short window or unavailable history can produce fewer observations.

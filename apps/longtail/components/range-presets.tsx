@@ -1,12 +1,11 @@
 import { CircleHelp } from "lucide-react";
 import { useId, useState } from "react";
-import { shortUtcTime, usd } from "../lib/data";
+import { shortUtcTime } from "../lib/data";
 import {
   type Profile,
   profiles,
   type Recommendations,
 } from "../lib/range-recommendations";
-import { duration } from "../lib/simulation";
 import type { useRangeRecommendations } from "../lib/use-range-recommendations";
 
 type Props = ReturnType<typeof useRangeRecommendations> & {
@@ -99,13 +98,6 @@ export function RangePresets(props: Props) {
           </>
         )}
         {status === "insufficient" && "Too little recent trading before entry."}
-        {book !== undefined && (
-          <span>
-            {book.count} × {book.interval} ·{" "}
-            {paper ? "Last 24h" : `${duration(book.windowMinutes)} prior`}
-            {profile !== undefined && ` · Ref ${usd(book.anchor)}`}
-          </span>
-        )}
         {profile !== undefined && !book && (
           <button onClick={() => choose()} type="button">
             Use custom

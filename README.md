@@ -10,13 +10,11 @@ Open [SOL/USDC on Orca](https://longtail.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtR
 
 ![A PUMP/SOL backtest with native bounds moving with SOL](docs/pool.png)
 
-Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit the range profile or competing liquidity locally. Download the [hourly inputs](docs/methods.md#reconstruct-a-live-study) to check each range and fee calculation.
-
-The daily study assumes a constant base fee. Liquidity samples can be more than seven hours apart. Conditions can change between samples. P&L includes LP fee income and excludes network charges, rent and swap costs.
+Over longer backtests, liquidity samples can be more than seven hours apart. Conditions can change between samples. P&L includes LP fee income and excludes network charges, rent and swap costs.
 
 ## How CoinGecko API is used
 
-[Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) sets the pre-entry ranges, drives the daily study’s price path and fee income, and supplies price shocks for loss-budget sizing. The app compares venues using Fabriq’s pool index. Current listings can omit delisted pools. **Before entry** ranks retained trading activity from before the test.
+[Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) sets the pre-entry ranges and supplies price shocks for loss-budget sizing. The app compares venues using Fabriq’s pool index. Current listings can omit delisted pools. **Before entry** ranks retained trading activity from before the test.
 
 ## How Solana is used
 

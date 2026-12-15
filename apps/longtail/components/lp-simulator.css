@@ -285,7 +285,7 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
-  margin: 8px 0 6px;
+  margin-top: 8px;
 }
 .range-options button {
   font-size: clamp(10px, 3.9cqi, 12px);
@@ -326,7 +326,8 @@
 .range-method strong + p {
   margin-top: 6px;
 }
-.range-note {
+.range-note:not(:empty) {
+  margin-top: 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
