@@ -12,9 +12,6 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
-  type Capture,
-  captures,
-  checkExample,
   type Day,
   type Example,
   exampleFields,
@@ -39,6 +36,7 @@ import {
   type ScenarioControl,
   scenarioSearch,
 } from "../app/example/scenario";
+import { useExample } from "../app/example/use-example";
 import {
   holdingTone,
   nearHold,
@@ -749,43 +747,6 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       />
     </>
   );
-}
-
-function useExample(example: Capture) {
-  const [day, load] = useState<Day>();
-  const [retry, request] = useState(0);
-  const [error, fail] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    async function read() {
-      const response = await fetch(captures[example].file, {
-        signal: controller.signal,
-        mode: "same-origin",
-        cache: retry ? "reload" : "default",
-      });
-      if (!response.ok) {
-        throw new Error("Snapshot unavailable");
-      }
-      const verified = await checkExample(await response.json(), example);
-      if (!controller.signal.aborted) {
-        load(verified);
-      }
-    }
-    read().catch(() => {
-      if (!controller.signal.aborted) {
-        fail(true);
-      }
-    });
-    return () => controller.abort();
-  }, [retry, example]);
-  return {
-    day,
-    error,
-    repeat: () => {
-      fail(false);
-      request((value) => value + 1);
-    },
-  };
 }
 
 export function ExampleReplay() {

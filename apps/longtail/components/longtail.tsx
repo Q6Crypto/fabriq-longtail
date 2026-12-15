@@ -70,7 +70,7 @@ export function Longtail() {
           <div className="connection">
             <Link
               className="portfolio-link discovery-replay"
-              href="/example"
+              href="/demo"
               title="Try a replay"
             >
               <CirclePlay aria-hidden size={15} />

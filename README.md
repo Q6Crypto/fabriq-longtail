@@ -2,11 +2,13 @@
 
 Would a Solana liquidity position have paid enough in fees to beat holding the same tokens? Test a range, compare pools and track a paper position without a wallet.
 
-[Try the saved example](https://longtail.fabriq.trade/example) · [Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
+[Try the three-step demo](https://longtail.fabriq.trade/demo) · [Explore both replays](https://longtail.fabriq.trade/example) · [Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
 
 **Thirty daily PUMP/SOL positions finished effectively tied with holding.** LP lost $328.20 across 30 separate $1,000 deposits. Holding lost $329.05. The estimated $0.85 advantage disappears at about 16.282 basis points of swap costs per entry, just 0.282 above the 16 bps assumption.
 
 ## One decision in three minutes
+
+[Open the interactive demo](https://longtail.fabriq.trade/demo). It runs from a verified capture without a wallet or API keys. The links below open the full analysis for each step.
 
 1. **Start with one day.** In the [Balanced replay](https://longtail.fabriq.trade/example), the position lost $12.50. Select **Difference** to see why it still beat holding by $5.55. Estimated fees covered impermanent loss and costs.
 2. **Try 30 earlier days.** Open [30 entries](https://longtail.fabriq.trade/example#daily). Each range uses only prices available before that day. LP beat holding 21 times, but just 13 positions made money. A 5% change in estimated fee income moves the combined difference between −$11.54 and +$13.23.
