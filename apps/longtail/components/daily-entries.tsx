@@ -1,5 +1,4 @@
 import { Download } from "lucide-react";
-import type { Settings } from "../app/example/day";
 import type { DailyEntries as SavedEntries } from "../app/example/refit";
 import { holdingTone, nearHold, tone, usdAmount } from "../lib/data";
 import {
@@ -71,7 +70,7 @@ function EntryTotals({ study }: { study: DailyEntries }) {
         <b>{count} separate entries · No compounding</b>
         <span>
           {usdAmount(settings.capital)} each · {usdAmount(settings.costUsd)} in
-          costs per entry
+          fixed costs per entry
         </span>
       </div>
       <dl>
@@ -190,7 +189,7 @@ function EntrySummary({ study }: { study: DailyEntries }) {
           <b>
             {s.wins} of {total} entries beat holding
           </b>{" "}
-          after costs.{" "}
+          after fixed costs.{" "}
           {losses > 0 && (
             <>
               {losses} of those {s.wins} still lost money.{" "}
@@ -214,7 +213,6 @@ function EntrySummary({ study }: { study: DailyEntries }) {
       {(s.overCapacity > 0 || s.impossible > 0 || assumed) && (
         <p className="refit-caution">
           <SplitNote study={study} />
-          {study.schedule !== undefined && "Historical swap impact unknown. "}
           {s.overCapacity > 0 && (
             <>
               Your share reaches 10% or more on {s.overCapacity}{" "}
@@ -314,7 +312,7 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           )}{" "}
           The model holds the fee rate at {settings.feeBps} bps with{" "}
           {settings.lpPercent}% going to LPs. The break-even multiple is where
-          total estimated fees cover impermanent loss and costs.
+          total estimated fees cover impermanent loss and fixed costs.
         </p>
         <p>
           Each day uses its own volume. Depth is sampled at the active tick and
@@ -400,62 +398,10 @@ function DepthSource({
   );
 }
 
-type ApplyCost = (patch: Partial<Settings>) => void;
-
-function CostSensitivity({
-  study,
-  applyCost,
-}: {
-  study: DailyEntries;
-  applyCost?: ApplyCost;
-}) {
-  const { current, limit, estimate } = study.costs;
-  const noQuote =
-    study.source === "saved"
-      ? "No usable swap estimate at this deposit and fixed cost."
-      : "The same cost budget applies to each entry. Historical price impact is unknown.";
-  const capital = study.settings.capital * study.selected.rows.length;
-  return (
-    <div className="refit-cost">
-      <div>
-        <b>Swap budget · {current} bps</b>{" "}
-        {limit < 0 ? (
-          "· LP trails holding even with free swaps."
-        ) : (
-          <>· Break-even ≈ {limit.toFixed(1)} bps</>
-        )}
-        {estimate === undefined ? (
-          <p>{noQuote}</p>
-        ) : (
-          <p>
-            Using the 24h replay’s {estimate.rate} bps estimate on all 30
-            entries gives{" "}
-            <b className={holdingTone(estimate.totalEdge, capital)}>
-              {money(estimate.totalEdge)} vs. holding
-            </b>
-            . Historical swap costs are unknown.
-          </p>
-        )}
-      </div>
-      {estimate !== undefined && current !== estimate.rate && (
-        <button
-          disabled={!applyCost}
-          onClick={() => applyCost?.(estimate.patch)}
-          type="button"
-        >
-          Apply {estimate.rate} bps
-        </button>
-      )}
-    </div>
-  );
-}
-
 export function DailyTest({
   study,
   control,
-  applyCost,
 }: {
-  applyCost?: ApplyCost;
   study: DailyEntries;
   control: EntryControl;
 }) {
@@ -503,7 +449,6 @@ export function DailyTest({
       </div>
       <DepthSource control={control} study={study} />
       <EntrySummary study={study} />
-      <CostSensitivity applyCost={applyCost} study={study} />
       <details className="refit-stress">
         <summary>
           Competition · {selected.multiplier}× depth · {settings.lpPercent}% to

@@ -7,12 +7,8 @@ import {
   replay,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
-import {
-  checkExample,
-  defaults,
-  recalculate,
-  swapLimit,
-} from "../app/example/day";
+import { checkExample, defaults, recalculate } from "../app/example/day";
+import { restoredScenario } from "../app/example/scenario";
 import { nearHold } from "./data";
 import { rangeRanks } from "./day-book";
 import { dayRetention } from "./day-retention";
@@ -191,33 +187,30 @@ test("traded candle ranks, quote-aware volume and a holding reversal reproduce o
     );
   const wide = testRange("Balanced", 1);
   equal(testRange("Balanced", 0.87)?.fees.toFixed(2), "8.10");
-  const limit = swapLimit(profiles.Aggressive, 0.05);
-  ok(limit !== undefined);
-  equal(Math.floor(limit), 37);
-  equal(swapLimit(profiles.Aggressive, 100), undefined);
-  const expensive = recalculate(day, {
-    ...defaults,
-    swapBps: String(Math.floor(limit)),
-  });
-  const cg = testRange("Aggressive", dayRetention.lpPercent / 100, expensive);
+  const legacy = restoredScenario(day, "?range=Aggressive&bps=37");
+  equal(legacy.profile, "Aggressive");
+  const restored = recalculate(day, legacy.settings);
+  equal(restored.Aggressive.costUsd, 0.05);
+  deepEqual(restored.Aggressive, profiles.Aggressive);
+  const cg = testRange("Aggressive", dayRetention.lpPercent / 100, restored);
   ok(cg);
-  const { capital, finalValue, holdValue } = expensive.Aggressive;
-  equal((finalValue - holdValue).toFixed(2), "0.06");
-  equal(cg.feesOnly.toFixed(2), "0.19");
-  equal(cg.vsHold.toFixed(2), "-0.09");
-  equal(nearHold(cg.vsHold, capital), true);
-  equal(nearHold(finalValue - holdValue, capital), true);
-  const tight = testRange("Aggressive", 0.5);
+  const { capital, finalValue, holdValue } = restored.Aggressive;
+  equal((finalValue - holdValue).toFixed(2), "3.76");
+  equal(cg.feesOnly.toFixed(2), "3.89");
+  equal(cg.vsHold.toFixed(2), "3.61");
+  equal(nearHold(cg.vsHold, capital), false);
+  equal(nearHold(finalValue - holdValue, capital), false);
+  const tight = testRange("Aggressive", 0.3);
   ok(wide && tight && tight.independentExit);
   equal(wide.fees.toFixed(2), "9.31");
-  equal(wide.vsHold.toFixed(2), "6.55");
-  equal(tight.vsHold.toFixed(2), "-0.65");
-  ok(tight.required > 0.59 && tight.required < 0.591);
-  const mixed = testRange("Aggressive", 0.57);
+  equal(wide.vsHold.toFixed(2), "8.15");
+  equal(tight.vsHold.toFixed(2), "-0.48");
+  ok(tight.required > 0.367 && tight.required < 0.368);
+  const mixed = testRange("Aggressive", 0.35);
   ok(mixed);
-  equal(mixed.feesOnly.toFixed(2), "0.14");
-  equal(mixed.vsHold.toFixed(2), "-0.15");
+  equal(mixed.feesOnly.toFixed(2), "0.17");
+  equal(mixed.vsHold.toFixed(2), "-0.12");
   equal(mixed.priceEffect.toFixed(2), "-0.29");
-  equal(Math.ceil(mixed.feesRequired * 1000) / 10, 55.1);
+  equal(Math.ceil(mixed.feesRequired * 1000) / 10, 32.7);
   ok(profiles.Aggressive.finalValue > profiles.Aggressive.holdValue);
 });

@@ -39,7 +39,6 @@ const fields = {
   low: "",
   high: "",
   capital: "1000",
-  swapBps: "16",
   overhead: "0.05",
   lookback: splitLookback(60),
 };
@@ -59,24 +58,25 @@ describe("Pool daily studies", () => {
   });
   test("reproduces the saved daily result with a fresh fee stress and audit files", () => {
     const s = calculate();
-    close(s.selected.totalEdge, 0.85, 2);
-    close(s.stress.low, -11.54, 2);
-    close(s.stress.high, 13.23, 2);
-    close(s.costs.limit, 16.282, 3);
+    close(s.selected.totalEdge, 48.85, 2);
+    close(s.stress.low, 36.46, 2);
+    close(s.stress.high, 61.23, 2);
+    equal(s.costs.fixed, 0.05);
     equal(s.baseline, data.book.samples[0][3]);
     equal(s.slot, data.book.samples[0][1]);
     equal(entryCsv(s).split("\r\n").length, 31);
     equal(sampleCsv(s).split("\r\n").length, 125);
   });
-  test("reprices deposits and costs independently of the chart range and duration", () => {
+  test("charges the fixed amount once per entry regardless of deposit size", () => {
+    const original = calculate();
     close(
-      calculate({ ...fields, swapBps: "17.49" }).selected.totalEdge,
-      -3.62,
-      2
+      calculate({ ...fields, overhead: "1.05" }).selected.totalEdge,
+      original.selected.totalEdge - 30,
+      8
     );
     const half = calculate({ ...fields, capital: "500", low: "2", high: "1" });
-    close(half.settings.costUsd, 0.85, 6);
-    ok(half.selected.rows[0].share < calculate().selected.rows[0].share);
+    equal(half.settings.costUsd, 0.05);
+    ok(half.selected.rows[0].share < original.selected.rows[0].share);
     equal(poolStudy(data, balanced, { ...fields, capital: "" }), undefined);
     equal(
       poolStudy(data, balanced, { ...fields, overhead: "1001" }),

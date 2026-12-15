@@ -1,5 +1,4 @@
 import { nearHold } from "./data";
-import type { appliedRate } from "./quote-cost";
 import type { Profile } from "./range-recommendations";
 import { type DepthHistory, sampledRows } from "./refit-depth";
 import { type RefitDay, refitRows } from "./refit-history";
@@ -30,7 +29,6 @@ type Basis = {
   choices: EntryChoices;
 };
 
-// A cost change shifts the entire fee scenario by the same dollar amount.
 export function feeTest(
   edge: number,
   capital: number,
@@ -93,6 +91,7 @@ export function entryStudy({
     baseline,
     slot,
     settings,
+    costs: { fixed: settings.costUsd },
     losses,
     profile,
     pool,
@@ -100,18 +99,7 @@ export function entryStudy({
   };
 }
 
-export type Study = ReturnType<typeof entryStudy> & {
-  costs: {
-    current: number;
-    fixed: number;
-    limit: number;
-    estimate?: {
-      rate: number;
-      patch: ReturnType<typeof appliedRate>;
-      totalEdge: number;
-    };
-  };
-};
+export type Study = ReturnType<typeof entryStudy>;
 export type PricedDay = Study["selected"]["rows"][number];
 
 export function entryCsv({
@@ -132,8 +120,6 @@ export function entryCsv({
     "usd",
     "round_trip_usd",
     "fixed_usd",
-    "swap_budget_bps",
-    "replay_swap_bps_est",
     "depth_source",
     "reference_slot",
     "reference_liquidity",
@@ -164,8 +150,6 @@ export function entryCsv({
     capital,
     costUsd,
     costs.fixed,
-    costs.current,
-    costs.estimate?.rate,
     sampled ? "sampled" : "fixed",
     sampled ? null : slot,
     sampled ? null : baseline,

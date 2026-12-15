@@ -4,15 +4,15 @@ Would a Solana liquidity position have paid enough in fees to beat holding the s
 
 [Try the three-step demo](https://longtail.fabriq.trade/demo) · [Explore both replays](https://longtail.fabriq.trade/example) · [Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
 
-**Thirty daily PUMP/SOL positions finished effectively tied with holding.** LP lost $328.20 across 30 separate $1,000 deposits. Holding lost $329.05. The estimated $0.85 advantage disappears at about 16.3 basis points of swap costs per entry, just 0.3 above the 16 bps assumption.
+**Thirty daily PUMP/SOL positions lost $280.20 in total.** Holding the same tokens lost $329.05. The LP finished $48.85 ahead across 30 separate $1,000 deposits. Each entry includes a $0.05 fixed cost. Swap costs are excluded.
 
 ## One decision in three minutes
 
 [Open the interactive demo](https://longtail.fabriq.trade/demo). It runs from a verified capture without a wallet or API keys. The links below open the full analysis for each step.
 
-1. **Start with one day.** In the [Balanced replay](https://longtail.fabriq.trade/example), the position lost $12.50. Select **Difference** to see why it still beat holding by $5.55. Estimated fees covered impermanent loss and costs.
-2. **Try 30 earlier days.** Open [30 entries](https://longtail.fabriq.trade/example#daily). Each range uses only prices available before that day. LP beat holding 21 times, but just 13 positions made money. A 5% change in estimated fee income moves the combined difference between −$11.54 and +$13.23.
-3. **Test the cost assumption.** [Apply 17.49 bps](https://longtail.fabriq.trade/example?bps=17.49#daily), the single replay’s estimated swap cost, to every entry. The estimate shifts to −$3.62 versus holding. Varying fees by ±5% gives −$16.01 to +$8.76, leaving no clear winner. This test sets no bounds on actual fees. The cost change applies to both the single replay and all 30 entries.
+1. **Start with one day.** In the [Balanced replay](https://longtail.fabriq.trade/example), the position lost $10.90. Select **Difference** to see why it still beat holding by $7.15. Estimated fees covered impermanent loss and costs.
+2. **Try 30 earlier days.** Open [30 entries](https://longtail.fabriq.trade/example#daily). Each range uses only prices available before that day. LP beat holding 23 times, but just 13 positions made money.
+3. **Test the LP fee share.** [Change the share from 87% to 70%](https://longtail.fabriq.trade/example?share=70#daily). The total advantage narrows to $0.44. Holding price history, range and depth constant isolates how much the pool’s fee split matters.
 
 ![PUMP and SOL LP value against holding, with editable costs and range choices](docs/example.png)
 
@@ -22,9 +22,9 @@ Open [SOL/USDC on Orca](https://longtail.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtR
 
 ![A PUMP/SOL backtest with native bounds moving with SOL](docs/pool.png)
 
-Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit costs, range profile or competing liquidity locally. Download the [hourly inputs](docs/methods.md#reconstruct-a-live-study) to check each range and fee calculation.
+Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit fixed costs, range profile or competing liquidity locally. Download the [hourly inputs](docs/methods.md#reconstruct-a-live-study) to check each range and fee calculation.
 
-The daily study assumes a constant base fee. The saved studies sample liquidity roughly every seven hours. Conditions can change between samples. The [thin-pool example](https://longtail.fabriq.trade/example?pool=xsol&size=priced#daily) assumes Raydium pays 84% of swap fees to LPs. Across 30 separate $50 deposits, LP trailed holding by $13.32. Assuming LPs kept all fees would shrink that shortfall to $9.36.
+The daily study assumes a constant base fee. The saved studies sample liquidity roughly every seven hours. Conditions can change between samples. The [thin-pool example](https://longtail.fabriq.trade/example?pool=xsol&size=priced#daily) assumes Raydium pays 84% of swap fees to LPs. Across 30 separate $50 deposits, LP trailed holding by $5.74. Assuming LPs kept all fees would shrink that shortfall to $1.78.
 
 ![Thirty separate $50 xSOL entries with sampled and fixed liquidity](docs/outcome.png)
 

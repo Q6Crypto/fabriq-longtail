@@ -68,7 +68,7 @@ export function ReplayRisk({
           </strong>
         </div>
         <div>
-          Round-trip costs
+          Fixed costs
           <strong>
             {r.costUsd ? usdAmount(r.costUsd) : "Excluded · $0.00"}
           </strong>
@@ -84,10 +84,7 @@ export function ReplayRisk({
               <b className={tone(vsHold)}>{usdAmount(Math.abs(vsHold))}</b>
             </>
           )}
-          {r.costUsd
-            ? " after estimated costs"
-            : " before swaps, slippage and network fees"}
-          .
+          {r.costUsd ? " after fixed costs" : " with no costs deducted"}.
         </span>
         {edges !== undefined && (
           <span>

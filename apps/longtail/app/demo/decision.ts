@@ -1,11 +1,10 @@
 import { feeTest } from "../../lib/entry-study";
-import { type Day, defaults } from "../example/day";
+import type { Day } from "../example/day";
 import { type DailyEntries, dailyEntries } from "../example/refit";
 import { freshScenario } from "../example/scenario";
 
-export const baseRate = Number(defaults.swapBps);
-export const minRate = 10;
-export const maxRate = 24;
+export const minShare = 50;
+export const maxShare = 100;
 
 export function guideStudy(day: Day) {
   if (day.example !== "pump") {
@@ -14,23 +13,26 @@ export function guideStudy(day: Day) {
   return dailyEntries(day, day.original, freshScenario("pump"));
 }
 
-// All positions reset to the same deposit. Changing only swap costs
-// shifts every net result by the same USD amount and leaves fees unchanged.
-export function compareCosts(study: DailyEntries, bps: number) {
-  const { selected, settings, costs, stress } = study;
-  const delta = ((bps - costs.current) * settings.capital) / 10_000;
-  const change = delta * selected.rows.length;
-  const edge = selected.totalEdge - change;
+// With volume, liquidity and ranges fixed, income scales linearly with
+// the percentage of pool fees distributed to liquidity providers.
+export function compareFees(study: DailyEntries, percent: number) {
+  const { selected, settings } = study;
+  const baseline = selected.rows.reduce((sum, row) => sum + row.fees, 0);
+  const fees = (baseline * percent) / settings.lpPercent;
+  const change = fees - baseline;
+  const edge = selected.totalEdge + change;
   return {
-    pnl: selected.totalPnl - change,
+    percent,
+    fees,
+    pnl: selected.totalPnl + change,
     edge,
+    breakEven: settings.lpPercent * (1 - selected.totalEdge / baseline),
     ...feeTest(
       edge,
       selected.rows.length * settings.capital,
-      stress.low - change,
-      stress.high - change
+      edge - fees * 0.05,
+      edge + fees * 0.05
     ),
-    perEntry: settings.costUsd + delta,
-    link: `/example?bps=${bps}#daily`,
+    link: `/example?share=${percent}#daily`,
   };
 }

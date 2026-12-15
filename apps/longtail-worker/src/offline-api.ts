@@ -68,8 +68,10 @@ async function readCapture(path: string) {
   // by checksum, even when multiple setups share the same pool and window.
   query.set("capture", evidence.sha256);
   const split = evidence.payload.input.costs;
-  const costs = split && { fixedUsd: split.fixedUsd, swapBps: split.swapBps };
+  // First verify the untouched capture, then use today's fixed-only pricing.
+  const costs = split && { fixedUsd: split.fixedUsd, swapBps: 0 };
   if (costs) {
+    input.costUsd = costs.fixedUsd;
     query.delete("costUsd");
   }
   return {
@@ -185,7 +187,7 @@ function simulate(params: URLSearchParams, windows: Window[]) {
 function reprice(input: Window["input"], selected: Window, detailed: boolean) {
   const costs = input.costUsd === undefined ? selected.costs : undefined;
   if (costs) {
-    input.costUsd = costs.fixedUsd + input.capital * (costs.swapBps / 10_000);
+    input.costUsd = costs.fixedUsd;
   } else if (input.costUsd === undefined) {
     // Legacy downloads may only have the total. Do not invent a rate or
     // silently drop a nonzero cost when using a custom request URL.
@@ -274,7 +276,7 @@ export async function offlineHandler(
       return json({
         mode: "offline",
         usage:
-          "Edit capital or USD bounds in a capture URL. The swap rate scales with the deposit. Fixed costs stay constant. An explicit costUsd overrides the total in dollars. For imports without a breakdown, review that total when resizing. Shared closing prices appear under sharedExit. Append &replay=1 for historical input rows.",
+          "Edit capital or USD bounds in a capture URL. Only the fixed cost applies. An explicit costUsd overrides it. For older imports without a breakdown, review the recorded total when resizing. Shared closing prices appear under sharedExit. Append &replay=1 for historical input rows.",
         evidenceCaveat,
         examples: windows.map(
           ({

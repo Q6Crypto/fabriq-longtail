@@ -144,7 +144,7 @@ export function OpenPaperDetails({
           </div>
         )}
         <div>
-          <dt>Round-trip costs</dt>
+          <dt>Cost at entry</dt>
           <dd>{usd(p.costUsd ?? 0)}</dd>
         </div>
         <div>

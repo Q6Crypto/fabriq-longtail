@@ -1,22 +1,18 @@
 import { competitionLevels } from "../../lib/entry-study";
-import { appliedRate, budgetRate, quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
 import {
   type DailyCap,
   type VolumeMode,
   validCap,
 } from "../../lib/rolling-plan";
-import { setSwapOrigin, swapOrigin } from "../../lib/shared-setup";
 import type { DropChoice } from "../../lib/stress-drop";
 import {
   type Day,
   type Example,
   type ExitMode,
-  examples,
   initialSetup,
   priceOptions,
   readOrder,
-  recalculate,
   type Settings,
 } from "./day";
 
@@ -50,19 +46,10 @@ export function freshScenario(example: Example): Scenario {
     choice: "intraday",
   };
 }
-// Keep old links and the saved $1,000 capture reproducible. Opening
-// xSOL from the market switch starts within both known tick intervals.
 export function launchScenario(day: Day) {
   const scenario = freshScenario(day.example);
   if (day.example === "xsol") {
-    const settings = { ...scenario.settings, capital: "50" };
-    const result = recalculate(day, settings).Balanced;
-    const cost = quoteCost(result, day.snapshot, Number(examples.xsol.bps));
-    const rate = budgetRate(cost?.swapUsd, result.capital);
-    scenario.settings =
-      rate === undefined
-        ? settings
-        : { ...settings, ...appliedRate(result, rate) };
+    scenario.settings.capital = "50";
   }
   return scenario;
 }
@@ -93,20 +80,6 @@ function readDrop(drop: string | null): DropChoice {
   return "intraday";
 }
 
-function restorePricedSetup(
-  params: URLSearchParams,
-  settings: Settings,
-  day: Day
-) {
-  const origin = swapOrigin(params);
-  if (
-    origin &&
-    origin.start === day.original.start &&
-    origin.end === day.original.end
-  ) {
-    settings.swapOrigin = origin;
-  }
-}
 function readCap(raw: string | null) {
   if (!raw?.trim()) {
     return;
@@ -130,10 +103,6 @@ export function restoredScenario(day: Day, search: string): Scenario {
       return priced;
     }
     params.set("capital", priced.settings.capital);
-    if (!params.has("bps")) {
-      params.set("bps", priced.settings.swapBps ?? "0");
-      setSwapOrigin(params, priced.settings.swapOrigin);
-    }
   }
   return restoreInputs(day, params);
 }
@@ -143,15 +112,10 @@ function restoreInputs(day: Day, params: URLSearchParams): Scenario {
   const settings: Settings = {
     capital: amount(params, "capital", initial.settings.capital),
     overhead: amount(params, "fixed", "0.05"),
-    swapBps: amount(params, "bps", initial.settings.swapBps ?? "0"),
   };
-  if (
-    !(settings.overhead && settings.swapBps) ||
-    typeof readOrder(day, settings) === "string"
-  ) {
+  if (!settings.overhead || typeof readOrder(day, settings) === "string") {
     return initial;
   }
-  restorePricedSetup(params, settings, day);
   const retention = Number(params.get("share") ?? -1);
   const move = Number(params.get("quote"));
   const budget = amount(params, "budget", "25");
@@ -202,8 +166,6 @@ export function scenarioSearch(example: Example, scenario: Scenario) {
   set("range", profile, "Balanced");
   set("capital", Number(settings.capital), initial.capital);
   set("fixed", Number(settings.overhead || 0), initial.overhead);
-  set("bps", Number(settings.swapBps || 0), initial.swapBps);
-  setSwapOrigin(params, settings.swapOrigin);
   set("exit", mode, "Each pool");
   set("share", retention, undefined);
   set("quote", move, 0);

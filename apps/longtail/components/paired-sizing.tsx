@@ -103,9 +103,8 @@ export function PairedSizing({
           rank covering at least 95% of these scenarios.
         </p>
         <p>
-          We assume no LP fees, one round trip and unchanged swap costs in basis
-          points. Check impact again after resizing. Intraday and future losses
-          can be larger.
+          We assume no LP fees and one fixed cost per position. Intraday and
+          future losses can be larger.
         </p>
       </details>
     </div>

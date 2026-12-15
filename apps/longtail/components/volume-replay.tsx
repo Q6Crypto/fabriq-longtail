@@ -116,7 +116,7 @@ function Coverage({
           </span>
         )}
         {unknown === true && (
-          <span className="sim-warning"> Price impact unknown.</span>
+          <span className="sim-warning"> Price impact excluded.</span>
         )}
       </p>
       {comparison !== undefined && sizing !== undefined && (

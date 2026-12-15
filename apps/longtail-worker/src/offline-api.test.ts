@@ -91,19 +91,18 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
   }
 });
 
-test("each bundled URL scales its rate while keeping the fixed charge and reserving costs at entry", async () => {
+test("each bundled URL keeps just the fixed charge when the deposit changes", async () => {
   for (const [i, { url }] of examples.entries()) {
     const edited = new URL(url);
     expect(edited.searchParams.has("costUsd")).toBe(false);
     edited.searchParams.set("capital", "212.82");
     const result = await request(edited.href).json();
-    const swapBps = [5, 16, 20, 25, 16, 16][i];
-    expect(result.costs).toEqual({ fixedUsd: 0.05, swapBps });
-    expect(result.costUsd).toBeCloseTo(0.05 + (212.82 * swapBps) / 10_000, 12);
+    expect(result.costs).toEqual({ fixedUsd: 0.05, swapBps: 0 });
+    expect(result.costUsd).toBe(0.05);
     expect(result.pnlSeries[0].pnl).toBe(-result.costUsd);
     expect(result.pnlSeries.at(-1).pnl).toBe(result.pnl);
     if (i === 1) {
-      expect(result.pnl).toBeCloseTo(-2.692_05, 5);
+      expect(result.pnl).toBeCloseTo(-2.351_54, 5);
     }
     const free = await request(`${edited.href}&costUsd=0`).json();
     expect(free.pnl - result.pnl).toBeCloseTo(result.costUsd, 9);
@@ -269,7 +268,7 @@ test("offline repricing reuses paired returns but discards range-specific fee we
         quote: quoteMint,
       },
     },
-    costs: { fixedUsd: 0.05, swapBps: 16 },
+    costs: { fixedUsd: 0.05, swapBps: 0 },
     paired: pairedInputs({
       pool: input.pool,
       budget: "25",
@@ -291,9 +290,9 @@ test("offline repricing reuses paired returns but discards range-specific fee we
     const edited = new URL(index.examples[0].url);
     const read = async () => (await api(new Request(edited)).json()).pairedRisk;
     const first = await read();
-    expect(first.fixedFees.covered).toBe(79);
+    expect(first.fixedFees.covered).toBe(92);
     expect(first.rolling.total).toBe(174);
-    edited.searchParams.set("capital", "243.37");
+    edited.searchParams.set("capital", "247.22");
     const resized = await read();
     expect(resized.noFees.exceeded).toBe(9);
     expect(resized.fixedFees.fees).toBeLessThan(first.fixedFees.fees);
@@ -340,15 +339,18 @@ test("an imported edit and its bundled original stay distinct and identical file
     expect(JSON.stringify(index)).not.toContain("Longtail test");
     const added = index.examples.at(-1);
     expect(added.sha256).toBe(edit.sha256);
-    expect(added.costs).toEqual(edit.payload.input.costs);
+    expect(added.costs).toEqual({ fixedUsd: 0.05, swapBps: 0 });
     expect(added.sharedClose).toEqual(edit.payload.sharedExit?.mark);
     const url = new URL(added.url);
     const result = await api(new Request(`${url}&replay=1`)).json();
-    expect(result.costUsd).toBe(3.75);
+    expect(result.costUsd).toBe(0.05);
     expect(result.snapshot.market.inverted).toBe(true);
-    expect(result.sharedExit).toEqual(edit.payload.sharedExit);
+    expect(result.sharedExit.pnl).toBeCloseTo(
+      (edit.payload.sharedExit?.pnl ?? 0) + 3.7,
+      9
+    );
     const first = await api(new Request(index.examples[0].url)).json();
-    expect(first.costUsd).toBe(0.55);
+    expect(first.costUsd).toBe(0.05);
     expect(first.sharedExit).toBeUndefined();
     expect(api(new Request(`${url}&capture=${edit.sha256}`)).status).toBe(400);
     url.searchParams.set("capture", examples[2].sha256);
@@ -358,7 +360,7 @@ test("an imported edit and its bundled original stay distinct and identical file
   });
 });
 
-test("files-only mode runs an arbitrary full-range pool, reprices shared marks and scales split costs", async () => {
+test("files-only mode reprices shared marks with only the fixed portion of historical costs", async () => {
   const full = await editedFile(true);
   await withFile(full, async (path) => {
     const api = await offlineHandler("no fixture directory", {
@@ -377,13 +379,13 @@ test("files-only mode runs an arbitrary full-range pool, reprices shared marks a
     expect(result.pool).toBe(full.payload.input.pool);
     expect(result.model).toBe("full");
     expect(result.effectiveRange).toBeNull();
-    expect(result.costUsd).toBeCloseTo(7.45, 10);
+    expect(result.costUsd).toBe(0.05);
     const mark = result.sharedExit.mark;
     expect(result.sharedExit.pnl).toBeCloseTo(
       result.exit.base * mark.baseUsd +
         result.exit.quote * mark.quoteUsd +
         result.fees -
-        7.45 -
+        0.05 -
         2000,
       10
     );
@@ -391,10 +393,10 @@ test("files-only mode runs an arbitrary full-range pool, reprices shared marks a
     const override = await api(new Request(url)).json();
     expect(override.costs).toBeUndefined();
     expect(override.sharedExit.pnl - result.sharedExit.pnl).toBeCloseTo(
-      6.45,
+      -0.95,
       10
     );
-    expect(override.pnl - result.pnl).toBeCloseTo(6.45, 10);
+    expect(override.pnl - result.pnl).toBeCloseTo(-0.95, 10);
   });
 });
 

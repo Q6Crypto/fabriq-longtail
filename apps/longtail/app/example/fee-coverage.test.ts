@@ -25,9 +25,9 @@ test("paired fee thresholds reprice three strategies with the same CoinGecko ass
   deepEqual(
     pump.map((row) => [row.profile, row.covered, row.total, row.percent]),
     [
-      ["Conservative", 86, 180, 87],
-      ["Balanced", 79, 180, 87],
-      ["Aggressive", 54, 180, 87],
+      ["Conservative", 98, 180, 87],
+      ["Balanced", 92, 180, 87],
+      ["Aggressive", 61, 180, 87],
     ]
   );
   const balanced = pump[1];
@@ -38,14 +38,15 @@ test("paired fee thresholds reprice three strategies with the same CoinGecko ass
   equal(aggressive.calibration?.fees.toFixed(2), "22.45");
   equal(aggressive.calibration?.active, 1);
   equal(aggressive.active.toFixed(3), "0.297");
-  equal(aggressive.calibration?.edge.toFixed(2), "18.50");
+  equal(aggressive.calibration?.edge.toFixed(2), "20.10");
   ok(balanced.versusHolding > aggressive.versusHolding);
   ok((balanced.calibration?.edge ?? 0) < (aggressive.calibration?.edge ?? 0));
   equal(balanced.fees.toFixed(2), "8.10");
-  equal(balanced.halfCovered, 55);
+  equal(balanced.halfCovered, 66);
+  equal(balanced.costUsd, 0.05);
   equal(balanced.unknownImpact, false);
-  equal(balanced.median.toFixed(2), "9.61");
-  equal(balanced.tail.toFixed(2), "53.16");
+  equal(balanced.median.toFixed(2), "8.01");
+  equal(balanced.tail.toFixed(2), "51.56");
   const expensive = await scenario("pump", "5.05");
   ok(expensive);
   equal(expensive[1].fees, balanced.fees);
@@ -57,19 +58,20 @@ test("a gross fee scenario for the thin pool never claims unrecorded trading day
   const standard = await scenario("xsol");
   ok(standard);
   equal(standard[1].percent, 84);
-  equal(standard[1].covered, 69);
-  equal(standard[1].halfCovered, 55);
+  equal(standard[1].covered, 71);
+  equal(standard[1].halfCovered, 60);
   equal(standard[1].fees.toFixed(2), "12.45");
   const zero = await scenario("xsol", "0.05", 0);
   ok(xsol && zero);
-  equal(xsol[1].halfCovered, 58);
+  equal(xsol[1].halfCovered, 65);
+  equal(xsol[1].costUsd, 0.05);
   equal(xsol[1].unknownImpact, true);
   deepEqual(
     xsol.map((row) => [row.total, row.covered, row.percent]),
     [
-      [87, 71, 100],
-      [87, 71, 100],
-      [87, 66, 100],
+      [87, 73, 100],
+      [87, 73, 100],
+      [87, 67, 100],
     ]
   );
   deepEqual(
@@ -89,8 +91,8 @@ test("reapplying a monthly size recomputes actual breaches and preserves fixed c
   );
   for (const [capital, exceeded, closedOver] of [
     [127.49, 50, 48],
-    [33.06, 2, 0],
-    [31.6, 0, 0],
+    [33.17, 2, 0],
+    [31.7, 0, 0],
   ]) {
     const positions = recalculate(day, {
       ...initialSetup("xsol"),
@@ -103,8 +105,8 @@ test("reapplying a monthly size recomputes actual breaches and preserves fixed c
     const pricing = { capital, costUsd: row.costUsd, budgetUsd: 25 };
     const risk = rollingBudget(row.rolling, { ...pricing, fixedUsd: 0.05 });
     ok(risk);
-    equal(risk.tail.deposit, 33.06);
-    equal(risk.worst.deposit, 31.6);
+    equal(risk.tail.deposit, 33.17);
+    equal(risk.worst.deposit, 31.7);
     equal(risk.exceeded, exceeded);
     equal(risk.closedOver, closedOver);
     equal(rollingBudget(row.rolling, pricing)?.tail.deposit, undefined);

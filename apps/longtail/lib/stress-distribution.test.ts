@@ -37,12 +37,12 @@ test("the 95th percentile uses the paired held inventory and ignores missing day
     ok(result && input.book.stress);
     const { entry, entryPrice } = input.result;
     equal(result.total, name === "pump" ? 180 : 88);
-    equal(result.exceeded, name === "pump" ? 112 : 55);
+    equal(result.exceeded, name === "pump" ? 110 : 53);
     equal(result.tailDrop, input.book.stress.intraday[name === "pump" ? 9 : 4]);
     close(result.tailHoldLoss, entry.base * entryPrice * result.tailDrop);
-    equal(result.tailLoss.toFixed(2), name === "pump" ? "117.28" : "195.75");
-    equal(result.worstLoss.toFixed(2), name === "pump" ? "233.19" : "568.60");
-    equal(result.medianLoss.toFixed(2), name === "pump" ? "37.39" : "41.19");
+    equal(result.tailLoss.toFixed(2), name === "pump" ? "115.68" : "193.25");
+    equal(result.worstLoss.toFixed(2), name === "pump" ? "231.59" : "566.10");
+    equal(result.medianLoss.toFixed(2), name === "pump" ? "35.79" : "38.69");
   }
 });
 
@@ -50,14 +50,14 @@ test("unsorted shocks preserve zero days, both middle observations and exact bud
   const input = await load();
   const intraday = [0, 0.1, 0.05, 0];
   const book = moves(intraday);
-  const result = stressDistribution({ ...input, book, budget: 1.65 });
+  const result = stressDistribution({ ...input, book, budget: 0.05 });
   ok(result);
   const { losses } = result;
-  equal(losses[0], 1.65);
-  equal(losses[3], 1.65);
+  equal(losses[0], 0.05);
+  equal(losses[3], 0.05);
   equal(result.exceeded, 2);
   equal(result.tailLoss, losses[1]);
-  equal(result.medianLoss, (1.65 + losses[2]) / 2);
+  equal(result.medianLoss, (0.05 + losses[2]) / 2);
   equal(result.worstDrop, 0.1);
   equal(stressDistribution({ ...input, book, budget: losses[2] })?.exceeded, 1);
   deepEqual(intraday, [0, 0.1, 0.05, 0]);
@@ -119,11 +119,11 @@ test("equal moves keep the token mix and charge the LP once even with a single o
     ...input,
     quoteChange: -0.1,
     book: moves([0.1]),
-    budget: 101.65,
+    budget: 100.05,
   });
   ok(series);
   equal(series.tailHoldLoss, 100);
-  equal(series.tailLoss, 101.65);
+  equal(series.tailLoss, 100.05);
   equal(series.exceeded, 0);
   equal(series.medianLoss, series.worstLoss);
   const gains = stressDistribution({
@@ -142,11 +142,13 @@ test("resizing uses the current capital and cost, independent of realized fees",
   const input = await load();
   const { result: original, snapshot } = input;
   const day = { original, snapshot, example: "pump" as const };
-  const result = recalculate(day, { ...defaults, capital: "107.01" }).Balanced;
+  const result = recalculate(day, { ...defaults, capital: "107.75" }).Balanced;
   const resized = stressDistribution({ ...input, result });
   ok(resized);
   equal(resized.exceeded, 0);
   equal(resized.worstLoss.toFixed(2), "25.00");
+  const larger = recalculate(day, { ...defaults, capital: "107.76" }).Balanced;
+  equal(stressDistribution({ ...input, result: larger })?.exceeded, 1);
   deepEqual(
     stressDistribution({ ...input, result: { ...result, fees: 0 } }),
     resized

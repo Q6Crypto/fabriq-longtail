@@ -30,7 +30,6 @@ export const examples = {
     pool: "BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW",
     book: dayBook,
     file: "/pump-day.json",
-    bps: "16",
   },
   xsol: {
     symbol: "xSOL",
@@ -40,7 +39,6 @@ export const examples = {
     pool: "Gc7JmCgTDyE54ux1GnchJtgLMHyQfgcEMFqwiittVdXS",
     book: xsolBook,
     file: "/xsol-day.json",
-    bps: "25",
   },
 } as const;
 export type Example = keyof typeof examples;
@@ -65,30 +63,10 @@ export type Day = {
   snapshot: ReplaySnapshot;
   example: Example;
 };
-export function swapLimit(result: SimulationResult, fixed: number) {
-  // Add the tested costs back once, then keep the fixed cost unchanged.
-  const available =
-    result.finalValue - result.holdValue + (result.costUsd ?? 0) - fixed;
-  if (
-    available < 0 ||
-    available + fixed > result.capital ||
-    !Number.isFinite(available)
-  ) {
-    return;
-  }
-  return (available / result.capital) * 10_000;
-}
-export type Settings = Pick<
-  FormValues,
-  "capital" | "overhead" | "swapBps" | "swapOrigin"
->;
-export const defaults: Settings = {
-  capital: "1000",
-  overhead: "0.05",
-  swapBps: "16",
-};
-export function initialSetup(example: Example): Settings {
-  return { ...defaults, swapBps: examples[example].bps };
+export type Settings = Pick<FormValues, "capital" | "overhead">;
+export const defaults: Settings = { capital: "1000", overhead: "0.05" };
+export function initialSetup(_example: Example): Settings {
+  return { ...defaults };
 }
 
 export function exampleFields(
@@ -131,12 +109,17 @@ export async function checkExample(
     original.start !== book.asOf ||
     snapshot.market.dex !== dex ||
     original.capital !== order.capital ||
-    original.costUsd !== order.costUsd ||
     matchingPreset(original, book)?.matchingProfile !== "Balanced"
   ) {
     throw new Error("The saved replay does not match this example.");
   }
-  return day;
+  // Verify the capture as recorded, then value those same balances and marks
+  // with the current fixed fee. Archived costs never enter a fresh setup.
+  const { market, data } = restoreReplay(snapshot);
+  return {
+    ...day,
+    original: replay({ ...order, range: original.range }, market, data),
+  };
 }
 
 export const priceOptions = ["Each pool", "Orca"] as const;
@@ -186,7 +169,7 @@ export function exportDay(
     rangePool: pool,
     costs: {
       fixedUsd: Number(settings.overhead || 0),
-      swapBps: Number(settings.swapBps || 0),
+      swapBps: 0,
     },
     book,
     sharedClose,

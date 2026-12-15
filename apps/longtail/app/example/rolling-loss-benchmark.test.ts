@@ -64,7 +64,7 @@ function reference(example: Example, days: number, r: SimulationResult) {
   const moves = savedMoves(example);
   const value = inventory(r);
   const entry = value(r.entryPrice, r.entryQuoteUsd);
-  const swap = (example === "pump" ? 16 : 25) / 10_000;
+  equal(r.costUsd, fixed);
   return moves.slice(days - 1).map(({ day }, first) => {
     let base = r.entryPrice;
     let quote = r.entryQuoteUsd;
@@ -76,7 +76,7 @@ function reference(example: Example, days: number, r: SimulationResult) {
       quote *= 1 + step.quote;
       low = Math.min(low, value(base, quote));
     }
-    return { day, rate: (entry - low) / entry + swap };
+    return { day, rate: (entry - low) / entry };
   });
 }
 function loss(rate: number, deposit: number) {
@@ -120,16 +120,16 @@ function benchmark(
 // Columns after keepRange give breaches at $1k, 95th and worst losses,
 // deposit at the 95th, residual breaches and deposit at the worst loss.
 const cases = [
-  ["pump", 1, true, 62, 102.57, 161.2, 243.37, 9, 154.82],
-  ["pump", 7, false, 132, 221.84, 286.28, 112.49, 8, 87.16],
-  ["pump", 7, true, 137, 221.94, 289.13, 112.44, 8, 86.3],
-  ["pump", 30, false, 122, 442.4, 514.1, 56.4, 7, 48.53],
-  ["pump", 30, true, 131, 454.96, 525.05, 54.84, 7, 47.52],
-  ["xsol", 1, true, 28, 132.06, 427.52, 189, 4, 58.36],
-  ["xsol", 7, false, 67, 510.56, 553.34, 48.87, 4, 45.09],
-  ["xsol", 7, true, 67, 519.62, 561.62, 48.02, 4, 44.42],
-  ["xsol", 30, false, 55, 754.65, 789.46, 33.06, 2, 31.6],
-  ["xsol", 30, true, 55, 793.43, 822.8, 31.44, 2, 30.32],
+  ["pump", 1, true, 60, 100.97, 159.6, 247.22, 9, 156.37],
+  ["pump", 7, false, 129, 220.24, 284.68, 113.3, 8, 87.65],
+  ["pump", 7, true, 134, 220.34, 287.53, 113.25, 8, 86.78],
+  ["pump", 30, false, 120, 440.8, 512.5, 56.6, 7, 48.68],
+  ["pump", 30, true, 129, 453.36, 523.45, 55.03, 7, 47.66],
+  ["xsol", 1, true, 28, 129.56, 425.02, 192.65, 4, 58.7],
+  ["xsol", 7, false, 66, 508.06, 550.84, 49.11, 4, 45.29],
+  ["xsol", 7, true, 66, 517.12, 559.12, 48.25, 4, 44.62],
+  ["xsol", 30, false, 55, 752.15, 786.96, 33.17, 2, 31.7],
+  ["xsol", 30, true, 55, 790.93, 820.3, 31.54, 2, 30.41],
 ] as const;
 
 for (const [
@@ -166,8 +166,8 @@ test("xSOL 30d fitted range breaches the $25 budget at $127.49 in 50 of 58 windo
   const day = await fixture("xsol");
   const previous = benchmark(day, 30, false, 127.49);
   equal(previous.breaches, 50);
-  equal(previous.tail.toFixed(2), "96.25");
-  equal(previous.worst.toFixed(2), "100.69");
-  const sized = benchmark(day, 30, false, 33.06);
+  equal(previous.tail.toFixed(2), "95.93");
+  equal(previous.worst.toFixed(2), "100.37");
+  const sized = benchmark(day, 30, false, 33.17);
   equal(sized.worst.toFixed(2), "26.15");
 });

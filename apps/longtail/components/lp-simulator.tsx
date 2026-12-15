@@ -296,10 +296,10 @@ function initialValues(
     ...initialBounds(bars, price),
     lookback: splitLookback(lookback),
     capital: "1000",
-    swapBps: data.market.feeBps === null ? "" : String(data.market.feeBps),
+    overhead: "0.05",
   };
 }
-function TradingCosts({
+function FixedCosts({
   fields,
   change,
 }: {
@@ -310,49 +310,26 @@ function TradingCosts({
   return (
     <details className="sim-costs">
       <summary>
-        Costs &amp; slippage{" "}
+        Fixed costs{" "}
         <span>{amount === undefined ? "Check costs" : usd(amount)}</span>
       </summary>
-      <div>
-        <label>
-          Network &amp; rent
-          <span className="sim-input">
-            <span>$</span>
-            <input
-              inputMode="decimal"
-              min="0"
-              onChange={(event) => change({ overhead: event.target.value })}
-              onKeyDown={preventLiveSubmit}
-              placeholder="0"
-              step="any"
-              type="number"
-              value={fields.overhead ?? ""}
-            />
-          </span>
-        </label>
-        <label>
-          Swap &amp; slippage
-          <span className="sim-input">
-            <input
-              inputMode="decimal"
-              max="10000"
-              min="0"
-              onChange={(event) => change({ swapBps: event.target.value })}
-              onKeyDown={preventLiveSubmit}
-              placeholder="0"
-              step="any"
-              type="number"
-              value={fields.swapBps ?? ""}
-            />
-            <span>bps</span>
-          </span>
-        </label>
-      </div>
-      <p>
-        Estimate both swaps. The default assumes half the deposit swaps each way
-        at the displayed fee, or zero for an unknown rate. Add slippage and
-        unrecovered rent. 10 bps costs 0.1% of your deposit.
-      </p>
+      <label>
+        Network fees &amp; unrecovered rent
+        <span className="sim-input">
+          <span>$</span>
+          <input
+            inputMode="decimal"
+            min="0"
+            onChange={(event) => change({ overhead: event.target.value })}
+            onKeyDown={preventLiveSubmit}
+            placeholder="0"
+            step="any"
+            type="number"
+            value={fields.overhead ?? ""}
+          />
+          <span>USD</span>
+        </span>
+      </label>
     </details>
   );
 }
@@ -653,7 +630,7 @@ function PositionInputs({
           />
           <span>USD</span>
         </div>
-        <TradingCosts change={change} fields={fields} />
+        <FixedCosts change={change} fields={fields} />
         {Boolean(allowImport) && (
           <OrcaImport
             change={change}
@@ -839,7 +816,6 @@ export function Simulator(props: Props) {
           book={paper || running ? undefined : form.presets.book}
           choose={form.presets.choose}
           data={data}
-          edit={form.change}
           fields={form.fields}
           hidden={expanded || paper}
           resize={(capital) => form.change({ capital })}

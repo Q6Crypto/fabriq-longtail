@@ -11,17 +11,11 @@ import { money } from "../../lib/pnl-plot";
 import { type Day, examples } from "../example/day";
 import type { DailyEntries } from "../example/refit";
 import { useExample } from "../example/use-example";
-import {
-  baseRate,
-  compareCosts,
-  guideStudy,
-  maxRate,
-  minRate,
-} from "./decision";
+import { compareFees, guideStudy, maxShare, minShare } from "./decision";
 import "../../components/fee-coverage.css";
 import "./walkthrough.css";
 
-const steps = ["One day", "30 entries", "Swap costs"];
+const steps = ["One day", "30 entries", "Fee share"];
 
 function Stat({
   label,
@@ -52,9 +46,9 @@ function DayResult({ day, study }: { day: Day; study: DailyEntries }) {
           Holding lost {usdAmount(r.capital - r.holdValue)}.
         </h1>
         <p>
-          Providing liquidity left <strong>{usdAmount(edge)} more</strong> after
-          costs. Holding assumes you already own the same tokens and pay no swap
-          fees.
+          Providing liquidity left <strong>{usdAmount(edge)} more</strong> than
+          holding the same tokens. Estimated LP fees covered impermanent loss
+          and the fixed cost.
         </p>
       </div>
       <div className="walk-stage">
@@ -66,7 +60,7 @@ function DayResult({ day, study }: { day: Day; study: DailyEntries }) {
           <dl>
             <Stat color={tone(r.fees)} label="Estimated fees" value={r.fees} />
             <Stat label="Impermanent loss" value={r.impermanentLoss} />
-            <Stat label="Round-trip costs" value={-study.settings.costUsd} />
+            <Stat label="Fixed cost" value={-study.settings.costUsd} />
             <Stat color={tone(edge)} label="Vs. holding" value={edge} />
           </dl>
           <p>
@@ -98,14 +92,14 @@ function MonthResult({ study }: { study: DailyEntries }) {
       <div className="walk-lead">
         <h1>
           Ahead on {selected.wins} of {rows.length} days.
-          <br />A near tie overall.
+          <br />
+          Still down {usdAmount(-selected.totalPnl)} overall.
         </h1>
         <p>
-          Only <strong>{selected.profitable} positions made money</strong>. Each
-          $1,000 entry assumes {study.costs.current} basis points (bps) in swap
-          costs, or{" "}
-          {usdAmount((settings.capital * study.costs.current) / 10_000)}, plus{" "}
-          {usdAmount(study.costs.fixed)} fixed.
+          The LP beat holding by{" "}
+          <strong>{usdAmount(selected.totalEdge)}</strong>, but only{" "}
+          {selected.profitable} positions made money. Each day starts with a
+          fresh $1,000 deposit and a {usdAmount(settings.costUsd)} fixed cost.
         </p>
       </div>
       <div className="walk-stage">
@@ -140,44 +134,41 @@ function MonthResult({ study }: { study: DailyEntries }) {
   );
 }
 
-function CostPlot({
-  study,
-  bps,
-  edit,
-}: {
+type FeeProps = {
   study: DailyEntries;
-  bps: number;
-  edit: (rate: number) => void;
-}) {
-  const { costs } = study;
-  const trial = compareCosts(study, bps);
-  const left = compareCosts(study, minRate);
-  const right = compareCosts(study, maxRate);
-  const x = (rate: number) => ((rate - minRate) * 100) / (maxRate - minRate);
+  trial: ReturnType<typeof compareFees>;
+  edit: (share: number) => void;
+};
+
+function FeePlot({ study, trial, edit }: FeeProps) {
+  const { lpPercent } = study.settings;
+  const { percent } = trial;
+  const left = compareFees(study, minShare);
+  const right = compareFees(study, maxShare);
+  const x = (share: number) =>
+    ((share - minShare) * 100) / (maxShare - minShare);
   const y = (dollars: number) =>
-    (100 * (left.high - dollars)) / (left.high - right.low);
+    (100 * (right.high - dollars)) / (right.high - left.low);
   const amount = (value: number) => `${value}%`;
-  const points = `0,${y(left.low)} 0,0 100,${y(right.high)} 100,100`;
-  const estimate = costs.estimate?.rate;
+  const points = `0,100 0,${y(left.high)} 100,0 100,${y(right.low)}`;
+  const nearest = Math.round(trial.breakEven);
   return (
-    <div className="walk-plot walk-cost">
+    <div className="walk-plot">
       <div className="walk-presets">
         <button
-          aria-pressed={bps === baseRate}
-          onClick={() => edit(baseRate)}
+          aria-pressed={percent === lpPercent}
+          onClick={() => edit(lpPercent)}
           type="button"
         >
-          Original · {baseRate} bps
+          Original · {lpPercent}%
         </button>
-        {estimate !== undefined && (
-          <button
-            aria-pressed={bps === estimate}
-            onClick={() => edit(estimate)}
-            type="button"
-          >
-            Estimate · {estimate} bps
-          </button>
-        )}
+        <button
+          aria-pressed={percent === nearest}
+          onClick={() => edit(nearest)}
+          type="button"
+        >
+          Near tie · {nearest}%
+        </button>
       </div>
       <div className="walk-curve">
         <div className="walk-zero" style={{ top: amount(y(0)) }}>
@@ -197,23 +188,25 @@ function CostPlot({
             vectorEffect="non-scaling-stroke"
           />
         </svg>
-        <span className="walk-guide" style={{ left: amount(x(costs.limit)) }}>
+        <span
+          className="walk-guide"
+          style={{ left: amount(x(trial.breakEven)) }}
+        >
           Break-even
-          <br />≈ {costs.limit.toFixed(1)} bps
+          <br />≈ {trial.breakEven.toFixed(1)}%
         </span>
         <span
           className="walk-handle"
-          style={{ left: amount(x(bps)), top: amount(y(trial.edge)) }}
+          style={{ left: amount(x(percent)), top: amount(y(trial.edge)) }}
         />
         <input
-          aria-label="Round-trip swap cost in basis points"
-          aria-valuetext={`${bps} basis points, ${money(trial.edge)} vs. holding`}
-          max={maxRate}
-          min={minRate}
+          aria-label="Share of pool fees paid to liquidity providers"
+          aria-valuetext={`${percent}%, ${money(trial.edge)} vs. holding`}
+          max={maxShare}
+          min={minShare}
           onChange={(e) => edit(e.currentTarget.valueAsNumber)}
-          step={0.01}
           type="range"
-          value={bps}
+          value={percent}
         />
         <span className="walk-ends" style={{ top: amount(y(left.edge)) }}>
           {money(left.edge)}
@@ -223,22 +216,13 @@ function CostPlot({
         </span>
       </div>
       <div className="walk-axis">
-        <span>{minRate} bps</span>Drag to change costs<span>{maxRate} bps</span>
+        <span>{minShare}%</span>Drag to change fee share<span>{maxShare}%</span>
       </div>
     </div>
   );
 }
 
-function CostResult({
-  study,
-  bps,
-  edit,
-}: {
-  study: DailyEntries;
-  bps: number;
-  edit: (rate: number) => void;
-}) {
-  const trial = compareCosts(study, bps);
+function FeeResult({ study, trial, edit }: FeeProps) {
   const winner =
     trial.edge > 0 ? "LP finishes ahead" : "holding finishes ahead";
   const title = trial.tie ? "there’s no clear winner" : winner;
@@ -246,30 +230,22 @@ function CostResult({
     <>
       <div className="walk-lead">
         <h1>
-          At {bps.toFixed(2)} bps per entry,
+          At a {trial.percent}% fee share,
           <br />
           {title}.
         </h1>
         <p>
-          One basis point (bp) is 0.01%, or $0.10 per $1,000 entry.{" "}
-          {study.costs.estimate !== undefined && (
-            <>
-              The {study.costs.estimate.rate} bps estimate comes from the single
-              replay.{" "}
-            </>
-          )}{" "}
-          Actual past swap costs are unknown.
+          The original estimate assumes liquidity providers split{" "}
+          <strong>{study.settings.lpPercent}% of pool fees</strong>. Change that
+          percentage while keeping volume, prices and liquidity fixed.
         </p>
       </div>
       <div className="walk-stage">
-        <CostPlot bps={bps} edit={edit} study={study} />
+        <FeePlot edit={edit} study={study} trial={trial} />
         <div aria-live="polite" className="walk-ledger">
           <h2>Across 30 entries</h2>
           <dl>
-            <div>
-              <dt>Cost per entry</dt>
-              <dd>{usdAmount(trial.perEntry)}</dd>
-            </div>
+            <Stat label="Estimated LP fees" value={trial.fees} />
             <Stat
               color={tone(trial.pnl)}
               label="LP net P&L"
@@ -297,9 +273,8 @@ function CostResult({
 
 function Guide({ day, study }: { day: Day; study: DailyEntries }) {
   const [step, setStep] = useState(0);
-  const [bps, edit] = useState(study.costs.estimate?.rate ?? baseRate);
-  const close = step === 2;
-  const link = compareCosts(study, bps).link;
+  const [percent, edit] = useState(study.settings.lpPercent);
+  const trial = step === 2 ? compareFees(study, percent) : undefined;
   const change = (next: number) => {
     setStep(next);
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -327,7 +302,9 @@ function Guide({ day, study }: { day: Day; study: DailyEntries }) {
         </div>
         {step === 0 && <DayResult day={day} study={study} />}
         {step === 1 && <MonthResult study={study} />}
-        {close === true && <CostResult bps={bps} edit={edit} study={study} />}
+        {trial !== undefined && (
+          <FeeResult edit={edit} study={study} trial={trial} />
+        )}
         <div className="walk-actions">
           {step === 0 ? (
             <Link href="/example" prefetch={false}>
@@ -338,8 +315,8 @@ function Guide({ day, study }: { day: Day; study: DailyEntries }) {
               <ArrowLeft size={16} /> Back
             </button>
           )}
-          {close ? (
-            <Link className="walk-next" href={link} prefetch={false}>
+          {trial ? (
+            <Link className="walk-next" href={trial.link} prefetch={false}>
               Explore these results <ArrowRight size={17} />
             </Link>
           ) : (
@@ -348,7 +325,7 @@ function Guide({ day, study }: { day: Day; study: DailyEntries }) {
               onClick={() => change(step + 1)}
               type="button"
             >
-              {step === 0 ? "Test 30 earlier days" : "Test swap costs"}{" "}
+              {step === 0 ? "Test 30 earlier days" : "Test fee share"}{" "}
               <ArrowRight size={17} />
             </button>
           )}
@@ -357,7 +334,7 @@ function Guide({ day, study }: { day: Day; study: DailyEntries }) {
       <div className="walk-note">
         <p>
           {step === 0
-            ? "13–14 Dec 2026 · 20:00 UTC. The previous 24 hours of prices set the range. Fee estimates use Fabriq data and 100 Solana snapshots. Costs include both swaps and $0.05 fixed."
+            ? "13–14 Dec 2026 · 20:00 UTC. The previous 24 hours of prices set the range. Fee estimates use 100 Solana snapshots."
             : "13 Nov–12 Dec 2026 · No compounding. Each UTC day uses the preceding 24 hours to set its range. We pair hourly prices and volume with 100 Solana depth samples about seven hours apart."}
         </p>
       </div>

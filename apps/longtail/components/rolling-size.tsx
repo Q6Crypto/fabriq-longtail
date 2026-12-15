@@ -129,16 +129,15 @@ export function RollingSize({ report, capital, costUsd, controls }: Props) {
         <summary>How sizing works · No fee income assumed</summary>
         <p>
           For each {report.days}-day window, we measure the largest loss from
-          the deposit at entry or a daily close, including one round trip. We
+          the deposit at entry or a daily close, including the fixed cost. We
           sort the losses and use the first value at or above the 95th
           percentile. “Over” counts those still above budget at the proposed
           size.
         </p>
         <p>
           Applying a size updates the deposit across the page. Fixed costs stay
-          constant and swap costs scale with the deposit. Changing volume
-          affects the after-fee count only. Intraday losses, future losses and
-          actual trading costs can be higher.
+          constant. Changing volume affects the after-fee count only. Intraday
+          losses, future losses and actual trading costs can be higher.
         </p>
       </details>
     </section>

@@ -128,7 +128,7 @@ export function EntryWindows({
         {result.range ? "the same native price range" : "full-range liquidity"}.{" "}
         Each runs for {duration(rows[0].minutes)} with{" "}
         {usdAmount(result.capital)} and {usdAmount(result.costUsd ?? 0)} in
-        round-trip costs.
+        fixed costs.
         {Boolean(result.costUsd) &&
           rows.every((r) => r.coverage.missingFeesUsd === 0) && (
             <>

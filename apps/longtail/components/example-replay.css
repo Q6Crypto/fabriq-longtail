@@ -317,7 +317,6 @@
   font-size: clamp(19px, 2vw, 26px);
 }
 .example-metrics strong:not(.gain, .loss),
-.example-total b,
 .example-insight b,
 .example-verdict b,
 .example-sources b {
@@ -350,34 +349,6 @@
 #entry-windows {
   scroll-margin-top: 18px;
 }
-.example-trial {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  grid-column: 1 / -1;
-  flex-wrap: wrap;
-}
-.example-trial b {
-  color: #eeeef4;
-  white-space: nowrap;
-}
-.example-trial button {
-  padding: 8px;
-  font-size: 12px;
-  font-weight: 550;
-  color: #ff9d69;
-  background: #ff651e15;
-  border-radius: 6px;
-}
-.example-trial button:enabled:hover {
-  background: #ff651e28;
-}
-.example-trial button:disabled {
-  opacity: 1;
-  color: #c3c3ce;
-  background: var(--raised);
-}
 .example-controls {
   display: flex;
   flex-direction: column;
@@ -385,10 +356,6 @@
 }
 .example-controls h2 {
   font-size: 16px;
-}
-.example-controls .swap-check {
-  grid-column: 1 / -1;
-  margin: 0;
 }
 .example-chart .growth-check {
   margin: 8px 0;
@@ -412,9 +379,6 @@
   padding: 3px;
   background: #0b0b0e;
   margin: 0 0 8px;
-}
-.example-rate {
-  line-height: 1.6;
 }
 .example-liquidity {
   display: grid;
@@ -474,11 +438,6 @@
   font-size: 15px;
   min-height: 42px;
   font-weight: 550;
-}
-.example-costs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
 }
 .example-total,
 .example-error {
@@ -640,7 +599,6 @@
     align-items: center;
   }
   .example-controls > .between:first-child,
-  .example-rate,
   .example-total,
   .example-error {
     grid-column: 1 / -1;

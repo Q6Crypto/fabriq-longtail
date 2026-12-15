@@ -85,6 +85,7 @@ function reference(
   fitted?: { low: number; high: number }
 ) {
   const { original: r, example } = day;
+  equal(r.costUsd, 0.05);
   const { low, high, spot, units, share } = position(day, fitted);
   const { rates } = terms(example);
   const rate = (rates.feeBps * rates.lpPercent * share) / 1_000_000;
@@ -118,22 +119,21 @@ function reference(
     const root = Math.sqrt(Math.min(high, Math.max(low, price)));
     const baseChange = units * (1 / root - 1 / Math.sqrt(spot));
     const quoteChange = units * (root - Math.sqrt(spot));
-    const before =
-      (price * baseChange + quoteChange) * quote - (r.costUsd ?? 0);
+    const before = (price * baseChange + quoteChange) * quote - 0.05;
     return { end, capped, raw, before };
   });
 }
 
 const cappedOutcomes = {
   pump: {
-    1: [82, "-1.78"],
-    7: [66, "-11.18"],
-    30: [45, "-56.54"],
+    1: [89, "-0.18"],
+    7: [71, "-9.58"],
+    30: [46, "-54.94"],
   },
   xsol: {
-    1: [55, "2.27"],
-    7: [45, "13.04"],
-    30: [14, "-112.31"],
+    1: [64, "4.77"],
+    7: [47, "15.54"],
+    30: [15, "-109.81"],
   },
 } as const;
 
@@ -228,13 +228,13 @@ function midpoint(values: number[]) {
 // Exercise both even and odd samples without rounding the selected median
 // to the compact dollar amount shown in the interface.
 for (const [example, days, cap, matched, medianEdge, medianFees] of [
-  ["pump", 1, undefined, 82, "-1.78", "6.83"],
-  ["pump", 1, "median", 92, "0.43", "10.34"],
-  ["pump", 1, 2_200_000, 90, "0.04", "9.21"],
-  ["pump", 7, 2_200_000, 83, "-2.28", "24.21"],
-  ["xsol", 1, "median", 54, "1.43", "9.01"],
-  ["xsol", 1, 10_000, 47, "0.36", "6.64"],
-  ["xsol", 30, "median", 16, "-36.05", "40.83"],
+  ["pump", 1, undefined, 89, "-0.18", "6.83"],
+  ["pump", 1, "median", 97, "2.03", "10.34"],
+  ["pump", 1, 2_200_000, 95, "1.64", "9.21"],
+  ["pump", 7, 2_200_000, 86, "-0.68", "24.21"],
+  ["xsol", 1, "median", 63, "3.93", "9.01"],
+  ["xsol", 1, 10_000, 59, "2.86", "6.64"],
+  ["xsol", 30, "median", 16, "-33.55", "40.83"],
 ] as const) {
   test(`${example} ${days}d Balanced applies the ${cap ?? "replay"} volume cap per day`, async () => {
     const day = await fixture(example);

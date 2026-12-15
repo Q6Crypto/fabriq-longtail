@@ -18,10 +18,10 @@ function close(actual: number | undefined, expected: number) {
 test("equal USD declines keep the native ratio fixed and charge costs once", async () => {
   const { original, snapshot } = await day;
   const both = edgeScenario(original, snapshot, 0.1, -0.1);
-  close(both?.adverse, -101.65);
+  close(both?.adverse, -100.05);
   close(both?.inventory?.base, original.entry.base);
   close(both?.inventory?.quote, original.entry.quote);
-  close(edgeScenario(original, snapshot, 0, 0)?.adverse, -1.65);
+  close(edgeScenario(original, snapshot, 0, 0)?.adverse, -0.05);
   equal(edgeScenario(original, snapshot, 0.05, -1)?.adverse, undefined);
 });
 
@@ -35,13 +35,13 @@ test("a USD quote shock rebalances the pool into the correct token", async () =>
   equal(high.inventory.quote, 0);
   close(
     low.adverse,
-    low.inventory.quote * original.entryQuoteUsd * 0.9 - 1000 - 1.65
+    low.inventory.quote * original.entryQuoteUsd * 0.9 - 1000 - 0.05
   );
   close(
     high.adverse,
     high.inventory.base * original.entryPrice * (1 - dayBook.closeDrawdown) -
       1000 -
-      1.65
+      0.05
   );
   // Both scenarios are already fully in PUMP, so a further SOL rise has no effect.
   close(high.adverse, flat.adverse ?? Number.NaN);
@@ -68,10 +68,10 @@ test("the largest affordable cent survives repricing under each quote move", asy
       budget: 25,
       fixed: 0.05,
       capital: 1000,
-      costUsd: 1.65,
+      costUsd: 0.05,
       adverse: pnl(1000),
     });
-    equal(amount, move < 0 ? 257.71 : 548.74);
+    equal(amount, move < 0 ? 262.04 : 568.75);
     ok(pnl(amount) >= -25);
     ok(pnl(amount + 0.01) < -25);
   }

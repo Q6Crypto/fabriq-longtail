@@ -1,13 +1,7 @@
 import { equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import {
-  baseRate,
-  compareCosts,
-  guideStudy,
-  maxRate,
-  minRate,
-} from "../demo/decision";
+import { compareFees, guideStudy, maxShare, minShare } from "../demo/decision";
 import { checkExample, recalculate } from "./day";
 import { dailyEntries, replaySummary } from "./refit";
 import { restoredScenario } from "./scenario";
@@ -15,46 +9,41 @@ import { restoredScenario } from "./scenario";
 const capture = new URL("../../public/pump-day.json", import.meta.url);
 const read = () => checkExample(JSON.parse(readFileSync(capture, "utf8")));
 
-test("the three demo steps trace one deposit through fees, timing and actual replay cost assumptions", async () => {
+test("the demo compares a fixed-cost deposit with holding and tests LP fee income", async () => {
   const day = await read();
   const study = guideStudy(day);
-  ok(study?.costs.estimate);
+  ok(study);
   const r = day.original;
-  equal(r.pnl.toFixed(2), "-12.50");
-  equal((r.finalValue - r.holdValue).toFixed(2), "5.55");
-  equal(study.selected.wins, 21);
+  equal(r.costUsd, 0.05);
+  equal(r.fees.toFixed(2), "8.18");
+  equal(r.pnl.toFixed(2), "-10.90");
+  equal((r.finalValue - r.holdValue).toFixed(2), "7.15");
+  equal(study.selected.wins, 23);
   equal(study.selected.profitable, 13);
-  const original = compareCosts(study, baseRate);
-  equal(original.edge.toFixed(2), "0.85");
-  equal(original.tie, true);
-  equal(study.costs.limit.toFixed(3), "16.282");
-  ok(Math.abs(compareCosts(study, study.costs.limit).edge) < 1e-9);
-  const estimated = compareCosts(study, study.costs.estimate.rate);
-  equal(estimated.edge.toFixed(2), "-3.62");
-  equal(estimated.tie, true);
-  equal(compareCosts(study, minRate).tie, false);
-  equal(compareCosts(study, maxRate).tie, false);
-  ok(estimated.low < 0 && estimated.high > 0);
+  const original = compareFees(study, study.settings.lpPercent);
+  equal(original.edge.toFixed(2), "48.85");
+  equal(original.pnl.toFixed(2), "-280.20");
+  equal(original.fees.toFixed(2), "247.71");
+  equal(original.tie, false);
+  equal(original.breakEven.toFixed(3), "69.844");
+  ok(Math.abs(compareFees(study, original.breakEven).edge) < 1e-9);
+  const near = compareFees(study, Math.round(original.breakEven));
+  equal(near.tie, true);
+  ok(near.low < 0 && near.high > 0);
+  ok(compareFees(study, minShare).high < 0);
+  ok(compareFees(study, maxShare).low > 0);
 });
 
 test("demo slider, fee band and linked full scenario agree to sub-cent precision across the plotted interval", async () => {
   const day = await read();
   const study = guideStudy(day);
-  ok(study?.costs.estimate);
-  for (const bps of [
-    minRate,
-    13.46,
-    baseRate,
-    16.28,
-    16.29,
-    study.costs.estimate.rate,
-    23.99,
-    maxRate,
-  ]) {
-    const trial = compareCosts(study, bps);
+  ok(study);
+  for (let percent = minShare; percent <= maxShare; percent++) {
+    const trial = compareFees(study, percent);
     const url = new URL(trial.link, "https://longtail.fabriq.trade");
     equal(url.hash, "#daily");
     const scenario = restoredScenario(day, url.search);
+    equal(scenario.retention, percent);
     const result = recalculate(day, scenario.settings)[scenario.profile];
     const again = dailyEntries(day, result, scenario);
     ok(again);
@@ -64,24 +53,24 @@ test("demo slider, fee band and linked full scenario agree to sub-cent precision
     ok(Math.abs(again.selected.totalPnl - trial.pnl) < 1e-8);
     ok(Math.abs(again.stress.low - trial.low) < 1e-8);
     ok(Math.abs(again.stress.high - trial.high) < 1e-8);
-    ok(Math.abs(again.settings.costUsd - trial.perEntry) < 1e-8);
+    equal(again.settings.costUsd, 0.05);
   }
 });
 
-test("24 bps handoff distinguishes a one-day advantage from the 30-entry shortfall", async () => {
+test("a lower LP fee share changes the 30 entries while preserving the single replay", async () => {
   const day = await read();
-  const scenario = restoredScenario(day, "?bps=24");
+  const scenario = restoredScenario(day, "?share=50");
   const result = recalculate(day, scenario.settings)[scenario.profile];
   const study = dailyEntries(day, result, scenario);
   ok(study);
   const replay = replaySummary(result);
   const daily = replaySummary(result, study);
   equal(replay.label, "24h replay");
-  equal(replay.delta.toFixed(2), "4.75");
-  equal(replay.net.toFixed(2), "-13.30");
+  equal(replay.delta.toFixed(2), "7.15");
+  equal(replay.net.toFixed(2), "-10.90");
   equal(replay.capital, 1000);
   equal(daily.label, "30 entries");
-  equal(daily.delta.toFixed(2), "-23.15");
-  equal(daily.net.toFixed(2), "-352.20");
+  equal(daily.delta.toFixed(2), "-56.50");
+  equal(daily.net.toFixed(2), "-385.55");
   equal(daily.capital, 30_000);
 });

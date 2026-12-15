@@ -121,33 +121,15 @@ export type FormValues = {
   lookback: Lookback;
   capital: string;
   overhead?: string;
-  swapBps?: string;
-  // Only present after a user applies a depth-based estimate.
-  swapOrigin?: {
-    capital: number;
-    low?: number;
-    high?: number;
-    start: number;
-    end: number;
-  };
 };
+
 export function roundTripCost(form: FormValues) {
-  const overhead = Number(form.overhead || 0);
-  const swapBps = Number(form.swapBps || 0);
-  const capital = Number(form.capital);
-  const total = overhead + capital * (swapBps / 10_000);
-  if (
-    !(
-      overhead >= 0 &&
-      swapBps >= 0 &&
-      Number.isFinite(total) &&
-      total <= capital
-    )
-  ) {
-    return;
+  const fixed = Number(form.overhead || 0);
+  if (Number.isFinite(fixed) && fixed >= 0 && fixed <= Number(form.capital)) {
+    return fixed;
   }
-  return total;
 }
+
 export function parseSimulation(
   market: Pick<Pool, "address" | "dex" | "binStep">,
   form: FormValues,

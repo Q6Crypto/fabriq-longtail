@@ -157,7 +157,7 @@ function DailyRun({
     market.createdAt !== undefined && market.createdAt > end - 31 * day;
   let message = error;
   if (!valid) {
-    message = "Check your deposit and round-trip costs above.";
+    message = "Check your deposit and fixed costs above.";
   }
   if (young) {
     message =

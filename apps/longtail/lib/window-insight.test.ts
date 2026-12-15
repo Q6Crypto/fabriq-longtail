@@ -78,12 +78,12 @@ test("xSOL 30-day outcomes concentrate in one span of October end dates", async 
 
 test("PUMP distinguishes half fees, absolute losses and relative outperformance", async () => {
   const daily = await balanced("pump", 1);
-  equal(daily.profitable, 107);
-  equal(daily.coveredLosses, 33);
-  equal(daily.halfMedian.toFixed(2), "-2.22");
+  equal(daily.profitable, 109);
+  equal(daily.coveredLosses, 34);
+  equal(daily.halfMedian.toFixed(2), "-0.62");
   equal(daily.cluster, undefined);
   const monthly = await balanced("pump", 30);
-  equal(monthly.worstNet.toFixed(2), "-489.38");
+  equal(monthly.worstNet.toFixed(2), "-487.78");
 });
 test("one-day fee sensitivity reprices each window, avoids upside extrapolation and skips longer fits", () => {
   const report = {

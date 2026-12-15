@@ -152,10 +152,10 @@ test("without refitting, the 30d PUMP comparison keeps the original inventory an
     report.rolling,
     rollingCoverage(original, snapshot, { ...inputs, turnover }, pricing)
   );
-  equal(report.rolling.covered, 45);
+  equal(report.rolling.covered, 46);
   equal(report.sensitivity.historical.covered, 79);
-  equal(report.sensitivity.capped.medianEdge.toFixed(2), "-56.54");
-  equal(report.sensitivity.historical.medianEdge.toFixed(2), "26.42");
+  equal(report.sensitivity.capped.medianEdge.toFixed(2), "-54.94");
+  equal(report.sensitivity.historical.medianEdge.toFixed(2), "28.02");
 });
 
 test("copyPlan keeps only plan fields and detaches the range", () => {

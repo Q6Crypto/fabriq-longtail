@@ -3,7 +3,7 @@ import { Walkthrough } from "./walkthrough";
 
 const title = "Did fees beat holding? · Fabriq Longtail";
 const description =
-  "Follow one PUMP/SOL position, test 30 earlier entries and adjust the cost that changes the result. An interactive Solana LP replay.";
+  "Follow one PUMP/SOL position, test 30 earlier entries and see how the share of fees paid to liquidity providers changes the result.";
 export const metadata: Metadata = {
   title,
   description,

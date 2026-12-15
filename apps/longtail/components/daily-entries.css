@@ -364,23 +364,6 @@
     margin: 3px 0 0 12px;
   }
 }
-.refit-cost {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  background: #15151a;
-  border-radius: 8px;
-  padding: 12px 14px;
-  overflow-wrap: anywhere;
-}
-.refit-cost > div {
-  flex: 1 1 330px;
-  min-width: 0;
-}
-.refit-cost p {
-  margin-top: 2px;
-}
 .refit-caution a {
   display: inline-flex;
   align-items: center;
@@ -404,8 +387,7 @@
   font-size: 12px;
   color: var(--muted);
 }
-.refit-basis button,
-.refit-cost button {
+.refit-basis button {
   padding: 9px 14px;
   min-height: 42px;
   border: 1px solid #69341d;
@@ -414,10 +396,6 @@
   border-radius: 7px;
   font-weight: 600;
 }
-.refit-basis button:hover,
-.refit-cost button:hover {
+.refit-basis button:hover {
   border-color: var(--orange);
-}
-.refit-cost button:disabled {
-  opacity: 0.5;
 }

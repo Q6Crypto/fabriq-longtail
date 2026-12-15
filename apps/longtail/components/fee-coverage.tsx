@@ -19,7 +19,6 @@ type Props = RollingControls & {
   sizing: RollingSizeControls;
   selected: Profile;
   choose: (profile: Profile) => void;
-  swapBps: number;
   setPercent: (percent?: number) => void;
   defaultPercent: number;
   horizon: Horizon;
@@ -42,10 +41,9 @@ function CoverageBar({ count, total }: { count: number; total: number }) {
 
 function RangeCard({
   row,
-  swapBps,
   selected,
   choose,
-}: Pick<Props, "swapBps" | "selected" | "choose"> & { row: FeeCases[number] }) {
+}: Pick<Props, "selected" | "choose"> & { row: FeeCases[number] }) {
   const r = row.rolling;
   if (!r) {
     return null;
@@ -62,9 +60,7 @@ function RangeCard({
         {row.percent === 100 && <strong>Gross · no cut</strong>}
       </span>
       {row.unknownImpact === true && (
-        <span className="fee-caution">
-          Price impact unknown · {swapBps} bps assumed
-        </span>
+        <span className="fee-caution">Price impact excluded</span>
       )}
       <CoverageBar count={r.covered} total={r.total} />
       <span>
@@ -121,7 +117,6 @@ export function FeeCoverage({
   rows,
   selected,
   choose,
-  swapBps,
   setPercent,
   defaultPercent,
   horizon,
@@ -221,13 +216,12 @@ export function FeeCoverage({
                 key={row.profile}
                 row={row}
                 selected={selected}
-                swapBps={swapBps}
               />
             ))}
           </div>
           <p className="rolling-note">
             One range fits the saved entry and stays fixed across earlier
-            windows. Each pays one round trip. We spread volume uniformly
+            windows. Each pays the fixed fee once. We spread volume uniformly
             between daily closes. Actual depth, intraday swings and fees can
             differ. Both LP and holding can lose money.
           </p>

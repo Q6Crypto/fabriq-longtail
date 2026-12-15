@@ -92,7 +92,7 @@ test("lookback fields round-trip presets and mixed durations to exact minutes", 
   equal(lookbackMinutes({ days: "1", hours: "2", minutes: "" }), 1560);
 });
 
-test("round-trip network costs and proportional slippage survive the API query", () => {
+test("fixed fees survive the API query and legacy swap rates are ignored", () => {
   const market = { address: "A", dex: "raydium_cpmm" };
   const fields = {
     low: "",
@@ -104,7 +104,10 @@ test("round-trip network costs and proportional slippage survive the API query",
   };
   const order = parseSimulation(market, fields);
   ok(typeof order !== "string");
-  equal(order.costUsd, 1.25);
+  equal(order.costUsd, 0.25);
+  const larger = parseSimulation(market, { ...fields, capital: "2500" });
+  ok(typeof larger !== "string");
+  equal(larger.costUsd, 0.25);
   const query = new URLSearchParams(simulationQuery(order));
   deepEqual(simulationInput(query), order);
   for (const invalid of ["-1", "1001", "Infinity", "abc"]) {

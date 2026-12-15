@@ -132,48 +132,49 @@ async function studyFor(name: Example) {
   ok(study);
   return study;
 }
-test("independent PUMP hourly benchmark flips at double liquidity", async () => {
+test("the PUMP hourly benchmark breaks even just below the opening liquidity", async () => {
   const s = await studyFor("pump");
-  equal(s.losses, 10);
-  ok(typeof s.limit === "number" && Math.abs(s.limit - 0.791_307_373_3) < 1e-8);
+  equal(s.losses, 11);
+  ok(typeof s.limit === "number" && Math.abs(s.limit - 0.983_024_529_5) < 1e-8);
   equal(s.calibration.replayShare.toFixed(6), "0.004630");
   equal(s.calibration.sampleShare?.toFixed(6), "0.005149");
   equal(s.calibration.hourlyFees.toFixed(2), "7.09");
   equal(s.calibration.fiveMinute?.toFixed(2), "8.10");
   equal(s.calibration.minute.toFixed(2), "8.18");
-  equal(s.selected.totalEdge.toFixed(2), "-51.37");
-  equal(s.selected.totalPnl.toFixed(2), "-380.42");
+  equal(s.selected.totalEdge.toFixed(2), "-3.37");
+  equal(s.selected.totalPnl.toFixed(2), "-332.42");
   equal(s.selected.totalHold.toFixed(2), "-329.05");
-  equal(s.selected.meanEdge.toFixed(2), "-1.71");
-  equal(s.cases[0].totalEdge.toFixed(2), "142.98");
-  equal(s.cases[2].totalEdge.toFixed(2), "-148.97");
+  equal(s.selected.meanEdge.toFixed(2), "-0.11");
+  equal(s.cases[0].totalEdge.toFixed(2), "190.98");
+  equal(s.cases[2].totalEdge.toFixed(2), "-100.97");
   equal(s.selected.profitable, 13);
   deepStrictEqual(
     s.cases
       .slice(0, 3)
       .map((c) => [c.wins, c.medianEdge.toFixed(2), c.medianPnl.toFixed(2)]),
     [
-      [25, "5.23", "-4.15"],
-      [18, "1.29", "-9.24"],
-      [11, "-0.76", "-11.01"],
+      [25, "6.83", "-2.55"],
+      [21, "2.89", "-7.64"],
+      [16, "0.84", "-9.41"],
     ]
   );
   const best = s.selected.rows.reduce((a, b) => (a.edge > b.edge ? a : b));
   equal(best.day, Date.UTC(2026, 11, 4));
-  equal(best.edge.toFixed(2), "11.19");
-  equal(best.pnl.toFixed(2), "-146.34");
+  equal(best.edge.toFixed(2), "12.79");
+  equal(best.pnl.toFixed(2), "-144.74");
 });
 test("thin-pool evidence preserves fee shortfalls and distinguishes absolute losses", async () => {
   const s = await studyFor("xsol");
   equal(s.selected.overCapacity, 28);
-  equal(s.selected.totalEdge.toFixed(2), "-333.72");
-  equal(s.selected.meanEdge.toFixed(2), "-11.12");
+  equal(s.selected.totalEdge.toFixed(2), "-258.72");
+  equal(s.selected.meanEdge.toFixed(2), "-8.62");
   equal((s.selected.maxShare * 100).toFixed(2), "47.75");
-  equal(s.selected.impossible, 7);
-  equal(s.selected.wins, 14);
-  equal(s.selected.medianPnl.toFixed(2), "-5.15");
-  equal(s.cases[2].wins, 8);
+  equal(s.selected.impossible, 6);
+  equal(s.selected.wins, 18);
+  equal(s.selected.medianPnl.toFixed(2), "-2.65");
+  equal(s.cases[2].wins, 14);
   const [header, ...lines] = entryCsv(s).split("\r\n");
+  ok(!header.includes("swap"));
   equal(lines.length, 30);
   let pnl = 0;
   let holding = 0;
@@ -181,6 +182,8 @@ test("thin-pool evidence preserves fee shortfalls and distinguishes absolute los
     const cells = line.split(",");
     equal(cells.length, header.split(",").length);
     const v = (key: string) => Number(cells[header.split(",").indexOf(key)]);
+    equal(v("round_trip_usd"), 0.05);
+    equal(v("fixed_usd"), 0.05);
     const share =
       v("position_liquidity") /
       (v("position_liquidity") +
@@ -201,7 +204,7 @@ test("thin-pool evidence preserves fee shortfalls and distinguishes absolute los
   ok(Math.abs(s.selected.totalHold - holding) < 1e-8);
   ok(Math.abs(s.selected.totalEdge - (pnl - holding)) < 1e-8);
 });
-test("xSOL opens at a costed size and the original $1,000 stress link remains reproducible", async () => {
+test("xSOL opens at $50 and the original $1,000 stress link remains reproducible", async () => {
   const day = await checkExample(
     JSON.parse(
       readFileSync(
@@ -213,8 +216,7 @@ test("xSOL opens at a costed size and the original $1,000 stress link remains re
   );
   const fresh = launchScenario(day);
   equal(fresh.settings.capital, "50");
-  equal(fresh.settings.swapBps, "50.59");
-  equal(fresh.settings.swapOrigin?.capital, 50);
+  equal(fresh.settings.overhead, "0.05");
   deepStrictEqual(restoredScenario(day, "?pool=xsol&size=priced"), fresh);
   const link = scenarioSearch("xsol", fresh);
   deepStrictEqual(restoredScenario(day, link).settings, fresh.settings);

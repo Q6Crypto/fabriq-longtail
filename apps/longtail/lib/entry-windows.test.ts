@@ -23,7 +23,7 @@ test("entry timing flags the token deposited in each one-sided window", async ()
   const balanced = render(original);
   equal(balanced.split("only at entry").length - 1, 1);
   equal(balanced.includes("SOL only at entry"), true);
-  equal(balanced.includes("$1.65 in round-trip costs"), true);
+  equal(balanced.includes("$0.05 in fixed costs"), true);
   equal(render(original, {}).includes("Quote token only at entry"), true);
   equal(
     render(recalculate(day, defaults).Conservative).includes("only at entry"),

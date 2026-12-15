@@ -3,7 +3,7 @@ import {
   maxCapital,
   replayDelayMs,
 } from "@fabriq/longtail-contracts";
-import { type EntryChoices, entryStudy, type Study } from "./entry-study";
+import { type EntryChoices, entryStudy } from "./entry-study";
 import type { LiveRefitData } from "./live-refit-data";
 import { type FormValues, roundTripCost } from "./simulation";
 
@@ -48,19 +48,12 @@ export function poolStudy(
     settings,
     choices,
   });
-  const current = Number(fields.swapBps || 0);
-  const costs: Study["costs"] = {
-    current,
-    fixed: Number(fields.overhead || 0),
-    limit: current + (study.selected.meanEdge * 10_000) / capital,
-  };
   return {
     ...study,
     source: "live" as const,
     quoteSource,
     audit: data.audit,
     quality: data.quality,
-    costs,
     example: book.pool,
     defaultPercent: lpPercent,
     schedule: data.schedule,

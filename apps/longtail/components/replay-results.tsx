@@ -23,7 +23,6 @@ import { ReplayDownload } from "./replay-download";
 import { ReplaySources, useSourceChecks } from "./replay-sources";
 import { ShareSetup } from "./share-setup";
 import { useLiveStress } from "./stress-sizing";
-import { SwapCheck } from "./swap-check";
 import { price } from "./vela-chart";
 import { VenueLink } from "./venue-link";
 
@@ -179,7 +178,6 @@ function windowControls(
 }
 export function ReplayResults({
   resize,
-  edit,
   fields,
   book,
   choose,
@@ -192,9 +190,6 @@ export function ReplayResults({
   book?: Recommendations;
   fields: FormValues;
   resize: (capital: string) => void;
-  edit: (
-    patch: Partial<Pick<FormValues, "capital" | "swapBps" | "swapOrigin">>
-  ) => void;
   choose: (name: Profile) => void;
   snapshot?: ReplaySnapshot;
   data: PoolChart;
@@ -213,10 +208,7 @@ export function ReplayResults({
   const costs =
     Number(fields.capital) === r.capital &&
     roundTripCost(fields) === (r.costUsd ?? 0)
-      ? {
-          fixedUsd: Number(fields.overhead || 0),
-          swapBps: Number(fields.swapBps || 0),
-        }
+      ? { fixedUsd: r.costUsd ?? 0, swapBps: 0 }
       : undefined;
   useEffect(() => {
     const panel = section.current;
@@ -289,16 +281,6 @@ export function ReplayResults({
         </div>
       </div>
       <ReplayCoverage result={r} snapshot={snapshot} />
-      {!updating && (
-        <SwapCheck
-          edit={edit}
-          feeBps={data.market.feeBps}
-          fields={fields}
-          quote={data.quoteToken.symbol}
-          result={r}
-          snapshot={snapshot}
-        />
-      )}
       {!(hidden || updating) && (
         <ReplaySources
           checks={checks}

@@ -20,7 +20,6 @@ import {
   readOrder,
   recalculate,
   type Settings,
-  swapLimit,
 } from "../app/example/day";
 import {
   feeCoverage,
@@ -69,7 +68,6 @@ import { ReplayCoverage } from "./replay-coverage";
 import { ReplayDownload } from "./replay-download";
 import { type PeerCaptures, SavedVenues } from "./saved-venues";
 import { StressSizing } from "./stress-sizing";
-import { SwapCheck } from "./swap-check";
 import "./example-replay.css";
 
 function outcome(amount: number) {
@@ -112,8 +110,6 @@ function StudyLink({ study }: { study: DailyEntries }) {
 function Readout({
   study,
   benchmark,
-  settings,
-  edit,
   example,
   profile,
   result,
@@ -122,8 +118,6 @@ function Readout({
 }: {
   study?: DailyEntries;
   benchmark: SimulationResult;
-  settings: Settings;
-  edit: (patch: Partial<Settings>) => void;
   result: SimulationResult;
   snapshot: Day["snapshot"];
   widest: SimulationResult;
@@ -180,16 +174,6 @@ function Readout({
       <PnlChart result={result} snapshot={snapshot} />
       {study !== undefined && <StudyLink study={study} />}
       <ReplayCoverage result={result} snapshot={snapshot} />
-      {example === "xsol" && (
-        <SwapCheck
-          edit={edit}
-          feeBps={Number(examples[example].bps)}
-          fields={settings}
-          quote="SOL"
-          result={result}
-          snapshot={snapshot}
-        />
-      )}
       <ExamplePrice
         result={result}
         snapshot={snapshot}
@@ -218,7 +202,6 @@ function Readout({
 }
 
 type CaseProps = {
-  example: Example;
   snapshot: Day["snapshot"];
   result: SimulationResult;
   profile: Profile;
@@ -230,7 +213,6 @@ type CaseProps = {
 };
 
 function Controls({
-  example,
   snapshot,
   result,
   profile,
@@ -240,8 +222,6 @@ function Controls({
   reset,
   error,
 }: CaseProps) {
-  const limit = swapLimit(result, Number(draft.overhead || 0));
-  const trial = limit !== undefined ? Math.floor(limit) : undefined;
   return (
     <section
       aria-label="Edit replay"
@@ -286,59 +266,18 @@ function Controls({
           value={draft.capital}
         />
       </label>
-      <div className="example-costs">
-        <label>
-          Fixed cost (USD)
-          <input
-            inputMode="decimal"
-            min="0"
-            onChange={(e) => edit({ overhead: e.target.value })}
-            placeholder="0"
-            step="any"
-            type="number"
-            value={draft.overhead}
-          />
-        </label>
-        <label>
-          Swap cost (bps)
-          <input
-            inputMode="decimal"
-            min="0"
-            onChange={(e) => edit({ swapBps: e.target.value })}
-            placeholder="0"
-            step="any"
-            type="number"
-            value={draft.swapBps}
-          />
-        </label>
-      </div>
-      {!error && trial !== undefined && limit !== undefined && (
-        <div className="example-trial">
-          <small>
-            Swap break-even <b>{limit.toFixed(1)} bps</b>
-          </small>
-          <button
-            disabled={trial === Number(draft.swapBps)}
-            onClick={() => edit({ swapBps: String(trial) })}
-            type="button"
-          >
-            {trial === Number(draft.swapBps) ? "Testing" : "Test"} {trial} bps
-          </button>
-        </div>
-      )}
-      <small className="example-rate">
-        1 bp is 0.01% of your deposit. Swap costs cover both trades.
-      </small>
-      {example === "pump" && !error && (
-        <SwapCheck
-          edit={edit}
-          feeBps={Number(examples[example].bps)}
-          fields={draft}
-          quote="SOL"
-          result={result}
-          snapshot={snapshot}
+      <label>
+        Fixed cost (USD)
+        <input
+          inputMode="decimal"
+          min="0"
+          onChange={(e) => edit({ overhead: e.target.value })}
+          placeholder="0"
+          step="any"
+          type="number"
+          value={draft.overhead}
         />
-      )}
+      </label>
       {snapshot.hourlyFeeMinutes > 0 && (
         <div className="example-liquidity">
           <b>{usdAmount(snapshot.rows[5])} in pool at entry</b>
@@ -364,9 +303,9 @@ function Controls({
           {error} Showing the last valid setup.
         </p>
       ) : (
-        <div className="between example-total">
-          Round-trip costs <b>{usdAmount(result.costUsd ?? 0)}</b>
-        </div>
+        <small className="example-total">
+          The fixed fee applies once per position. Swap costs are excluded.
+        </small>
       )}
     </section>
   );
@@ -537,15 +476,11 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const error = typeof order === "string" ? order : undefined;
   function edit(patch: Partial<Settings>) {
     const next = { ...draft, ...patch };
-    if ("swapBps" in patch) {
-      next.swapOrigin = patch.swapOrigin;
-    }
     setDraft(next);
     if (typeof readOrder(day, next) !== "string") {
       control.change({ settings: next });
     }
   }
-  const applyCost = error === undefined ? edit : undefined;
   function reset() {
     const start = launchScenario(day);
     setDraft(start.settings);
@@ -580,11 +515,9 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       <div className="example-workspace">
         <Readout
           benchmark={baseline[profile]}
-          edit={edit}
           example={example}
           profile={profile}
           result={result}
-          settings={active}
           snapshot={day.snapshot}
           study={study}
           widest={outcomes.Conservative}
@@ -606,7 +539,6 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
             draft={draft}
             edit={edit}
             error={error}
-            example={example}
             profile={profile}
             reset={reset}
             result={result}
@@ -617,11 +549,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       </div>
       <CompareNav example={example} section={section} />
       {activeStudy !== undefined && (
-        <DailyTest
-          applyCost={applyCost}
-          control={control}
-          study={activeStudy}
-        />
+        <DailyTest control={control} study={activeStudy} />
       )}
       {section === "venues" && (
         <SavedVenues
@@ -683,7 +611,6 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
               resize: (capital) => edit({ capital }),
               invalid: error !== undefined,
             }}
-            swapBps={Number(active.swapBps || 0)}
           />
         )}
         <EntryWindows

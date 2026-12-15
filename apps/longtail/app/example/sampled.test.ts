@@ -95,53 +95,53 @@ test("aggregate depth limit reprices individual samples, including changes of ca
   );
 });
 
-test("21 wins can be an aggregate near tie when liquidity is sampled on the actual days", async () => {
+test("sampled days deduct only the fixed fee from each separate position", async () => {
   const { report: r } = await run("pump");
   equal(r.sampled, true);
   const s = r.selected;
-  equal(s.wins, 21);
+  equal(s.wins, 23);
   equal(s.profitable, 13);
-  equal(r.losses, 11);
-  equal(s.totalEdge.toFixed(6), "0.845954");
-  equal(s.totalPnl.toFixed(2), "-328.20");
-  equal(s.medianEdge.toFixed(2), "2.20");
+  equal(r.losses, 13);
+  equal(s.totalEdge.toFixed(6), "48.845954");
+  equal(s.totalPnl.toFixed(2), "-280.20");
+  equal(s.medianEdge.toFixed(2), "3.80");
   equal(
     s.rows.reduce((sum, row) => sum + row.fees, 0).toFixed(6),
     "247.708718"
   );
   equal(s.maxShare.toFixed(7), "0.0148033");
-  equal(r.alternateEdge.toFixed(2), "-51.37");
-  equal(r.cases[2].totalEdge.toFixed(2), "-122.75");
-  ok(typeof r.limit === "number" && Math.abs(r.limit - 1.003_440_88) < 1e-8);
+  equal(r.alternateEdge.toFixed(2), "-3.37");
+  equal(r.cases[2].totalEdge.toFixed(2), "-74.75");
+  ok(typeof r.limit === "number" && Math.abs(r.limit - 1.246_634_46) < 1e-8);
   equal(
     (await run("pump", "?bps=18")).report.selected.totalEdge.toFixed(2),
-    "-5.15"
+    "48.85"
   );
   equal(
     (
       await run("pump", "?range=Conservative")
     ).report.selected.totalEdge.toFixed(2),
-    "-3.79"
+    "44.21"
   );
   equal(
     (await run("pump", "?range=Aggressive")).report.selected.totalEdge.toFixed(
       2
     ),
-    "-4.43"
+    "43.57"
   );
 });
 
 test("thin-pool historical depth exposes peaks and edited URLs preserve the source", async () => {
   const { report } = await run("xsol");
-  equal(report.selected.totalEdge.toFixed(2), "-285.09");
+  equal(report.selected.totalEdge.toFixed(2), "-210.09");
   equal(report.selected.overCapacity, 30);
   equal(report.selected.maxShare.toFixed(6), "0.590795");
   const small = await run("xsol", "?pool=xsol&size=priced");
-  equal(small.report.selected.totalEdge.toFixed(2), "-13.32");
+  equal(small.report.selected.totalEdge.toFixed(2), "-5.74");
   equal(small.report.selected.overCapacity, 0);
   const fixed = await run("xsol", "?pool=xsol&liquidity=fixed&depth=2");
   equal(fixed.report.sampled, false);
-  equal(fixed.report.selected.totalEdge.toFixed(2), "-439.28");
+  equal(fixed.report.selected.totalEdge.toFixed(2), "-364.28");
   const restored = restoredScenario(
     fixed.day,
     scenarioSearch("xsol", fixed.scenario)
@@ -157,7 +157,7 @@ test("Raydium's fee cut reprices fees once while explicit gross links keep the p
   equal(report.defaultPercent, 84);
   equal(report.schedule?.venue, "Raydium");
   equal(report.indexedPercent?.toFixed(2), "84.08");
-  equal(gross.report.selected.totalEdge.toFixed(2), "-9.36");
+  equal(gross.report.selected.totalEdge.toFixed(2), "-1.78");
   equal(gross.report.settings.capital, 50);
   equal(gross.report.settings.costUsd, report.settings.costUsd);
   equal(gross.report.calibration.minute, report.calibration.minute);
@@ -226,30 +226,17 @@ test("CSV depth intervals reproduce all daily fees and the total after changing 
     ok(Math.abs(total - report.selected.totalEdge) < 1e-8);
   }
 });
-test("the sampled replay swap rate reprices every entry once and reconciles with an edited link", async () => {
+test("the daily study ignores legacy swap rates and charges fixed costs once per entry", async () => {
   const { report: r } = await run("pump");
-  const { estimate, limit } = r.costs;
-  ok(estimate);
-  equal(estimate.rate, 17.49);
-  equal(estimate.totalEdge.toFixed(2), "-3.62");
-  equal(limit.toFixed(3), "16.282");
   const edited = await run("pump", "?bps=17.49");
-  ok(Math.abs(edited.report.selected.totalEdge - estimate.totalEdge) < 1e-10);
-  ok(Math.abs(limit - edited.report.costs.limit) < 1e-10);
-  const at = await run("pump", `?bps=${limit}`);
-  ok(Math.abs(at.report.selected.totalEdge) < 1e-9);
-  const biggerCost = await run("pump", "?fixed=1.05");
-  ok(biggerCost.report.costs.estimate);
+  deepStrictEqual(edited.report.selected, r.selected);
+  const biggerCost = await run("pump", "?fixed=1.05&bps=99");
   ok(
-    Math.abs(
-      biggerCost.report.costs.estimate.totalEdge - estimate.totalEdge + 30
-    ) < 1e-10
+    Math.abs(biggerCost.report.selected.totalEdge - r.selected.totalEdge + 30) <
+      1e-10
   );
-  equal((await run("xsol")).report.costs.estimate, undefined);
-  const priced = await run("xsol", "?pool=xsol&size=priced");
   equal(
-    priced.report.costs.estimate?.totalEdge,
-    priced.report.selected.totalEdge
+    (await run("xsol", "?pool=xsol&size=priced")).report.settings.costUsd,
+    0.05
   );
-  equal(priced.report.costs.estimate?.rate, 50.59);
 });

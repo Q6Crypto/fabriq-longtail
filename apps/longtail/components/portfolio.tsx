@@ -481,8 +481,8 @@ function Holdings({ book }: { book: PaperBook }) {
       <footer>
         Settled fees use sampled active liquidity, with TVL estimates when depth
         is missing. Unsettled fees use TVL and the pool’s 24h fee rate. Paper
-        P&amp;L deducts the round-trip budget once. USD ranges follow the quote
-        token.
+        P&amp;L deducts the cost saved at entry once. USD ranges follow the
+        quote token.
       </footer>
     </>
   );

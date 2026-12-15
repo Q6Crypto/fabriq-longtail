@@ -217,7 +217,7 @@ test("hourly CSV traces each fit to the prior day and reconciles all fees after 
         capital: "211",
         low: "",
         high: "",
-        swapBps: "21",
+        overhead: "0.05",
         lookback: splitLookback(1440),
       }
     );

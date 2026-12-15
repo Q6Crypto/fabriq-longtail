@@ -139,9 +139,6 @@ export function useSimulatorInputs(options: Options) {
   }
   function change(patch: Partial<FormValues>) {
     const next = { ...fields, ...patch };
-    if ("swapBps" in patch) {
-      next.swapOrigin = patch.swapOrigin;
-    }
     if (patch.lookback) {
       set({ fields: next, profile });
       cancel();

@@ -2,7 +2,6 @@ import { deepEqual, equal } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { pairedOutcomes } from "../../lib/paired-history";
-import { quoteCost } from "../../lib/quote-cost";
 import { stressSize } from "../../lib/range-outcomes";
 import { savedMoves } from "../../lib/saved-moves";
 import { readSetup, setupPath } from "../../lib/shared-setup";
@@ -21,14 +20,14 @@ const replay = () =>
 test("shareable setups round-trip prices, fee splits, stress controls and venue mode", async () => {
   const day = await replay();
   const search =
-    "?range=Aggressive&capital=2500&fixed=0.25&bps=21&exit=Orca&share=57&quote=-10&budget=10&drop=tail";
+    "?range=Aggressive&capital=2500&fixed=0.25&exit=Orca&share=57&quote=-10&budget=10&drop=tail";
   const value = restoredScenario(day, search);
   equal(scenarioSearch(day.example, value), search);
-  equal(recalculate(day, value.settings)[value.profile].costUsd, 5.5);
+  equal(recalculate(day, value.settings)[value.profile].costUsd, 0.25);
   equal(value.mode, "Orca");
   const legacy = restoredScenario(day, "?exit=CoinGecko&bps=37");
   equal(legacy.mode, "Each pool");
-  equal(scenarioSearch(day.example, legacy), "?bps=37");
+  equal(scenarioSearch(day.example, legacy), "");
   equal(value.choice, "tail");
   equal(value.retention, 57);
   const zero = restoredScenario(day, "?share=0&drop=10.25&fixed=0&bps=0");
@@ -51,7 +50,7 @@ test("shareable setups round-trip prices, fee splits, stress controls and venue 
     ""
   );
 });
-test("xSOL keeps the applied $50 origin through resize, reload, range changes and the live setup URL", async () => {
+test("old xSOL swap quotes disappear when resizing, reopening or sharing", async () => {
   const day = await checkExample(
     JSON.parse(
       readFileSync(
@@ -61,53 +60,25 @@ test("xSOL keeps the applied $50 origin through resize, reload, range changes an
     ),
     "xsol"
   );
-  const initial = freshScenario("xsol");
-  const original = recalculate(day, {
-    ...initial.settings,
-    capital: "50",
-  }).Balanced;
-  const { start, end, range, capital } = original;
-  const origin = { start, end, capital, low: range?.low, high: range?.high };
-  const settings = {
-    capital: "80",
-    overhead: "0.05",
-    swapBps: "50.59",
-    swapOrigin: origin,
-  };
-  const search = scenarioSearch("xsol", { ...initial, settings });
-  const restored = restoredScenario(day, search);
-  deepEqual(restored.settings, settings);
-  const { Balanced, Aggressive } = recalculate(day, restored.settings);
-  for (const r of [original, Balanced]) {
-    const swap = quoteCost(r, day.snapshot, 25)?.swapUsd ?? 0;
+  for (const capital of ["50", "80", "1000"]) {
+    const scenario = restoredScenario(
+      day,
+      `?pool=xsol&capital=${capital}&bps=50.59&priced=50,1,2,60000,120000`
+    );
+    deepEqual(scenario.settings, { capital, overhead: "0.05" });
+    equal(scenarioSearch("xsol", scenario).includes("bps="), false);
+    const result = recalculate(day, scenario.settings).Balanced;
+    equal(result.costUsd, 0.05);
+    const query = setupPath(
+      result,
+      exampleFields(scenario.settings, "Balanced", "xsol")
+    ).split("?")[1];
+    const market = { address: result.pool, ...day.snapshot.market };
     equal(
-      Math.ceil((swap / r.capital) * 1_000_000) / 100,
-      r === original ? 50.59 : 61.06
+      readSetup(query, market, result.end + 60_000)?.fields.overhead,
+      "0.05"
     );
   }
-  const query = setupPath(
-    Aggressive,
-    exampleFields(settings, "Aggressive", "xsol")
-  ).split("?")[1];
-  const market = { address: original.pool, ...day.snapshot.market };
-  deepEqual(readSetup(query, market, end + 60_000)?.fields.swapOrigin, origin);
-  for (const value of [
-    "",
-    "NaN,1,2,3,4",
-    "50,1,2,60000,120000",
-    "50,4,1,60000,120000",
-  ]) {
-    const params = new URLSearchParams(search);
-    params.set("priced", value);
-    const restoredSettings = restoredScenario(day, params.toString()).settings;
-    equal(restoredSettings.swapOrigin, undefined);
-    equal(restoredSettings.swapBps, "50.59");
-  }
-  equal(
-    restoredScenario(day, "?pool=xsol&capital=80&bps=50.59").settings
-      .swapOrigin,
-    undefined
-  );
 });
 test("paired scenario links preserve matched dates and a sized deposit across reloads", async () => {
   const day = await replay();
@@ -116,8 +87,8 @@ test("paired scenario links preserve matched dates and a sized deposit across re
   const budget = 25;
   const checked = pairedOutcomes(original, snapshot, moves, budget);
   equal(checked?.total, 180);
-  equal(checked?.exceeded, 62);
-  equal(checked?.worst.loss.toFixed(2), "161.20");
+  equal(checked?.exceeded, 60);
+  equal(checked?.worst.loss.toFixed(2), "159.60");
   equal(checked?.tail.holdLoss.toFixed(2), "64.23");
   equal(checked?.tail.day, Date.UTC(2026, 8, 23));
   const amount = stressSize({
@@ -127,10 +98,10 @@ test("paired scenario links preserve matched dates and a sized deposit across re
     fixed: 0.05,
     adverse: -(checked?.tail.loss ?? 0),
   });
-  equal(amount, 243.37);
+  equal(amount, 247.22);
   const setup = restoredScenario(day, `?capital=${amount}&paired=tail`);
   equal(setup.paired, "tail");
-  equal(scenarioSearch("pump", setup), "?capital=243.37&paired=tail");
+  equal(scenarioSearch("pump", setup), "?capital=247.22&paired=tail");
   const sized = recalculate(day, setup.settings).Balanced;
   const after = pairedOutcomes(sized, snapshot, moves, budget);
   equal(after?.exceeded, 9);

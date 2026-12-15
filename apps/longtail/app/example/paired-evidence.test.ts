@@ -2,6 +2,7 @@ import { deepEqual, equal, ok, rejects } from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { replay, restoreReplay } from "@fabriq/longtail-contracts/replay";
 import { pairedInputs } from "../../lib/paired-evidence";
 import {
   createReplayEvidence,
@@ -35,9 +36,6 @@ async function replayInputs(
   const day = await checkExample(raw, example);
   const settings = initialSetup(example);
   const profile = aggressive ? "Aggressive" : "Balanced";
-  if (aggressive) {
-    settings.swapBps = "37";
-  }
   const position = recalculate(day, settings)[profile];
   const { opportunity, exitClose } = savedVolume(example, profile);
   const paired = pairedInputs({
@@ -80,16 +78,30 @@ test("app downloads retain verifiable rolling scenarios without provider compari
       "app"
     );
     ok(!providerName.test(JSON.stringify(file)));
+    deepEqual(file.payload.input.costs, { fixedUsd: 0.05, swapBps: 0 });
     const { pairedRisk } = await readReplayEvidence(file);
     ok(pairedRisk?.rolling);
     equal(pairedRisk.coinGecko, undefined);
   }
 });
 
-test("the 37 bps archive preserves the CoinGecko reversal and daily approximation", async () => {
-  const { original, pairedRisk } = await readReplayEvidence(
-    await exported("pump", 87, true)
+test("legacy archives retain the CoinGecko reversal while new exports keep only fixed costs", async () => {
+  const inputs = await replayInputs("pump", 87, true);
+  const current = await readReplayEvidence(await createReplayEvidence(inputs));
+  equal(current.original.costUsd, 0.05);
+  equal(
+    current.pairedRisk?.coinGecko?.withExit?.versusHolding.toFixed(2),
+    "3.61"
   );
+  const { market, data } = restoreReplay(inputs.snapshot);
+  const legacy = await createReplayEvidence({
+    ...inputs,
+    costs: { fixedUsd: 0.05, swapBps: 37 },
+    result: replay({ ...inputs.result, costUsd: 3.75 }, market, data),
+  });
+  const { original, pairedRisk } = await readReplayEvidence(legacy);
+  equal(original.costUsd, 3.75);
+  equal(original.fees, current.original.fees);
   const { opportunity, exitClose } = savedVolume("pump", "Aggressive");
   ok(pairedRisk);
   const { coinGecko, calibration, input } = pairedRisk;
@@ -141,7 +153,7 @@ test("prior captures with no volume total or independent mark remain verifiable"
   const { pairedRisk } = await readReplayEvidence(file);
   equal(pairedRisk?.coinGecko, undefined);
   equal(pairedRisk?.calibration, undefined);
-  equal(pairedRisk?.fixedFees?.covered, 79);
+  equal(pairedRisk?.fixedFees?.covered, 92);
 });
 
 test("portable evidence preserves the selected loss budget and both fee levels", async () => {
@@ -150,11 +162,11 @@ test("portable evidence preserves the selected loss budget and both fee levels",
   equal(risk.input.selected, "tail");
   equal(risk.input.budgetUsd, 25);
   equal(risk.scenarios.length, 180);
-  equal(risk.noFees.exceeded, 62);
-  equal(risk.noFees.tailDeposit, 243.37);
-  equal(risk.noFees.tail.loss.toFixed(2), "102.57");
-  equal(risk.fixedFees.covered, 79);
-  equal(risk.fixedFees.halfCovered, 55);
+  equal(risk.noFees.exceeded, 60);
+  equal(risk.noFees.tailDeposit, 247.22);
+  equal(risk.noFees.tail.loss.toFixed(2), "100.97");
+  equal(risk.fixedFees.covered, 92);
+  equal(risk.fixedFees.halfCovered, 66);
   equal(risk.fixedFees.grossFees, false);
   equal(risk.fixedFees.unknownImpact, false);
   equal(risk.rolling?.total, 151);
@@ -168,16 +180,16 @@ test("the assumed cut scales only fee coverage, including zero, and keeps impact
   const standard = await testRisk();
   equal(standard?.input.volume?.lpPercent, 84);
   equal(standard?.fixedFees?.grossFees, false);
-  equal(standard?.fixedFees?.covered, 69);
+  equal(standard?.fixedFees?.covered, 71);
   const half = await testRisk(50);
   const none = await testRisk(0);
   ok(gross?.fixedFees && half?.fixedFees && none?.fixedFees);
   deepEqual(gross.noFees, half.noFees);
   equal(gross.fixedFees.unknownImpact, true);
   equal(gross.fixedFees.grossFees, true);
-  equal(gross.fixedFees.covered, 71);
-  equal(gross.fixedFees.halfCovered, 58);
-  equal(half.fixedFees.covered, 58);
+  equal(gross.fixedFees.covered, 73);
+  equal(gross.fixedFees.halfCovered, 65);
+  equal(half.fixedFees.covered, 65);
   equal(half.fixedFees.grossFees, false);
   equal(none.fixedFees.covered, 0);
   equal(gross.rolling?.covered, 16);
@@ -267,11 +279,11 @@ test("a saved 30-day range preserves the volume reversal and verifies both alter
   ok(r?.sensitivity && r.rolling);
   equal(r.input.plan?.fit?.count, 180);
   equal(r.rolling.covered, 51);
-  equal(r.rollingBudget?.exceeded, 122);
-  equal(r.rollingBudget?.tail.deposit, 56.4);
-  equal(r.rollingBudget?.worst.deposit, 48.53);
-  equal(r.sensitivity.capped.medianEdge.toFixed(2), "-41.28");
-  equal(r.sensitivity.historical.medianEdge.toFixed(2), "45.97");
+  equal(r.rollingBudget?.exceeded, 120);
+  equal(r.rollingBudget?.tail.deposit, 56.6);
+  equal(r.rollingBudget?.worst.deposit, 48.68);
+  equal(r.sensitivity.capped.medianEdge.toFixed(2), "-39.68");
+  equal(r.sensitivity.historical.medianEdge.toFixed(2), "47.57");
   const raw = await readReplayEvidence(
     await exported("pump", 87, false, "historical")
   );
@@ -295,9 +307,9 @@ test("saved rolling sizing uses the fitted range, excludes fees, and rejects cha
   equal(stress.days, 30);
   equal(stress.exceeded, 55);
   equal(stress.closedOver, 53);
-  equal(stress.tail.deposit, 33.06);
+  equal(stress.tail.deposit, 33.17);
   equal(stress.tail.exceeded, 2);
-  equal(stress.worst.deposit, 31.6);
+  equal(stress.worst.deposit, 31.7);
   equal(stress.worst.exceeded, 0);
   const raw = await readReplayEvidence(
     await exported("xsol", 0, false, "historical")
