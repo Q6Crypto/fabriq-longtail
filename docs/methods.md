@@ -28,6 +28,18 @@ The [saved paired returns](../apps/longtail/lib/saved-moves.ts) are rounded to e
 
 On eligible live pools quoted in SOL, expand the CoinGecko volume estimate to see the comparison for your own deposit and range. It needs at least 20 paired windows and a holding period of whole days, so the fee estimate and price changes cover the same duration.
 
+## Thirty separate entries
+
+[30 entries](https://longtail.fabriq.trade/example#daily) asks whether the same range-selection rule would have held up on different days. Each position opens at 00:00 UTC and closes 24 hours later. PUMP runs from 13 November through 12 December 2026, xSOL from 10 November through 9 December. Deposits reset without compounding. The saved 24-hour replay above the tabs stays separate.
+
+1. For each entry, use only the preceding 24 completed hours of CoinGecko pool candles. Fit all three bands with the same percentile rule as the chart. These tests use hourly observations, so their ranges can differ from the five-minute replay. Convert to SOL at the preceding SOL/USDC close. Snap outward to actual tick spacing. Enter with the token mix the range requires.
+2. Use the following 24 hourly candles to estimate fees. For each hour, convert its USD high and low to SOL with SOL held at the hour’s opening mark. Multiply traded volume by the fraction of that log price range inside the position. This assumes uniform volume and estimates active time from the same overlap. The one empty xSOL hour contributes zero volume and zero activity. We require traded entry and exit marks and a complete SOL series.
+3. Use the same competing liquidity throughout each test, scaled from the replay’s first Solana account sample. That sample came **after** these days. Actual competing liquidity during those hours is unknown. This also assumes the current fee tier, a fixed protocol cut and no volume response to the deposit. The xSOL default is gross of protocol fees. Large estimated shares and unknown impact warrant particular caution.
+4. Compute the position’s share as its liquidity divided by total active liquidity including the position. Multiply by eligible turnover, fee tier and LP retention. Revalue inventory and held tokens at both closing USD marks and deduct one round trip from the LP. An advantage must exceed 0.01% of capital to count as a win. A position can beat holding and lose money.
+5. To break even against holding, the position needs fees equal to the loss against holding before fees plus costs. Divide that hurdle by all eligible LP fees to get the required share. A 20% requirement permits competing liquidity of at most four times the position’s own liquidity. If even 100% falls short, the share and competition limit are blank in the CSV.
+
+The [calculation](../apps/longtail/lib/refit-history.ts) produces [daily position factors](../apps/longtail/lib/refit-captures.ts) rounded to 13 significant digits. Run `bun run verify-ranges` to rebuild them from 744 paired hourly observations per pool. The **30 entries CSV** contains every daily input needed to recompute the displayed P&L from those factors. The ordinary replay JSON describes the separate headline position.
+
 ## Rolling windows
 
 [Timing](https://longtail.fabriq.trade/example#entry-windows) applies earlier CoinGecko price paths and pool volume to the selected deposit and native range. Choose one, seven or thirty days in the saved example. A live eligible SOL-quoted concentrated pool uses the backtest duration in whole days. Each window needs consecutive traded UTC closes on both pools, a prior close and pool volume. We require at least 20 complete windows. Longer windows overlap, so the counts cannot be read as independent odds.

@@ -172,3 +172,13 @@ test("daily cap accepts USD, median or zero and keeps the comparison on reload",
     equal(restoredScenario(day, `?cap=${query}`).cap, undefined);
   }
 });
+test("independent entries keep competition and reject unsupported depth settings", async () => {
+  const day = await replay();
+  for (const depth of ["2", "5", "0.5", "1", "0", "NaN", "-1", "0.01"]) {
+    const search = `?depth=${depth}`;
+    equal(
+      scenarioSearch(day.example, restoredScenario(day, search)),
+      ["2", "5", "0.5"].includes(depth) ? search : ""
+    );
+  }
+});

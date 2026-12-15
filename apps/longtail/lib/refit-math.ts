@@ -1,0 +1,184 @@
+import { intervalMs, maxCapital } from "@fabriq/longtail-contracts";
+import { nearHold } from "./data";
+
+/** End values and native liquidity per dollar, with bounds relative to entry. */
+export type RefitRow = {
+  day: number;
+  hold: number;
+  principal: number;
+  depth: number;
+  eligibleVolume: number;
+  low: number;
+  high: number;
+  active: number;
+  hours: number;
+};
+
+type RefitSettings = {
+  capital: number;
+  costUsd: number;
+  competitor: number;
+  feeBps: number;
+  lpPercent: number;
+};
+
+function checkSettings(settings: RefitSettings) {
+  const { capital, costUsd, competitor, feeBps, lpPercent } = settings;
+  if (
+    !(
+      [capital, costUsd, competitor, feeBps, lpPercent].every(
+        Number.isFinite
+      ) &&
+      capital >= 0.01 &&
+      capital <= maxCapital &&
+      costUsd >= 0 &&
+      costUsd <= capital &&
+      competitor >= 0 &&
+      feeBps >= 0 &&
+      feeBps < 10_000 &&
+      lpPercent >= 0 &&
+      lpPercent <= 100
+    )
+  ) {
+    throw new RangeError(
+      "Invalid daily refit costs, liquidity or fee settings."
+    );
+  }
+}
+
+function checkRow(row: RefitRow, previous: number) {
+  const {
+    day,
+    hold,
+    principal,
+    depth,
+    eligibleVolume,
+    low,
+    high,
+    active,
+    hours,
+  } = row;
+  if (
+    !(
+      Number.isSafeInteger(day) &&
+      day > previous &&
+      day % intervalMs["1d"] === 0
+    )
+  ) {
+    throw new RangeError("Expected distinct, ordered UTC days.");
+  }
+  if (
+    !(
+      [hold, principal, depth, low, high].every(
+        (v) => Number.isFinite(v) && v > 0
+      ) &&
+      high > low &&
+      Number.isFinite(eligibleVolume) &&
+      eligibleVolume >= 0
+    )
+  ) {
+    throw new RangeError("Invalid daily refit position.");
+  }
+  if (
+    !(
+      Number.isInteger(hours) &&
+      hours >= 0 &&
+      hours <= 24 &&
+      Number.isFinite(active) &&
+      active >= 0 &&
+      active <= 1 &&
+      active <= hours / 24 + 1e-9 &&
+      (active > 0 || eligibleVolume === 0)
+    )
+  ) {
+    throw new RangeError("Invalid daily refit activity.");
+  }
+}
+
+// The fee hurdle is independent of the assumed competing liquidity.
+// A null required share means even all eligible fees fall short. A zero
+// share means holding is already matched and competition has no ceiling.
+function breakEven(needed: number, available: number, depth: number) {
+  if (needed <= 0) {
+    return { requiredShare: 0, maxCompetitor: null };
+  }
+  if (needed > available) {
+    return { requiredShare: null, maxCompetitor: null };
+  }
+  const requiredShare = needed / available;
+  const maxCompetitor = depth * ((available - needed) / needed);
+  if (!Number.isFinite(maxCompetitor)) {
+    throw new RangeError("Unrepresentable break-even liquidity.");
+  }
+  return { requiredShare, maxCompetitor };
+}
+
+function priceDay(row: RefitRow, settings: RefitSettings) {
+  const { capital, costUsd, competitor, feeBps, lpPercent } = settings;
+  const depth = capital * row.depth;
+  const share = depth / (depth + competitor);
+  const available = row.eligibleVolume * (feeBps / 10_000) * (lpPercent / 100);
+  const fees = share * available;
+  const principal = row.principal * capital;
+  const held = row.hold * capital;
+  const hurdle = held - principal + costUsd;
+  // Two rounded balances can make a 100% break-even share appear impossible.
+  const tolerance = 8 * Number.EPSILON * Math.max(held, principal, available);
+  const needed =
+    available > 0 && hurdle > 0 && Math.abs(hurdle - available) <= tolerance
+      ? available
+      : hurdle;
+  const edge = fees - needed;
+  const pnl = principal - capital + fees - costUsd;
+  if (
+    !(
+      depth > 0 &&
+      [held, depth + competitor, fees, edge, pnl].every(Number.isFinite)
+    )
+  ) {
+    throw new RangeError("Unrepresentable daily refit result.");
+  }
+  return {
+    ...row,
+    share,
+    fees,
+    edge,
+    pnl,
+    ...breakEven(needed, available, depth),
+  };
+}
+
+function median(values: number[]) {
+  values.sort((a, b) => a - b);
+  const center = (values.length - 1) / 2;
+  return values[Math.floor(center)] / 2 + values[Math.ceil(center)] / 2;
+}
+
+export function refitReport(
+  inputs: readonly RefitRow[],
+  settings: RefitSettings
+) {
+  checkSettings(settings);
+  if (!inputs.length) {
+    throw new RangeError("Expected at least one daily refit.");
+  }
+  const rows = inputs.map((row, i) => {
+    checkRow(row, inputs[i - 1]?.day ?? -1);
+    return priceDay(row, settings);
+  });
+  const tie = (row: (typeof rows)[number]) =>
+    nearHold(row.edge, settings.capital);
+  return {
+    rows,
+    profitable: rows.filter(({ pnl }) => pnl > 0).length,
+    wins: rows.filter((r) => r.edge > 0 && !tie(r)).length,
+    ties: rows.filter(tie).length,
+    medianEdge: median(rows.map((r) => r.edge)),
+    medianPnl: median(rows.map((r) => r.pnl)),
+    medianFees: median(rows.map((r) => r.fees)),
+    medianActive: median(rows.map((r) => r.active)),
+    overCapacity: rows.filter(({ share }) => share >= 0.1).length,
+    impossible: rows.filter(({ requiredShare }) => requiredShare === null)
+      .length,
+  };
+}

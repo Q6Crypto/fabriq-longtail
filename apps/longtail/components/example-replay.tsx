@@ -32,6 +32,7 @@ import {
   savedVolume,
   scenarioPlan,
 } from "../app/example/fee-coverage";
+import { type DailyEntries, dailyEntries } from "../app/example/refit";
 import {
   freshScenario,
   restoredScenario,
@@ -56,6 +57,7 @@ import { savedTurnover } from "../lib/saved-turnover";
 import { setupPath } from "../lib/shared-setup";
 import { subperiods } from "../lib/subperiods";
 import { Brand, Venue } from "./common";
+import { DailyTest } from "./daily-entries";
 import { EntryWindows, WindowVerdict } from "./entry-windows";
 import {
   CompareNav,
@@ -84,6 +86,7 @@ function outcome(amount: number) {
 }
 
 function Readout({
+  study,
   control,
   benchmark,
   coverage,
@@ -96,6 +99,7 @@ function Readout({
   snapshot,
   widest,
 }: {
+  study?: DailyEntries;
   benchmark: SimulationResult;
   coverage?: FeeCases[number];
   control: ScenarioControl;
@@ -176,6 +180,18 @@ function Readout({
         }}
         snapshot={snapshot}
       />
+      {study !== undefined && (
+        <a className="refit-link" href="#daily">
+          <span>
+            <b>Test a new range each day</b> · {study.selected.wins} of 30 beat
+            holding at {study.selected.multiplier}× assumed depth
+            {study.example === "xsol" && study.settings.lpPercent === 100
+              ? " · Gross fees"
+              : ""}
+          </span>
+          <ArrowUpRight aria-hidden size={14} />
+        </a>
+      )}
       {coverage !== undefined && (
         <a className="example-coverage" href="#entry-windows">
           {coverage.rolling
@@ -512,6 +528,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
     [day, active, baseline, defaults]
   );
   const result = outcomes[profile];
+  const study = dailyEntries(day, result, control.value);
   const retention = control.value.retention;
   const horizon = control.value.horizon ?? 1;
   const { volumeMode, keepRange, cap } = control.value;
@@ -602,6 +619,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
           revision={revision}
           settings={active}
           snapshot={day.snapshot}
+          study={study}
           widest={outcomes.Conservative}
         />
         <div className="example-sidebar">
@@ -631,6 +649,9 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
         </div>
       </div>
       <CompareNav example={example} section={section} />
+      {section === "daily" && study && (
+        <DailyTest control={control} study={study} />
+      )}
       {section === "venues" && (
         <SavedVenues
           changeMode={(mode) => control.change({ mode })}

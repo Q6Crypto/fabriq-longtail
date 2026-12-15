@@ -16,7 +16,9 @@ import {
   type Settings,
 } from "./day";
 
+export const competitionLevels = [0.5, 1, 2, 5] as const;
 export type Scenario = {
+  competition?: (typeof competitionLevels)[number];
   volumeMode?: VolumeMode;
   cap?: DailyCap;
   keepRange?: boolean;
@@ -116,6 +118,9 @@ export function restoredScenario(day: Day, search: string): Scenario {
   const paired = params.get("paired");
   const horizon = Number(params.get("horizon"));
   return {
+    competition: competitionLevels.find(
+      (n) => n !== 1 && n === Number(params.get("depth"))
+    ),
     horizon: scenarioDays(horizon),
     cap: readCap(params.get("cap")),
     volumeMode:
@@ -166,6 +171,7 @@ export function scenarioSearch(example: Example, scenario: Scenario) {
     params.set("fit", "replay");
   }
   set("volume", scenario.volumeMode, "capped");
+  set("depth", scenario.competition, 1);
   set("cap", scenario.cap, undefined);
   if (Number(budget) > 0 && Number.isFinite(Number(budget))) {
     set("budget", Number(budget), 25);

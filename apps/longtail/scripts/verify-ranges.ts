@@ -28,6 +28,8 @@ import {
   recommendationWindow,
   recommendRanges,
 } from "../lib/range-recommendations";
+import { refits } from "../lib/refit-captures";
+import { fitHistory } from "../lib/refit-history";
 import { matchingPreset, readReplayEvidence } from "../lib/replay-evidence";
 import { checkWindow } from "../lib/replay-sources";
 import { savedMoves } from "../lib/saved-moves";
@@ -65,6 +67,15 @@ async function candles(
   strictEqual(page.interval, interval);
   strictEqual(page.fetchedAt >= before, true, "Stale candle history");
   return page;
+}
+
+async function hours(pool: Pick<Market, "address" | "base">, entry: number) {
+  const until = recommendationCutoff(entry, "1d");
+  const first = await candles(pool, "1h", until);
+  const oldest = Math.min(...first.bars.map((b) => b.time));
+  strictEqual(oldest < until, true);
+  const second = await candles(pool, "1h", oldest);
+  return [first, second];
 }
 
 function verifyPumpDistribution(bars: Candle[], from: number) {
@@ -241,6 +252,23 @@ async function verifyDay(capture: Capture) {
   const risk = file.payload.pairedRisk;
   const example = name === "PUMP" ? "pump" : "xsol";
   await verifyHorizons(pool, example, original.start);
+  const assetPages = await hours(pool, original.start);
+  const solPages = await hours(SOL_MARKET, original.start);
+  const derived = fitHistory({
+    assetPages,
+    solPages,
+    entry: original.start,
+    pool,
+    market: snapshot.market,
+  });
+  deepStrictEqual(
+    derived,
+    refits[example],
+    "Daily refits no longer match provider data"
+  );
+  console.log(
+    `${name}/SOL · Rebuilt 30 daily entries for all three ranges from 744 hourly pairs.`
+  );
   const turnover = dailyTurnover(days, pool, original.start);
   deepStrictEqual(
     turnover,

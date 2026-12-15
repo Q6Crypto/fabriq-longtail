@@ -2,7 +2,7 @@
 
 Would LP fees have paid for the risk? Test a Solana pool, compare the same deposit across venues and track a paper position without a wallet.
 
-**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** The result changes with timing. Two of four six-hour entries beat holding by more than one basis point before costs. With a $1.65 round trip on each entry, none did.
+**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** [Repeat the decision on 30 earlier days](https://longtail.fabriq.trade/example#daily) with fresh ranges and hourly CoinGecko prices and volume. At the replay’s opening liquidity, 18 entries beat holding and 13 made money. [Double the competing liquidity](https://longtail.fabriq.trade/example?depth=2#daily) and only 11 beat holding. Historical competition is unknown.
 
 [Try the interactive example](https://longtail.fabriq.trade/example) · [Open Discovery](https://longtail.fabriq.trade) · [Load this setup with fresh data](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW?minutes=1440&capital=1000&end=1797278400000&costUsd=1.65&low=0.00236513954&high=0.00249736032&fixed=0.05&bps=16)
 
@@ -41,12 +41,13 @@ bun run verify-replay apps/longtail/public/pump-day.json
 
 All six examples split costs into a $0.05 fixed charge and a swap rate. Edit only `capital` in the generated URL to resize. For example, $212.82 in the Balanced PUMP day incurs $0.390512 in costs and returns −$2.69 net. An explicit `costUsd` overrides the total. Review that total on older imports without a cost breakdown. `sharedExit` reports any selected common valuation alongside the original pool’s close.
 
-For an optional online check, run `bun run verify-ranges`. It checks the two primary 24-hour replays against CoinGecko history through the hosted candles endpoint. It reproduces pre-entry sample digests, range choices, stress scenarios and volume calculations. A provider correction can change this check. The offline captures stay fixed.
+For an optional online check, run `bun run verify-ranges`. It checks the two primary 24-hour replays against CoinGecko history through the hosted candles endpoint. It reproduces pre-entry sample digests, range choices, stress scenarios, volume calculations and all 180 daily positions across two pools and three profiles. A provider correction can change this check. The offline captures stay fixed.
 
 ## How CoinGecko API is used
 
 [Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) supplies the price chart, three pre-entry ranges, downside sizing and a second estimate of fees and closing value. [Top pools](https://docs.coingecko.com/reference/top-pools-contract-address) ranks pools matched to Solana addresses and both token mints.
 
+- **[What if you opened a fresh position every day?](https://longtail.fabriq.trade/example#daily)** Each day fits a range using only the previous 24 hours. For Balanced PUMP on 4 December, the LP beat holding by $11.19 but lost $146.34. Select a bar to see the fee share needed to match holding. Download **30 entries CSV** for the full calculation. [Method and assumptions](docs/methods.md#thirty-separate-entries).
 - **[Check the daily model](https://longtail.fabriq.trade/example?range=Aggressive#entry-windows)** against the 24-hour replay. Both endpoint prices fall inside Aggressive’s range. Daily closes imply $22.45 in fees. Five-minute CoinGecko data gives $6.24, close to Fabriq’s $6.10. The missed crossings change which range looks best.
 - **[Does higher volume change the answer?](https://longtail.fabriq.trade/example#entry-windows)** For Balanced PUMP, limiting each day’s fee-bearing volume to the replay’s $1.36M gives a median of −$1.78 versus holding across 180 prior moves. [Set $2.2M](https://longtail.fabriq.trade/example?cap=2200000#entry-windows) and the median becomes a near tie at +$0.04. [Median day](https://longtail.fabriq.trade/example?cap=median#entry-windows) gives +$0.43. If the gap between the five-minute and daily fee estimates repeated, that median would fall to −$0.81. **Full volume** gives +$4.73 before this stress test.
 - **[Try 30 days on xSOL](https://longtail.fabriq.trade/example?pool=xsol&horizon=30#entry-windows)**. With a 30-day range fit and the daily cap, just 5 of 58 windows made money. Of the 16 that matched or beat holding, 11 still lost money. Select **Full volume** to see where fees exceed the deposit. Overlapping windows and unknown competing liquidity make these estimates particularly uncertain.

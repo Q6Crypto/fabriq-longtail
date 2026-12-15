@@ -8,6 +8,7 @@ import "./example-navigation.css";
 
 const sections = [
   { id: "venues", title: "Venues" },
+  { id: "daily", title: "30 entries" },
   { id: "ranges", title: "Ranges" },
   { id: "entry-windows", title: "Timing" },
   { id: "risk", title: "Risk" },

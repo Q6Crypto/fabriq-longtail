@@ -53,7 +53,8 @@
     margin-top: 12px;
   }
   .example-page #compare a {
-    flex: 1;
+    flex: 1 0 auto;
+    padding-inline: 2px;
     font-size: 13px;
   }
   .example-page :is(#setup, #budget, #compare) {
@@ -171,7 +172,7 @@
     display: none;
   }
   .example-page #compare a {
-    font-size: 12px;
+    font-size: clamp(11px, 3.18vw, 12px);
   }
   .jump-readout {
     font-size: 11px;

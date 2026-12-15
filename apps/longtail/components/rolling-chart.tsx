@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { rangePercent, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { RollingReport } from "../lib/rolling-coverage";
@@ -17,11 +17,13 @@ function barColor(value: number, excess: boolean) {
   }
   return value >= 0 ? "#26d9ac" : "#f37377";
 }
-export function RollingChart({
+export function RollingChart<T extends RollingReport["rows"][number]>({
   report,
   capital,
+  detail,
 }: {
-  report: RollingReport;
+  detail?: (row: T) => ReactNode;
+  report: Pick<RollingReport, "days" | "total" | "worstEdge"> & { rows: T[] };
   capital: number;
 }) {
   const { days, rows, total, worstEdge } = report;
@@ -124,7 +126,9 @@ export function RollingChart({
             />
           </svg>
           <input
-            aria-label="Explore rolling windows"
+            aria-label={
+              detail ? "Explore daily entries" : "Explore rolling windows"
+            }
             aria-valuetext={`${span} UTC, ${money(current.edge)} versus holding, ${money(current.pnl)} net, ${usdAmount(current.fees)} estimated fees${current.fees > capital ? ", exceeds deposit" : ""}`}
             max={total - 1}
             min={0}
@@ -164,6 +168,7 @@ export function RollingChart({
         <span>{days}d · UTC · √ scale</span>
         <span>{label(rows[total - 1].day)}</span>
       </div>
+      {detail?.(current)}
     </div>
   );
 }

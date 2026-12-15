@@ -1,0 +1,204 @@
+.refit-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  color: #b5b5c3;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+.refit-panel :is(h2, h3, b, summary) {
+  color: #f0f0f6;
+}
+.refit-panel h3 {
+  font-size: 14px;
+}
+.refit-panel :is(p, h2, h3) {
+  margin: 0;
+}
+.refit-link,
+.refit-head,
+.refit-method,
+.refit-competition,
+.refit-competition label,
+.refit-detail,
+.refit-finding,
+.refit-method a {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+.refit-head,
+.refit-method,
+.refit-competition {
+  justify-content: space-between;
+}
+.refit-head .example-choices {
+  max-width: 100%;
+  width: 305px;
+}
+.refit-head h2 {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.refit-competition {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.refit-competition label {
+  font-size: 12px;
+  font-weight: 550;
+  color: #e2e2ea;
+}
+.refit-competition input {
+  margin: 0;
+  min-height: 40px;
+  accent-color: var(--orange);
+}
+.refit-depth {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  margin: 0;
+}
+.refit-depth button {
+  display: grid;
+  gap: 2px;
+  padding: 12px 15px;
+  text-align: left;
+  background: #16161b;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: #b5b5c3;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.refit-depth button[aria-pressed="true"] {
+  background: #271b15;
+  border-color: var(--orange);
+}
+.refit-depth button:hover {
+  border-color: #a67050;
+}
+.refit-depth button span:first-child {
+  font-size: 13px;
+  color: #f1f1f5;
+  font-weight: 550;
+}
+.refit-depth button[aria-pressed="true"] span:first-child {
+  color: #ff9a62;
+}
+.refit-depth button b {
+  font-size: 20px;
+  letter-spacing: -0.045em;
+}
+.refit-panel .loss {
+  color: var(--red);
+}
+.refit-panel .gain {
+  color: var(--green);
+}
+.refit-finding {
+  display: block;
+  line-height: 1.7;
+}
+.refit-caution {
+  padding: 9px 13px;
+  border-left: 2px solid #f4a553;
+  background: #261d16;
+  color: #ffcc98;
+}
+.refit-detail {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  margin-top: 9px;
+  gap: 5px 20px;
+}
+.refit-detail span b {
+  white-space: nowrap;
+}
+.refit-link {
+  margin: 10px 0 0;
+  gap: 3px;
+  color: #cfcfd9;
+  font-size: 13px;
+  min-height: 40px;
+}
+.refit-link span b,
+.refit-link svg {
+  color: #ffa16d;
+}
+.refit-link:hover b,
+.refit-method a:hover {
+  text-decoration: underline;
+}
+.refit-method {
+  align-items: flex-start;
+  font-size: 12px;
+}
+.refit-method details {
+  flex: 1 1 215px;
+}
+.refit-method a,
+.refit-method summary {
+  gap: 6px;
+  color: #bcc9e1;
+  min-height: 40px;
+  align-content: center;
+}
+.refit-method details p {
+  max-width: 85ch;
+  margin-bottom: 7px;
+}
+.refit-method p a {
+  display: inline-block;
+}
+@media (max-width: 760px) {
+  .refit-depth {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .refit-depth button {
+    padding: 9px 10px;
+    font-size: 11px;
+  }
+  .refit-depth button b {
+    font-size: 18px;
+  }
+  .refit-link {
+    flex-wrap: nowrap;
+    min-height: 44px;
+    margin: 8px 0;
+  }
+  .refit-link svg {
+    flex-shrink: 0;
+  }
+  .refit-detail {
+    display: grid;
+    gap: 4px;
+  }
+  .refit-detail span {
+    display: flex;
+    gap: 4px 8px;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+  .refit-head .example-choices {
+    width: 100%;
+  }
+  .refit-competition label {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .refit-competition input {
+    width: 45%;
+    flex: auto;
+  }
+  .refit-panel {
+    gap: 12px;
+  }
+}
