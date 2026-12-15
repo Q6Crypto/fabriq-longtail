@@ -3,12 +3,12 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "fabriq-longtail",
+      "name": "fabriq-ranchlab",
     },
-    "apps/longtail": {
-      "name": "@fabriq/longtail",
+    "apps/ranchlab": {
+      "name": "@fabriq/ranchlab",
       "dependencies": {
-        "@fabriq/longtail-contracts": "workspace:*",
+        "@fabriq/ranchlab-contracts": "workspace:*",
         "@fontsource-variable/inter": "5.2.8",
         "@luxalgo/vela": "0.11.2",
         "lucide-react": "0.562.0",
@@ -23,20 +23,20 @@
         "typescript": "5.9.2",
       },
     },
-    "apps/longtail-api": {
-      "name": "@fabriq/longtail-api",
+    "apps/ranchlab-api": {
+      "name": "@fabriq/ranchlab-api",
       "dependencies": {
-        "@fabriq/longtail-contracts": "workspace:*",
+        "@fabriq/ranchlab-contracts": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "1.3.14",
         "typescript": "5.9.2",
       },
     },
-    "apps/longtail-worker": {
-      "name": "@fabriq/longtail-worker",
+    "apps/ranchlab-worker": {
+      "name": "@fabriq/ranchlab-worker",
       "dependencies": {
-        "@fabriq/longtail-contracts": "workspace:*",
+        "@fabriq/ranchlab-contracts": "workspace:*",
         "@solana/addresses": "6.10.0",
       },
       "devDependencies": {
@@ -44,8 +44,8 @@
         "typescript": "5.9.2",
       },
     },
-    "packages/longtail-contracts": {
-      "name": "@fabriq/longtail-contracts",
+    "packages/ranchlab-contracts": {
+      "name": "@fabriq/ranchlab-contracts",
       "devDependencies": {
         "@types/bun": "1.3.14",
         "typescript": "5.9.2",
@@ -55,13 +55,13 @@
   "packages": {
     "@emnapi/runtime": ["@emnapi/runtime@1.11.3", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA=="],
 
-    "@fabriq/longtail": ["@fabriq/longtail@workspace:apps/longtail"],
+    "@fabriq/ranchlab": ["@fabriq/ranchlab@workspace:apps/ranchlab"],
 
-    "@fabriq/longtail-api": ["@fabriq/longtail-api@workspace:apps/longtail-api"],
+    "@fabriq/ranchlab-api": ["@fabriq/ranchlab-api@workspace:apps/ranchlab-api"],
 
-    "@fabriq/longtail-contracts": ["@fabriq/longtail-contracts@workspace:packages/longtail-contracts"],
+    "@fabriq/ranchlab-contracts": ["@fabriq/ranchlab-contracts@workspace:packages/ranchlab-contracts"],
 
-    "@fabriq/longtail-worker": ["@fabriq/longtail-worker@workspace:apps/longtail-worker"],
+    "@fabriq/ranchlab-worker": ["@fabriq/ranchlab-worker@workspace:apps/ranchlab-worker"],
 
     "@floating-ui/core": ["@floating-ui/core@1.8.0", "", { "dependencies": { "@floating-ui/utils": "^0.2.12" } }, "sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ=="],
 

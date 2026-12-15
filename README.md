@@ -8,7 +8,9 @@ Would a Solana liquidity position have paid enough in fees to beat holding the s
 
 Open [SOL/USDC on Orca](https://ranchlab.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE) or choose a pool in Discovery. Drag the entry, close and price bounds on the chart. Run a backtest and edit the deposit or range to recalculate instantly. Compare venues for the same pair under the same assumptions.
 
-![A PUMP/SOL backtest with native bounds moving with SOL](docs/pool.png)
+![RanchLab SOL/USDC chart and liquidity range controls](docs/pool.png)
+
+![RanchLab Discovery with pool fees, liquidity and 24-hour ratios](docs/pools.png)
 
 Over longer backtests, liquidity samples can be more than seven hours apart. Conditions can change between samples. P&L includes LP fee income and excludes network charges, rent and swap costs.
 
@@ -27,18 +29,18 @@ On [PUMP/SOL](https://ranchlab.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawj
 Install [Bun](https://bun.sh) 1.3 or later. The standalone checkout uses the hosted RanchLab API by default. You need no credentials, wallet, database or private Fabriq services to run the UI.
 
 ```sh
-git clone https://github.com/Q6Crypto/fabriq-longtail.git
-cd fabriq-longtail
+git clone https://github.com/Q6Crypto/fabriq-ranchlab.git
+cd fabriq-ranchlab
 bun install --frozen-lockfile
 bun run dev
 ```
 
-Open [http://127.0.0.1:3036](http://127.0.0.1:3036) using that exact origin. To point the UI elsewhere, copy `.env.example` to `apps/longtail/.env.local` and change `NEXT_PUBLIC_LONGTAIL_API` before starting Next.js.
+Open [http://127.0.0.1:3036](http://127.0.0.1:3036) using that exact origin. To point the UI elsewhere, copy `.env.example` to `apps/ranchlab/.env.local` and change `NEXT_PUBLIC_RANCHLAB_API` before starting Next.js.
 
 ```sh
 bun run check-types
 bun run test
-bun run verify-replay apps/longtail/lib/fixtures/data/pump-day.json
+bun run verify-replay apps/ranchlab/lib/fixtures/data/pump-day.json
 ```
 
 **Run the backend offline.** Start `bun run dev:replay` and open the [replay index](http://127.0.0.1:3042/v1/example). Six verified captures cover Orca, Raydium and Meteora. Edit the deposit or range in a simulation URL to recalculate locally.
@@ -51,4 +53,4 @@ Run `bun run verify-ranges` to compare the two saved markets with CoinGecko hist
 
 Fabriq's Solana index and live feeds existed before the hackathon. RanchLab is a separate application built for this track. The new work includes Discovery, CoinGecko charts and range selection, draggable time and price bounds, historical account sampling, the replay engine, risk and venue comparisons, browser-local paper positions, Portfolio and downloadable replay verification.
 
-This repository starts with a source export on 14 December, so development history before the export is absent. The standalone repository contains the Next.js app in `apps/longtail`, the read API in `apps/longtail-api`, the data worker in `apps/longtail-worker` and the shared math in `packages/longtail-contracts`. The public worker shows the implementation with illustrative database views and a sample stream name. Operating that backend independently requires your own compatible indexed data, stream, database and provider credentials. Private feeds, deployment settings and monorepo history are excluded. Exchange icons in the standalone checkout use letter badges. The live screenshots show the hosted app. [Vela notices](apps/longtail/public/vela-notices.txt).
+This repository starts with a source export on 14 December, so development history before the export is absent. The standalone repository contains the Next.js app in `apps/ranchlab`, the read API in `apps/ranchlab-api`, the data worker in `apps/ranchlab-worker` and the shared math in `packages/ranchlab-contracts`. The public worker shows the implementation with illustrative database views and a sample stream name. Operating that backend independently requires your own compatible indexed data, stream, database and provider credentials. Private feeds, deployment settings and monorepo history are excluded. Exchange icons in the standalone checkout use letter badges. The live screenshots show the hosted app. [Vela notices](apps/ranchlab/public/vela-notices.txt).

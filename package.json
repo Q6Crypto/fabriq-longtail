@@ -1,18 +1,18 @@
 {
-  "name": "fabriq-longtail",
+  "name": "fabriq-ranchlab",
   "private": true,
   "workspaces": [
-    "apps/longtail",
-    "packages/longtail-contracts",
-    "apps/longtail-api",
-    "apps/longtail-worker"
+    "apps/ranchlab",
+    "packages/ranchlab-contracts",
+    "apps/ranchlab-api",
+    "apps/ranchlab-worker"
   ],
   "scripts": {
-    "dev": "bun run --cwd apps/longtail dev",
-    "test": "bun test apps/longtail/lib apps/longtail-api/src apps/longtail-worker/src",
-    "check-types": "bun run --filter \"@fabriq/longtail*\" check-types",
-    "verify-replay": "bun apps/longtail/scripts/verify-replay.ts",
-    "verify-ranges": "bun apps/longtail/scripts/verify-ranges.ts",
-    "dev:replay": "bun apps/longtail-worker/src/offline-api.ts"
+    "dev": "bun run --cwd apps/ranchlab dev",
+    "test": "bun test apps/ranchlab/lib apps/ranchlab-api/src apps/ranchlab-worker/src",
+    "check-types": "bun run --filter \"@fabriq/ranchlab*\" check-types",
+    "verify-replay": "bun apps/ranchlab/scripts/verify-replay.ts",
+    "verify-ranges": "bun apps/ranchlab/scripts/verify-ranges.ts",
+    "dev:replay": "bun apps/ranchlab-worker/src/offline-api.ts"
   }
 }

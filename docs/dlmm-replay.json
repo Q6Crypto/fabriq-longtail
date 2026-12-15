@@ -1,7 +1,7 @@
 {
-  "sha256": "fd725a5650988aa61d6a5ad19baa3338ccf420a2350a1f29145453ee0ff3e1e1",
+  "sha256": "d2c4af4eeab4a643c62518aea3ff116f32c2a572fb93a307f2da327eb5b4274d",
   "payload": {
-    "format": "fabriq-longtail-replay-v2",
+    "format": "fabriq-ranchlab-replay-v2",
     "network": "solana-mainnet-beta",
     "baseMint": "pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn",
     "quoteMint": "So11111111111111111111111111111111111111112",
