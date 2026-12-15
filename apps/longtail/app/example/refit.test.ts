@@ -124,7 +124,10 @@ async function studyFor(name: Example) {
     ),
     name
   );
-  const study = dailyEntries(day, day.original, freshScenario(name));
+  const study = dailyEntries(day, day.original, {
+    ...freshScenario(name),
+    fixedDepth: true,
+  });
   ok(study);
   return study;
 }

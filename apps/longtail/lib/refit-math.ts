@@ -1,5 +1,6 @@
 import { intervalMs, maxCapital } from "@fabriq/longtail-contracts";
 import { nearHold } from "./data";
+import type { DepthSlice } from "./refit-depth";
 
 /** End values and native liquidity per dollar, with bounds relative to entry. */
 export type RefitRow = {
@@ -12,18 +13,27 @@ export type RefitRow = {
   high: number;
   active: number;
   hours: number;
+  slices?: readonly DepthSlice[];
 };
 
 type RefitSettings = {
   capital: number;
   costUsd: number;
   competitor: number;
+  multiplier?: number;
   feeBps: number;
   lpPercent: number;
 };
 
 function checkSettings(settings: RefitSettings) {
-  const { capital, costUsd, competitor, feeBps, lpPercent } = settings;
+  const {
+    capital,
+    costUsd,
+    competitor,
+    feeBps,
+    lpPercent,
+    multiplier = 1,
+  } = settings;
   if (
     !(
       [capital, costUsd, competitor, feeBps, lpPercent].every(
@@ -34,6 +44,8 @@ function checkSettings(settings: RefitSettings) {
       costUsd >= 0 &&
       costUsd <= capital &&
       competitor >= 0 &&
+      Number.isFinite(multiplier) &&
+      multiplier >= 0 &&
       feeBps >= 0 &&
       feeBps < 10_000 &&
       lpPercent >= 0 &&
@@ -46,7 +58,30 @@ function checkSettings(settings: RefitSettings) {
   }
 }
 
+function checkSlices({ slices, eligibleVolume }: RefitRow) {
+  if (!slices) {
+    return;
+  }
+  const volume = slices.reduce((sum, s) => sum + s.volume, 0);
+  if (
+    !slices.every(
+      (s) =>
+        Number.isFinite(s.liquidity) &&
+        s.liquidity > 0 &&
+        Number.isFinite(s.volume) &&
+        s.volume >= 0 &&
+        Number.isInteger(s.hours) &&
+        s.hours > 0
+    ) ||
+    slices.reduce((sum, s) => sum + s.hours, 0) !== 24 ||
+    Math.abs(volume - eligibleVolume) > 1e-10 * Math.max(1, eligibleVolume)
+  ) {
+    throw new RangeError("Invalid hourly depth or volume.");
+  }
+}
+
 function checkRow(row: RefitRow, previous: number) {
+  checkSlices(row);
   const {
     day,
     hold,
@@ -113,10 +148,34 @@ function breakEven(needed: number, available: number, depth: number) {
   return { requiredShare, maxCompetitor };
 }
 
+// Price every interval independently. A single average depth would ignore
+// both the changing denominator and which intervals actually earned fees.
+function allocate(
+  row: RefitRow,
+  depth: number,
+  { competitor, multiplier = 1 }: RefitSettings
+) {
+  if (!row.slices) {
+    const share = depth / (depth + competitor * multiplier);
+    return { share, peak: share };
+  }
+  let weighted = 0;
+  let peak = 0;
+  let total = 0;
+  for (const s of row.slices) {
+    const share = depth / (depth + s.liquidity * multiplier);
+    weighted += share * s.volume;
+    total += s.volume;
+    if (s.volume > 0) {
+      peak = Math.max(peak, share);
+    }
+  }
+  return { share: total > 0 ? weighted / total : 0, peak };
+}
 function priceDay(row: RefitRow, settings: RefitSettings) {
   const { capital, costUsd, competitor, feeBps, lpPercent } = settings;
   const depth = capital * row.depth;
-  const share = depth / (depth + competitor);
+  const { share, peak } = allocate(row, depth, settings);
   const available = row.eligibleVolume * (feeBps / 10_000) * (lpPercent / 100);
   const fees = share * available;
   const principal = row.principal * capital;
@@ -140,6 +199,7 @@ function priceDay(row: RefitRow, settings: RefitSettings) {
   }
   return {
     ...row,
+    peak,
     share,
     fees,
     edge,
@@ -185,7 +245,7 @@ export function refitReport(
     totalPnl,
     totalHold,
     meanEdge: totalEdge / rows.length,
-    maxShare: rows.reduce((max, r) => Math.max(r.share, max), 0),
+    maxShare: rows.reduce((max, r) => Math.max(r.peak, max), 0),
     profitable: rows.filter(({ pnl }) => pnl > 0).length,
     wins: rows.filter((r) => r.edge > 0 && !tie(r)).length,
     ties: rows.filter(tie).length,
@@ -193,7 +253,7 @@ export function refitReport(
     medianPnl: median(rows.map((r) => r.pnl)),
     medianFees: median(rows.map((r) => r.fees)),
     medianActive: median(rows.map((r) => r.active)),
-    overCapacity: rows.filter(({ share }) => share >= 0.1).length,
+    overCapacity: rows.filter(({ peak }) => peak >= 0.1).length,
     impossible: rows.filter(({ requiredShare }) => requiredShare === null)
       .length,
   };
@@ -218,10 +278,16 @@ export function breakEvenCompetition(
   if (required <= 0) {
     return "unlimited" as const;
   }
-  const terms = rows.map((r) => ({
-    depth: (r.depth * capital) / competitor,
-    revenue: (r.eligibleVolume * feeBps * lpPercent) / 1_000_000,
-  }));
+  const terms = rows.flatMap((r) => {
+    checkSlices(r);
+    const periods = r.slices ?? [
+      { liquidity: competitor, volume: r.eligibleVolume },
+    ];
+    return periods.map((s) => ({
+      depth: (r.depth * capital) / s.liquidity,
+      revenue: (s.volume * feeBps * lpPercent) / 1_000_000,
+    }));
+  });
   const fees = (m: number) =>
     terms.reduce((sum, t) => sum + (t.revenue * t.depth) / (t.depth + m), 0);
   const maximum = terms.reduce((sum, t) => sum + t.revenue, 0);

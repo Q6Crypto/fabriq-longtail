@@ -21,6 +21,7 @@ import {
 
 export const competitionLevels = [0.5, 1, 2, 5] as const;
 export type Scenario = {
+  fixedDepth?: boolean;
   competition?: (typeof competitionLevels)[number];
   volumeMode?: VolumeMode;
   cap?: DailyCap;
@@ -150,6 +151,7 @@ function restoreInputs(day: Day, params: URLSearchParams): Scenario {
   const paired = params.get("paired");
   const horizon = Number(params.get("horizon"));
   return {
+    fixedDepth: params.get("liquidity") === "fixed",
     competition: competitionLevels.find(
       (n) => n !== 1 && n === Number(params.get("depth"))
     ),
@@ -203,6 +205,9 @@ export function scenarioSearch(example: Example, scenario: Scenario) {
     params.set("fit", "replay");
   }
   set("volume", scenario.volumeMode, "capped");
+  if (scenario.fixedDepth) {
+    params.set("liquidity", "fixed");
+  }
   set("depth", scenario.competition, 1);
   set("cap", scenario.cap, undefined);
   if (Number(budget) > 0 && Number.isFinite(Number(budget))) {

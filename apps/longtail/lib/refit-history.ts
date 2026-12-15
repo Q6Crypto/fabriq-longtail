@@ -96,6 +96,7 @@ export function hourlyExposure(
   offset: number,
   { asset, sol }: { asset: Candle[]; sol: Candle[] }
 ) {
+  const hourly = new Array<number>(24).fill(0);
   let eligibleVolume = 0;
   let active = 0;
   const end = offset + 23;
@@ -113,10 +114,11 @@ export function hourlyExposure(
       b.high / quote,
       position.inverted
     );
-    eligibleVolume += b.volume * fraction;
+    hourly[i - offset] = b.volume * fraction;
+    eligibleVolume += hourly[i - offset];
     active += fraction;
   }
-  return { eligibleVolume, active: active / 24 };
+  return { eligibleVolume, active: active / 24, hourly };
 }
 
 function factors(
@@ -124,8 +126,8 @@ function factors(
   price: number,
   offset: number,
   { asset, sol }: { asset: Candle[]; sol: Candle[] }
-): RefitFactors {
-  const { eligibleVolume, active } = hourlyExposure(position, offset, {
+) {
+  const { eligibleVolume, active, hourly } = hourlyExposure(position, offset, {
     asset,
     sol,
   });
@@ -135,7 +137,7 @@ function factors(
   const hold = value(position.entry, exit) * exitQuote;
   const principal = value(position.amounts(exit), exit) * exitQuote;
   const round = (v: number) => Number(v.toPrecision(13));
-  return [
+  const values: RefitFactors = [
     round(hold),
     round(principal),
     round(position.depth),
@@ -144,6 +146,7 @@ function factors(
     round(position.bounds.high / price),
     round(active),
   ];
+  return { values, hourly };
 }
 
 function fitDay(
@@ -151,7 +154,7 @@ function fitDay(
   sol: Candle[],
   market: PositionMarket,
   offset: number
-): RefitDay {
+) {
   const prior = asset.slice(offset - 24, offset).filter((b) => b.volume > 0);
   const hours = asset
     .slice(offset, offset + 24)
@@ -169,32 +172,40 @@ function fitDay(
     throw new Error("Missing traded entry, exit or training hours");
   }
   const price = anchor / quote;
-  return [
+  const positions = profiles.map((profile) => {
+    const band = ranges[profile];
+    const position = openPosition({
+      market,
+      price,
+      capital: 1 / quote,
+      range: {
+        low: Number(band.low) / quote,
+        high: Number(band.high) / quote,
+      },
+    });
+    return factors(position, price, offset, { asset, sol });
+  });
+  const factorsByProfile: RefitDay = [
     asset[offset].time,
     hours,
-    ...profiles.map((profile) => {
-      const band = ranges[profile];
-      const position = openPosition({
-        market,
-        price,
-        capital: 1 / quote,
-        range: {
-          low: Number(band.low) / quote,
-          high: Number(band.high) / quote,
-        },
-      });
-      return factors(position, price, offset, { asset, sol });
-    }),
+    ...positions.map((p) => p.values),
   ];
+  return { factors: factorsByProfile, hourly: positions.map((p) => p.hourly) };
 }
 
-export function fitHistory(input: {
+type HistoryInput = {
   pool: Source;
   market: PositionMarket;
   entry: number;
   assetPages: PoolCandles[];
   solPages: PoolCandles[];
-}) {
+};
+
+export function fitHistory(input: HistoryInput) {
+  return fitHourly(input).map((row) => row.factors);
+}
+
+export function fitHourly(input: HistoryInput) {
   const until = recommendationCutoff(input.entry, "1d");
   const asset = hourlyHistory(input.assetPages, input.pool, until);
   const sol = hourlyHistory(input.solPages, SOL_MARKET, until);

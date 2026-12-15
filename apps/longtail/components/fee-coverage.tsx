@@ -183,8 +183,8 @@ export function FeeCoverage({
           <>
             {" "}
             Timing uses a <b>{(100 * r.share).toFixed(2)}%</b> liquidity share,
-            weighted by time across the replay samples. The 30 entries tab
-            starts with opening depth.
+            weighted by time across the replay samples. For historical Solana
+            depth, see the 30 entries tab.
           </>
         )}
       </p>

@@ -185,7 +185,10 @@ function Readout({
           <span>
             <b>30 daily entries</b> · {study.selected.wins} beat holding ·{" "}
             {money(study.selected.totalEdge)} total vs. holding at{" "}
-            {study.selected.multiplier}× assumed depth
+            {study.selected.multiplier}× {study.sampled ? "sampled" : "fixed"}{" "}
+            depth
+            {nearHold(study.selected.meanEdge, study.settings.capital) &&
+              " · Near tie"}
             {study.example === "xsol" && study.settings.lpPercent === 100
               ? " · Gross fees"
               : ""}

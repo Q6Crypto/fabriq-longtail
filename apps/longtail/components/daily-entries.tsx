@@ -3,6 +3,7 @@ import {
   type DailyEntries,
   entryCsv,
   type PricedDay,
+  sampleCsv,
 } from "../app/example/refit";
 import type { ScenarioControl } from "../app/example/scenario";
 import {
@@ -26,10 +27,16 @@ function percent(fraction: number) {
 
 function FeeThreshold({ row, baseline }: { row: PricedDay; baseline: number }) {
   const threshold = row.maxCompetitor;
+  const limit =
+    threshold === null
+      ? "Unlimited"
+      : `${Number((threshold / baseline).toPrecision(3))}×`;
+  const peakOrLimit = row.slices ? percent(row.peak) : limit;
   return (
     <div className="refit-detail">
       <span>
-        Position share <b>{percent(row.share)}</b>
+        {row.slices ? "Volume-weighted share" : "Position share"}{" "}
+        <b>{percent(row.share)}</b>
       </span>
       {row.requiredShare === null ? (
         <b>Even all eligible fees fall short.</b>
@@ -39,12 +46,8 @@ function FeeThreshold({ row, baseline }: { row: PricedDay; baseline: number }) {
             Share needed to match holding <b>{percent(row.requiredShare)}</b>
           </span>
           <span>
-            Competition limit{" "}
-            <b>
-              {threshold === null
-                ? "Unlimited"
-                : `${Number((threshold / baseline).toPrecision(3))}×`}
-            </b>
+            {row.slices ? "Peak share" : "Competition limit"}{" "}
+            <b>{peakOrLimit}</b>
           </span>
         </>
       )}
@@ -97,10 +100,11 @@ function EntrySummary({ study }: { study: DailyEntries }) {
       <div aria-live="polite" className="refit-finding">
         <EntryTotals study={study} />
         <p>
+          {nearHold(s.meanEdge, settings.capital) && <b>Near tie overall. </b>}
           <b>
             {s.wins} of {total} entries beat holding
           </b>{" "}
-          by more than 0.01% of the deposit.{" "}
+          after costs.{" "}
           {losses > 0 && (
             <>
               {losses} of those {s.wins} still lost money.{" "}
@@ -115,12 +119,16 @@ function EntrySummary({ study }: { study: DailyEntries }) {
             {s.profitable} of {total} made money.
           </b>
         </p>
+        <p>
+          Per entry vs. holding · Average <b>{money(s.meanEdge)}</b> · Median{" "}
+          <b>{money(s.medianEdge)}</b>
+        </p>
       </div>
       {(s.overCapacity > 0 || s.impossible > 0 || example === "xsol") && (
         <p className="refit-caution">
           {example === "xsol" && (
             <>
-              Unknown price impact.{" "}
+              Historical swap impact unknown.{" "}
               {settings.lpPercent === 100
                 ? "Gross fees before a protocol cut."
                 : "LP fee split assumed."}{" "}
@@ -156,8 +164,8 @@ function DepthLimit({ study }: { study: DailyEntries }) {
   }
   return (
     <b>
-      Break-even across 30 entries ≈ {Number(limit.toPrecision(3))}× opening
-      depth.
+      Break-even ≈ {Number(limit.toPrecision(4))}×{" "}
+      {study.sampled ? "sampled" : "fixed"} depth.
     </b>
   );
 }
@@ -168,7 +176,7 @@ function HourlyCheck({ study }: { study: DailyEntries }) {
     <details className="refit-calibration">
       <summary>
         Check the replay day · Hourly fees <b>{usdAmount(c.hourlyFees)}</b> at
-        1× · Indexed <b>{usdAmount(c.minute)}</b>
+        fixed depth · Indexed <b>{usdAmount(c.minute)}</b>
       </summary>
       <p>
         The same {study.profile} range on the saved 24h replay was active{" "}
@@ -210,8 +218,9 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           traded USD highs and lows. Snap it outward to the pool’s tick grid.
           Start each day with {usdAmount(settings.capital)} and close 24 hours
           later. Totals include near ties and use unrounded amounts. The average
-          divides the total difference by 30. The median averages the two middle
-          differences after sorting.
+          divides the total difference by 30. A win must clear 0.01% of the
+          deposit. A smaller difference in either direction counts as a near
+          tie. The median averages the two middle differences after sorting.
         </p>
         <p>
           Use the pool and SOL/USDC closes to value both tokens. Spread each
@@ -220,13 +229,26 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           active time from this overlap. Trades within an hour can cluster.
         </p>
         <p>
-          1× uses the active liquidity at Solana slot {slot} (
-          {Number(baseline.toPrecision(7)).toLocaleString("en-US")} in
-          token-adjusted liquidity units). This later sample gives a reference
-          for competition. Historical liquidity and fee splits are unknown. The
-          fee rate stays at {settings.feeBps} bps with {settings.lpPercent}%
-          going to LPs. The competition limit is where estimated fees just cover
-          impermanent loss and costs.
+          {study.sampled ? (
+            <>
+              At 1× each hour uses the latest pool account at or before the hour
+              opened. Helius returned 100 historical snapshots, up to{" "}
+              {study.longest} minutes apart. The closing snapshot earns no fees.
+              Competition can change between reads. Share is weighted by
+              eligible volume, and peak share excludes hours with no eligible
+              trades.
+            </>
+          ) : (
+            <>
+              1× uses the active liquidity at Solana slot {slot} (
+              {Number(baseline.toPrecision(7)).toLocaleString("en-US")} in
+              token-adjusted liquidity units). This later sample gives a
+              reference for fixed competition.
+            </>
+          )}{" "}
+          The fee rate stays at {settings.feeBps} bps with {settings.lpPercent}%
+          going to LPs. The break-even multiple is where total estimated fees
+          cover impermanent loss and costs.
         </p>
         <p>
           Each day uses its own volume. The separate Timing tab tests fixed
@@ -240,6 +262,14 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           </a>
         </p>
       </details>
+      {study.sampled === true && (
+        <a
+          download={`longtail-${example}-${profile}-depth.csv`}
+          href={`data:text/csv;charset=utf-8,${encodeURIComponent(sampleCsv(study))}`}
+        >
+          <Download aria-hidden size={14} /> Solana depth CSV
+        </a>
+      )}
       <a
         download={`longtail-${example}-${profile}-entries.csv`}
         href={`data:text/csv;charset=utf-8,${encodeURIComponent(entryCsv(study))}`}
@@ -248,6 +278,53 @@ function EntryMethod({ study }: { study: DailyEntries }) {
         30 entries CSV
       </a>
     </div>
+  );
+}
+
+function DepthSource({
+  study,
+  control,
+}: {
+  study: DailyEntries;
+  control: ScenarioControl;
+}) {
+  const { selected, settings } = study;
+  return (
+    <fieldset aria-label="Liquidity source" className="refit-source">
+      {[true, false].map((sampled) => {
+        const active = study.sampled === sampled;
+        const total = active ? selected.totalEdge : study.alternateEdge;
+        const tie = nearHold(total, settings.capital * selected.rows.length);
+        return (
+          <button
+            aria-pressed={active}
+            key={String(sampled)}
+            onClick={() => control.change({ fixedDepth: !sampled })}
+            type="button"
+          >
+            <span>
+              <b>{sampled ? "Historical depth" : "Fixed depth"}</b>
+              <small>
+                {sampled
+                  ? `100 Solana samples · up to ${Math.floor(study.longest / 60)}h ${study.longest % 60}m apart`
+                  : "Replay opening only"}
+              </small>
+            </span>
+            <span>
+              <b
+                className={holdingTone(
+                  total,
+                  settings.capital * selected.rows.length
+                )}
+              >
+                {money(total)}
+              </b>
+              <small>{tie ? "Near tie" : "vs. holding"}</small>
+            </span>
+          </button>
+        );
+      })}
+    </fieldset>
   );
 }
 
@@ -260,6 +337,7 @@ export function DailyTest({
 }) {
   const { cases, selected, settings, profile, baseline } = study;
   const { rows } = selected;
+  const basis = study.sampled ? "historical" : "fixed";
   const report = {
     rows,
     days: 1,
@@ -293,54 +371,62 @@ export function DailyTest({
           ))}
         </fieldset>
       </div>
-      <div className="refit-competition">
-        <div>
-          <h3>Competing liquidity</h3>
-          <p>
-            <DepthLimit study={study} /> 1× uses the replay’s opening liquidity.
-            Historical competition is unknown.
-          </p>
-        </div>
-        <label>
-          LPs keep {settings.lpPercent}%
-          <input
-            aria-label="Daily test LP fee share"
-            max="100"
-            min="0"
-            onChange={(e) =>
-              control.change({ retention: e.currentTarget.valueAsNumber })
-            }
-            type="range"
-            value={settings.lpPercent}
-          />
-        </label>
-      </div>
-      <fieldset aria-label="Competing liquidity" className="refit-depth">
-        {cases.map((c) => (
-          <button
-            aria-pressed={selected === c}
-            key={c.multiplier}
-            onClick={() => control.change({ competition: c.multiplier })}
-            type="button"
-          >
-            <span>
-              {c.multiplier}× {c.multiplier === 1 ? "reference" : "depth"}
-            </span>
-            <b className={holdingTone(c.meanEdge, settings.capital)}>
-              {money(c.meanEdge)}
-            </b>
-            <span>
-              Avg. vs. holding
-              {nearHold(c.meanEdge, settings.capital) && " · Near tie"}
-            </span>
-            <span>Median {money(c.medianEdge)}</span>
-            <span>
-              {c.wins} of {rows.length} ahead
-            </span>
-          </button>
-        ))}
-      </fieldset>
+      <DepthSource control={control} study={study} />
       <EntrySummary study={study} />
+      <details className="refit-stress">
+        <summary>
+          Competition · {selected.multiplier}× depth · {settings.lpPercent}% to
+          LPs <DepthLimit study={study} />
+        </summary>
+        <div className="refit-competition">
+          <div>
+            <h3>Competing liquidity</h3>
+            <p>
+              {study.sampled
+                ? "1× uses the most recent Solana sample at each hour’s start. Liquidity can move between samples."
+                : "1× holds the later replay’s opening liquidity constant on all 30 days."}
+            </p>
+          </div>
+          <label>
+            LPs keep {settings.lpPercent}%
+            <input
+              aria-label="Daily test LP fee share"
+              max="100"
+              min="0"
+              onChange={(e) =>
+                control.change({ retention: e.currentTarget.valueAsNumber })
+              }
+              type="range"
+              value={settings.lpPercent}
+            />
+          </label>
+        </div>
+        <fieldset aria-label="Competing liquidity" className="refit-depth">
+          {cases.map((c) => (
+            <button
+              aria-pressed={selected === c}
+              key={c.multiplier}
+              onClick={() => control.change({ competition: c.multiplier })}
+              type="button"
+            >
+              <span>
+                {c.multiplier}× {c.multiplier === 1 ? basis : "depth"}
+              </span>
+              <b className={holdingTone(c.meanEdge, settings.capital)}>
+                {money(c.meanEdge)}
+              </b>
+              <span>
+                Avg. vs. holding
+                {nearHold(c.meanEdge, settings.capital) && " · Near tie"}
+              </span>
+              <span>Median {money(c.medianEdge)}</span>
+              <span>
+                {c.wins} of {rows.length} ahead
+              </span>
+            </button>
+          ))}
+        </fieldset>
+      </details>
       <RollingChart
         capital={settings.capital}
         detail={(row) => <FeeThreshold baseline={baseline} row={row} />}

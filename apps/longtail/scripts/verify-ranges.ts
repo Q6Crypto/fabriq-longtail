@@ -30,7 +30,9 @@ import {
   recommendRanges,
 } from "../lib/range-recommendations";
 import { refits } from "../lib/refit-captures";
-import { fitHistory } from "../lib/refit-history";
+import { groupOpportunities } from "../lib/refit-depth";
+import { fitHourly } from "../lib/refit-history";
+import { refitSamples } from "../lib/refit-samples";
 import { matchingPreset, readReplayEvidence } from "../lib/replay-evidence";
 import { checkWindow } from "../lib/replay-sources";
 import { savedMoves } from "../lib/saved-moves";
@@ -268,7 +270,7 @@ async function verifyDay(capture: Capture) {
   console.log(
     `${name}/SOL · Verified hourly overlap and eligible volume on the replay day.`
   );
-  const derived = fitHistory({
+  const derived = fitHourly({
     assetPages,
     solPages,
     entry: original.start,
@@ -276,9 +278,22 @@ async function verifyDay(capture: Capture) {
     market: snapshot.market,
   });
   deepStrictEqual(
-    derived,
+    derived.map((r) => r.factors),
     refits[example],
     "Daily refits no longer match provider data"
+  );
+  const observations = refitSamples[example];
+  strictEqual(observations.pool, pool.address);
+  strictEqual(observations.start, derived[0].factors[0]);
+  deepStrictEqual(
+    groupOpportunities(derived, observations.samples),
+    observations.periods,
+    "Eligible volume per Solana depth interval changed"
+  );
+  console.log(
+    "Verified hourly allocation across " +
+      observations.periods.flat().length +
+      " intervals against saved depth timestamps."
   );
   console.log(
     `${name}/SOL · Rebuilt 30 daily entries for all three ranges from 744 hourly pairs.`

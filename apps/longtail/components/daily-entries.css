@@ -266,3 +266,87 @@
     gap: 12px;
   }
 }
+.refit-source {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.refit-source button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 15px;
+  font-size: 14px;
+  text-align: left;
+  background: #16161b;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  min-width: 0;
+}
+.refit-source button:hover {
+  border-color: #aa7650;
+}
+.refit-source button[aria-pressed="true"] {
+  background: #271b15;
+  border-color: var(--orange);
+}
+.refit-source [aria-pressed="true"] span:first-child b {
+  color: #ffad7d;
+}
+.refit-source span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.refit-source span + span {
+  text-align: right;
+}
+.refit-source span + span b {
+  font-size: 17px;
+}
+.refit-source small {
+  font-size: 12px;
+  color: #bcbcc9;
+}
+.refit-stress summary {
+  cursor: pointer;
+  min-height: 44px;
+  align-content: center;
+  padding: 8px 12px;
+  background: #17171b;
+  border-radius: 7px;
+}
+.refit-stress summary b {
+  margin-left: 12px;
+  font-weight: 500;
+  color: #babac7;
+  display: inline-block;
+}
+.refit-stress .refit-competition {
+  border: 0;
+  margin-bottom: 10px;
+}
+@media (max-width: 760px) {
+  .refit-source button {
+    display: grid;
+    align-content: space-between;
+    gap: 6px;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+  .refit-source small {
+    font-size: 11px;
+  }
+  .refit-source span + span {
+    text-align: left;
+  }
+  .refit-stress summary b {
+    display: block;
+    margin: 3px 0 0 12px;
+  }
+}
