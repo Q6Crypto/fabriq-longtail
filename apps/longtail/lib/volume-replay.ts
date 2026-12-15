@@ -8,6 +8,7 @@ import {
   type ReplaySnapshot,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
+import { type FeeSchedule, feeSchedule } from "./lp-retention";
 import {
   alternateMark,
   type Reference,
@@ -18,6 +19,7 @@ import {
 // array is required to change the capital or retention assumption offline.
 export type Opportunity = {
   lpPercent?: number;
+  schedule?: FeeSchedule;
   grossBySample: readonly number[];
   volume: number;
   rate: number;
@@ -138,9 +140,11 @@ export function volumeOpportunity(
   if (!grossBySample) {
     return;
   }
+  const schedule = feeSchedule(snapshot.market.dex, snapshot.start);
   return {
     grossBySample,
-    lpPercent: sampledLpPercent(snapshot),
+    schedule,
+    lpPercent: sampledLpPercent(snapshot) ?? schedule?.percent,
     volume: audit.volume,
     rate: audit.fees.feeBps,
     interval: page.interval,

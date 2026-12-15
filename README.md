@@ -4,7 +4,7 @@ Would a Solana liquidity position have paid enough in fees to beat holding the s
 
 [Try the saved example](https://longtail.fabriq.trade/example) · [Find a pool](https://longtail.fabriq.trade) · [Check the calculations](docs/methods.md)
 
-**Thirty daily PUMP/SOL positions finished effectively tied with holding.** LP lost $328.20 across 30 separate $1,000 deposits. Holding lost $329.05. The estimated $0.85 difference disappears with just 0.29 basis points of additional swap cost per entry.
+**Thirty daily PUMP/SOL positions finished effectively tied with holding.** LP lost $328.20 across 30 separate $1,000 deposits. Holding lost $329.05. The estimated $0.85 advantage disappears at about 16.282 basis points of swap costs per entry, just 0.282 above the 16 bps assumption.
 
 ## One decision in three minutes
 
@@ -22,7 +22,7 @@ Open [SOL/USDC on Orca](https://longtail.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtR
 
 Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit costs, range profile or competing liquidity locally. Download the [hourly inputs](docs/methods.md#reconstruct-a-live-study) to check each range and fee calculation.
 
-The daily study assumes a constant base fee. Liquidity can change between samples, sometimes over seven hours apart. The [thin-pool example](https://longtail.fabriq.trade/example?pool=xsol&size=priced#daily) shows why a large share of projected fees deserves caution.
+The daily study assumes a constant base fee. The saved studies sample liquidity roughly every seven hours. Conditions can change between samples. The [thin-pool example](https://longtail.fabriq.trade/example?pool=xsol&size=priced#daily) assumes Raydium pays 84% of swap fees to LPs. Across 30 separate $50 deposits, LP trailed holding by $13.32. Assuming LPs kept all fees would shrink that shortfall to $9.36.
 
 ![Thirty separate $50 xSOL entries with sampled and fixed liquidity](docs/outcome.png)
 

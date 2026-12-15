@@ -400,6 +400,30 @@
 .refit-cost p {
   margin-top: 2px;
 }
+.refit-caution a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  margin-block: -7px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.refit-hypothetical {
+  color: var(--muted);
+}
+.refit-basis {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-bottom: 14px;
+}
+.refit-basis p {
+  flex: 1 1 250px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.refit-basis button,
 .refit-cost button {
   padding: 9px 14px;
   min-height: 42px;
@@ -409,6 +433,7 @@
   border-radius: 7px;
   font-weight: 600;
 }
+.refit-basis button:hover,
 .refit-cost button:hover {
   border-color: var(--orange);
 }

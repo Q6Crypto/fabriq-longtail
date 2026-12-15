@@ -1,6 +1,7 @@
 import type { SimulationResult } from "@fabriq/longtail-contracts";
 import { entryStudy } from "../../lib/entry-study";
 import { savedHourly } from "../../lib/hourly-check";
+import { feeCheck } from "../../lib/lp-retention";
 import { appliedRate, budgetRate, quoteCost } from "../../lib/quote-cost";
 import { refits } from "../../lib/refit-captures";
 import type { refitReport } from "../../lib/refit-math";
@@ -96,7 +97,13 @@ export function dailyEntries(
     ...study,
     source: "saved" as const,
     quoteSource: "CoinGecko" as const,
-    gross: opportunity.lpPercent === undefined,
+    defaultPercent: opportunity.lpPercent,
+    schedule: opportunity.schedule,
+    indexedPercent: feeCheck(
+      result.poolFees,
+      opportunity.volume,
+      opportunity.rate
+    ),
     costs: entryCosts(day, result, scenario, study.selected),
     calibration: {
       replayShare,

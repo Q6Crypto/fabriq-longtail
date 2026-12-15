@@ -53,7 +53,13 @@ test("paired fee thresholds reprice three strategies with the same CoinGecko ass
   ok(expensive[1].covered < balanced.covered);
 });
 test("a gross fee scenario for the thin pool never claims unrecorded trading days", async () => {
-  const xsol = await scenario("xsol");
+  const xsol = await scenario("xsol", "0.05", 100);
+  const standard = await scenario("xsol");
+  ok(standard);
+  equal(standard[1].percent, 84);
+  equal(standard[1].covered, 69);
+  equal(standard[1].halfCovered, 55);
+  equal(standard[1].fees.toFixed(2), "12.45");
   const zero = await scenario("xsol", "0.05", 0);
   ok(xsol && zero);
   equal(xsol[1].halfCovered, 58);
@@ -82,7 +88,7 @@ test("reapplying a monthly size recomputes actual breaches and preserves fixed c
     "xsol"
   );
   for (const [capital, exceeded, closedOver] of [
-    [127.49, 50, 46],
+    [127.49, 50, 48],
     [33.06, 2, 0],
     [31.6, 0, 0],
   ]) {

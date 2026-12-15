@@ -138,6 +138,14 @@
   gap: 8px 15px;
   margin: 10px 0;
 }
+.volume-match a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: #b6caf7;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .volume-match b {
   color: #eeeef5;
 }

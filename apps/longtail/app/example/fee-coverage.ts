@@ -2,6 +2,7 @@ import type { SimulationResult } from "@fabriq/longtail-contracts";
 import { dayRetention } from "../../lib/day-retention";
 import { dayVolume } from "../../lib/day-volume";
 import { horizonBook } from "../../lib/horizon-books";
+import { feeSchedule } from "../../lib/lp-retention";
 import { coverageAtFees, type PairedMove } from "../../lib/paired-history";
 import { quoteCost } from "../../lib/quote-cost";
 import { type Profile, profiles } from "../../lib/range-recommendations";
@@ -19,7 +20,7 @@ import {
 import { savedTurnover } from "../../lib/saved-turnover";
 import { type Opportunity, volumeResult } from "../../lib/volume-replay";
 import { xsolVolume } from "../../lib/xsol-book";
-import type { Day, Example } from "./day";
+import { type Day, type Example, examples } from "./day";
 
 export type FeeCases = (NonNullable<ReturnType<typeof coverageAtFees>> & {
   capital: number;
@@ -39,9 +40,11 @@ export type FeeCases = (NonNullable<ReturnType<typeof coverageAtFees>> & {
 export function savedVolume(example: Example, profile: Profile) {
   const volume = example === "pump" ? dayVolume : xsolVolume;
   const observations = example === "pump" ? dayRetention : undefined;
+  const schedule = feeSchedule(examples[example].dex);
   const opportunity: Opportunity = {
+    schedule,
     grossBySample: volume.bands[profile],
-    lpPercent: observations?.lpPercent,
+    lpPercent: observations?.lpPercent ?? schedule?.percent,
     rate: volume.rate,
     interval: "5m",
     source: "CoinGecko",

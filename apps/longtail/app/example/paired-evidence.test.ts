@@ -148,7 +148,11 @@ test("portable evidence preserves the selected loss budget and both fee levels",
 test("the assumed cut scales only fee coverage, including zero, and keeps impact warnings", async () => {
   const testRisk = async (percent?: number) =>
     (await readReplayEvidence(await exported("xsol", percent))).pairedRisk;
-  const gross = await testRisk();
+  const gross = await testRisk(100);
+  const standard = await testRisk();
+  equal(standard?.input.volume?.lpPercent, 84);
+  equal(standard?.fixedFees?.grossFees, false);
+  equal(standard?.fixedFees?.covered, 69);
   const half = await testRisk(50);
   const none = await testRisk(0);
   ok(gross?.fixedFees && half?.fixedFees && none?.fixedFees);

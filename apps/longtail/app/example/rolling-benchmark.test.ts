@@ -186,7 +186,7 @@ function median(values: number[]) {
 
 for (const example of ["pump", "xsol"] as const) {
   const feeBps = example === "pump" ? 16 : 25;
-  const lpPercent = example === "pump" ? 87 : 100;
+  const lpPercent = example === "pump" ? 87 : 84;
   for (const days of [1, 7, 30] as const) {
     test(`${example} Balanced · ${days}-day rolling LP fees and edge reconcile to tick math`, async () => {
       const file = new URL(`../../public/${example}-day.json`, import.meta.url);

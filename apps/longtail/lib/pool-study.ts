@@ -37,7 +37,7 @@ export function poolStudy(
     capital,
     costUsd,
     feeBps,
-    lpPercent: choices.retention ?? lpPercent ?? 100,
+    lpPercent: choices.retention ?? lpPercent ?? 0,
   };
   const study = entryStudy({
     pool: book.pool,
@@ -62,7 +62,9 @@ export function poolStudy(
     quality: data.quality,
     costs,
     example: book.pool,
-    gross: lpPercent === undefined,
+    defaultPercent: lpPercent,
+    schedule: data.schedule,
+    indexedPercent: data.indexedPercent,
   };
 }
 export type PoolStudy = NonNullable<ReturnType<typeof poolStudy>>;

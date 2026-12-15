@@ -117,6 +117,25 @@ function StudyContext({
   );
 }
 
+function studyAction(state: {
+  phase?: Phase;
+  data?: LiveRefitData;
+  error?: string;
+  changed: boolean;
+  open: boolean;
+}) {
+  if (state.phase) {
+    return "Cancel";
+  }
+  if (!state.data) {
+    return state.error ? "Retry study" : "Test 30 daily entries";
+  }
+  if (state.changed) {
+    return "Update study dates";
+  }
+  return state.open ? "Hide daily results" : "Show daily results";
+}
+
 function DailyRun({
   market,
   fields,
@@ -132,6 +151,8 @@ function DailyRun({
     [data, choices, fields]
   );
   const valid = validStudyTerms(fields);
+  const resultEnd = data ? data.book.start + 30 * day : end;
+  const changed = end !== resultEnd;
   const young =
     market.createdAt !== undefined && market.createdAt > end - 31 * day;
   let message = error;
@@ -147,6 +168,11 @@ function DailyRun({
       cancel();
       return;
     }
+    if (changed) {
+      toggle(true);
+      run();
+      return;
+    }
     if (data) {
       toggle(!open);
       return;
@@ -154,13 +180,7 @@ function DailyRun({
     update({ profile: profile ?? "Balanced" });
     run();
   }
-  let label = error ? "Retry study" : "Test 30 daily entries";
-  if (phase) {
-    label = "Cancel";
-  }
-  if (data) {
-    label = open ? "Hide daily results" : "Show daily results";
-  }
+  const label = studyAction({ phase, data, error, changed, open });
   return (
     <div hidden={hidden}>
       <div className="pool-study panel">
@@ -169,6 +189,13 @@ function DailyRun({
           <h2>Would daily LP positions beat holding?</h2>
           <div aria-live="polite">
             <StudyContext data={data} phase={phase} />
+            {changed === true && (
+              <p>
+                Close date changed. The loaded study covers{" "}
+                {calendar.formatRange(resultEnd - 30 * day, resultEnd - day)}{" "}
+                UTC.
+              </p>
+            )}
             {Boolean(message) && <p>{message}</p>}
           </div>
           <small>
@@ -185,7 +212,9 @@ function DailyRun({
         <button
           aria-expanded={study !== undefined && open === true}
           disabled={
-            data === undefined && phase === undefined && (!valid || young)
+            (data === undefined || changed) &&
+            phase === undefined &&
+            (!valid || young)
           }
           onClick={action}
           type="button"
@@ -212,11 +241,22 @@ export function PoolDailyStudy(props: Props) {
     return () => clearInterval(timer);
   }, []);
   if (!supportsDailyStudy(props.market)) {
-    return null;
+    return (
+      <div hidden={props.hidden}>
+        <div className="pool-study panel">
+          <CalendarRange aria-hidden size={20} />
+          <div>
+            <h2>Daily study unavailable for this pool</h2>Testing 30 daily
+            entries requires a supported tick pool with known spacing and a base
+            fee. You can still run a single backtest.
+          </div>
+        </div>
+      </div>
+    );
   }
   const end =
     props.end === undefined
       ? today
       : Math.min(today, Math.floor(props.end / day) * day);
-  return <DailyRun {...props} end={end} key={props.market.address + end} />;
+  return <DailyRun {...props} end={end} key={props.market.address} />;
 }

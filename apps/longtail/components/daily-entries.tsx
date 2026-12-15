@@ -15,6 +15,7 @@ import {
   sampleCsv,
 } from "../lib/entry-study";
 import { hourlyAuditCsv } from "../lib/hourly-audit";
+import { outsideFeeBand } from "../lib/lp-retention";
 import { money } from "../lib/pnl-plot";
 import type { PoolStudy } from "../lib/pool-study";
 import { profiles } from "../lib/range-recommendations";
@@ -122,12 +123,88 @@ function FeeSensitivity({ study }: { study: DailyEntries }) {
   );
 }
 
+function SplitNote({ study }: { study: DailyEntries }) {
+  const { schedule, defaultPercent, settings } = study;
+  const share = settings.lpPercent;
+  if (share === 100 && defaultPercent !== 100) {
+    return <>Gross fee scenario · LPs keep 100% before any protocol cut. </>;
+  }
+  if (defaultPercent === undefined) {
+    return (
+      <>
+        Fee split unavailable.{" "}
+        {share === 0 ? "No fees credited." : `Assuming ${share}% to LPs.`}{" "}
+      </>
+    );
+  }
+  if (share !== defaultPercent) {
+    return <>Custom fee split · {share}% to LPs. </>;
+  }
+  return schedule ? (
+    <>
+      <a href={schedule.href} rel="noreferrer" target="_blank">
+        {schedule.venue} ↗
+      </a>{" "}
+      · {share}% to LPs assumed.{" "}
+    </>
+  ) : null;
+}
+
+function FeeBasis({
+  study,
+  control,
+}: {
+  study: DailyEntries;
+  control: EntryControl;
+}) {
+  const { defaultPercent, indexedPercent, schedule, settings } = study;
+  const reset = defaultPercent ?? 0;
+  const basis = schedule ? `${schedule.venue} assumption` : "Orca samples";
+  return (
+    <div className="refit-basis">
+      <p>
+        {defaultPercent !== undefined && (
+          <>
+            {basis} · {defaultPercent}% to LPs.{" "}
+          </>
+        )}
+        {indexedPercent !== undefined && (
+          <>
+            Fabriq’s indexed LP fees equal {indexedPercent.toFixed(2)}% of
+            CoinGecko volume × fee tier{" "}
+            {study.source === "live"
+              ? "over these 30 days"
+              : "on the separate 24h replay"}
+            . Differences in coverage or rates can affect this check.
+          </>
+        )}
+      </p>
+      {settings.lpPercent !== reset && (
+        <button
+          onClick={() => control.change({ retention: undefined })}
+          type="button"
+        >
+          Reset to {reset}%
+        </button>
+      )}
+    </div>
+  );
+}
+
 function EntrySummary({ study }: { study: DailyEntries }) {
-  const { selected: s, losses, settings, gross } = study;
+  const { selected: s, losses, settings } = study;
+  const discrepancy =
+    study.source === "live" &&
+    outsideFeeBand(study.indexedPercent, study.defaultPercent);
+  const assumed =
+    study.schedule !== undefined || settings.lpPercent !== study.defaultPercent;
   const total = s.rows.length;
   return (
     <>
       <div aria-live="polite" className="refit-finding">
+        {study.sampled === false && (
+          <b>Hypothetical · One depth reading reused for all 720 hours.</b>
+        )}
         <EntryTotals study={study} />
         <p>
           {nearHold(s.meanEdge, settings.capital) && <b>Near tie overall. </b>}
@@ -155,16 +232,16 @@ function EntrySummary({ study }: { study: DailyEntries }) {
         </p>
         <FeeSensitivity study={study} />
       </div>
-      {(s.overCapacity > 0 || s.impossible > 0 || gross) && (
+      {(s.overCapacity > 0 || s.impossible > 0 || assumed || discrepancy) && (
         <p className="refit-caution">
-          {gross === true && (
+          <SplitNote study={study} />
+          {discrepancy === true && (
             <>
-              Historical swap impact unknown.{" "}
-              {settings.lpPercent === 100
-                ? "Gross fees before a protocol cut."
-                : "LP fee split assumed."}{" "}
+              Indexed pool fees differ from the default estimate by more than
+              5%. Check volume and fee assumptions under Competition.{" "}
             </>
           )}
+          {study.schedule !== undefined && "Historical swap impact unknown. "}
           {s.overCapacity > 0 && (
             <>
               Your share reaches 10% or more on {s.overCapacity}{" "}
@@ -367,14 +444,21 @@ function DepthSource({
           >
             <span>
               <b>{sampled ? "Historical depth" : "Fixed depth"}</b>
-              <small>{description}</small>
+              <small>
+                {!sampled && "Hypothetical · "}
+                {description}
+              </small>
             </span>
             <span>
               <b
-                className={holdingTone(
-                  total,
-                  settings.capital * selected.rows.length
-                )}
+                className={
+                  sampled
+                    ? holdingTone(
+                        total,
+                        settings.capital * selected.rows.length
+                      )
+                    : "refit-hypothetical"
+                }
               >
                 {money(total)}
               </b>
@@ -514,11 +598,13 @@ export function DailyTest({
               onChange={(e) =>
                 control.change({ retention: e.currentTarget.valueAsNumber })
               }
+              step={Number.isInteger(study.defaultPercent ?? 0) ? 1 : 0.01}
               type="range"
               value={settings.lpPercent}
             />
           </label>
         </div>
+        <FeeBasis control={control} study={study} />
         <fieldset aria-label="Competing liquidity" className="refit-depth">
           {cases.map((c) => (
             <button

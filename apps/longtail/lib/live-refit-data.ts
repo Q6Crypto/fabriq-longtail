@@ -9,6 +9,7 @@ import {
   type ReplaySnapshot,
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
+import { type FeeSchedule, feeCheck, feeSchedule } from "./lp-retention";
 import { SOL_MARKET } from "./paired-history";
 import { type DepthHistory, groupOpportunities } from "./refit-depth";
 import { fitHourly, type RefitDay } from "./refit-history";
@@ -51,6 +52,8 @@ export type LiveRefitData = {
   book: DepthHistory;
   feeBps: number;
   lpPercent?: number;
+  schedule?: FeeSchedule;
+  indexedPercent?: number;
   quoteSource: "CoinGecko" | "Fabriq";
   carriedMinutes: number;
   estimatedPriceMinutes: number;
@@ -230,6 +233,16 @@ export function liveRefitData(input: StudyInput): LiveRefitData {
     assetPages,
     ...quotes,
   });
+  const schedule = feeSchedule(market.dex, snapshot.start);
+  const turnover = rows.reduce(
+    (total, row) =>
+      total + row.inputs.reduce((sum, hour) => sum + hour.turnover, 0),
+    0
+  );
+  const indexed = history.points.reduce(
+    (sum, point, i) => (i === 0 ? sum : sum + point.fees),
+    0
+  );
   const book = {
     pool: market.address,
     start: snapshot.start,
@@ -240,7 +253,9 @@ export function liveRefitData(input: StudyInput): LiveRefitData {
     days: rows.map((r) => r.factors),
     book,
     feeBps: market.feeBps,
-    lpPercent,
+    lpPercent: lpPercent ?? schedule?.percent,
+    schedule,
+    indexedPercent: feeCheck(indexed, turnover, market.feeBps),
     quoteSource: usesSol ? "CoinGecko" : "Fabriq",
     carriedMinutes: history.carriedMinutes ?? 0,
     estimatedPriceMinutes: history.estimatedPriceMinutes,

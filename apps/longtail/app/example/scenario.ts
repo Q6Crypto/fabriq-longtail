@@ -122,10 +122,18 @@ export function restoredScenario(day: Day, search: string): Scenario {
   if (
     day.example === "xsol" &&
     params.get("size") === "priced" &&
-    params.size === 2 &&
-    params.get("pool") === "xsol"
+    params.get("pool") === "xsol" &&
+    !params.has("capital")
   ) {
-    return launchScenario(day);
+    const priced = launchScenario(day);
+    if (params.size === 2) {
+      return priced;
+    }
+    params.set("capital", priced.settings.capital);
+    if (!params.has("bps")) {
+      params.set("bps", priced.settings.swapBps ?? "0");
+      setSwapOrigin(params, priced.settings.swapOrigin);
+    }
   }
   return restoreInputs(day, params);
 }

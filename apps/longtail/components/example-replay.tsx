@@ -94,7 +94,7 @@ function StudyLink({ study }: { study: DailyEntries }) {
   } else if (selected.totalEdge > 0) {
     verdict = "LP finished ahead";
   }
-  const gross = study.gross && settings.lpPercent === 100;
+  const gross = settings.lpPercent === 100;
   return (
     <a className="refit-link" href="#daily">
       <span>
@@ -461,8 +461,8 @@ function SnapshotNote({
           <p>
             The xSOL pool had about $10,491 in liquidity at entry. The replay
             allocates hourly indexed fees across minutes. The CoinGecko check
-            starts with gross fees because this capture does not establish the
-            protocol cut.
+            assumes Raydium’s 84% LP share unless you change it. This capture
+            does not verify the historical protocol split.
           </p>
         )}
       </div>

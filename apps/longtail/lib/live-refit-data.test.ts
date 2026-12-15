@@ -264,7 +264,19 @@ test("a non-Orca venue never inherits an Orca protocol share", () => {
   for (const s of input.snapshot.samples) {
     s.protocolFeeRate = undefined;
   }
-  equal(liveRefitData({ ...input, market }).lpPercent, undefined);
+  for (const [dex, percent] of [
+    ["raydium_clmm", 84],
+    ["pancakeswap_clmm", 84],
+    ["byreal_clmm", 80],
+  ] as const) {
+    input.snapshot.market.dex = dex;
+    // 720 trade hours × $100 turnover × 16 bps. The training day is excluded.
+    input.snapshot.rows[10] = 720 * 100 * 0.0016 * 0.81;
+    const data = liveRefitData({ ...input, market: { ...market, dex } });
+    equal(data.indexedPercent?.toFixed(2), "81.00");
+    equal(data.lpPercent, percent);
+    equal(data.schedule?.percent, percent);
+  }
 });
 
 test("wrong dates, pool, source, orientation or token units fail closed", () => {

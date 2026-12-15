@@ -85,7 +85,8 @@ describe("Pool daily studies", () => {
   });
   test("marks missing retention as an assumption and allows zero LP income", () => {
     const unknown = { ...data, lpPercent: undefined };
-    ok(calculate(fields, unknown).gross);
+    equal(calculate(fields, unknown).defaultPercent, undefined);
+    equal(calculate(fields, unknown).settings.lpPercent, 0);
     const none = poolStudy(unknown, { ...balanced, retention: 0 }, fields);
     ok(none?.selected.rows.every((r) => r.fees === 0));
   });

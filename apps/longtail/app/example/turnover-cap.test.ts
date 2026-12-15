@@ -239,7 +239,7 @@ for (const [example, days, cap, matched, medianEdge, medianFees] of [
   test(`${example} ${days}d Balanced applies the ${cap ?? "replay"} volume cap per day`, async () => {
     const day = await fixture(example);
     const cases = recalculate(day, initialSetup(example));
-    const options = { days, cap };
+    const options = { days, cap, retention: terms(example).rates.lpPercent };
     const rows = feeCoverage(day, cases, savedMoves(example), options);
     const row = rows?.find((item) => item.profile === "Balanced");
     ok(row?.sensitivity && row.rolling);

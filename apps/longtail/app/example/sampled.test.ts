@@ -133,21 +133,46 @@ test("21 wins can be an aggregate near tie when liquidity is sampled on the actu
 
 test("thin-pool historical depth exposes peaks and edited URLs preserve the source", async () => {
   const { report } = await run("xsol");
-  equal(report.selected.totalEdge.toFixed(2), "-229.49");
+  equal(report.selected.totalEdge.toFixed(2), "-285.09");
   equal(report.selected.overCapacity, 30);
   equal(report.selected.maxShare.toFixed(6), "0.590795");
   const small = await run("xsol", "?pool=xsol&size=priced");
-  equal(small.report.selected.totalEdge.toFixed(2), "-9.36");
+  equal(small.report.selected.totalEdge.toFixed(2), "-13.32");
   equal(small.report.selected.overCapacity, 0);
   const fixed = await run("xsol", "?pool=xsol&liquidity=fixed&depth=2");
   equal(fixed.report.sampled, false);
-  equal(fixed.report.selected.totalEdge.toFixed(2), "-413.05");
+  equal(fixed.report.selected.totalEdge.toFixed(2), "-439.28");
   const restored = restoredScenario(
     fixed.day,
     scenarioSearch("xsol", fixed.scenario)
   );
   deepStrictEqual(restored, fixed.scenario);
   equal(fixed.report.alternateEdge, report.cases[2].totalEdge);
+});
+
+test("Raydium's fee cut reprices fees once while explicit gross links keep the priced deposit", async () => {
+  const priced = "?pool=xsol&size=priced";
+  const { report } = await run("xsol", priced);
+  const gross = await run("xsol", `${priced}&share=100`);
+  equal(report.defaultPercent, 84);
+  equal(report.schedule?.venue, "Raydium");
+  equal(report.indexedPercent?.toFixed(2), "84.08");
+  equal(gross.report.selected.totalEdge.toFixed(2), "-9.36");
+  equal(gross.report.settings.capital, 50);
+  equal(gross.report.settings.costUsd, report.settings.costUsd);
+  equal(gross.report.calibration.minute, report.calibration.minute);
+  equal(report.calibration.fiveMinute?.toFixed(3), "0.837");
+  for (const [i, row] of gross.report.selected.rows.entries()) {
+    const net = report.selected.rows[i];
+    ok(Math.abs(net.fees - row.fees * 0.84) < 1e-10);
+    ok(Math.abs(net.edge - (row.edge - row.fees * 0.16)) < 1e-10);
+  }
+  const restored = restoredScenario(
+    gross.day,
+    scenarioSearch("xsol", gross.scenario)
+  );
+  equal(restored.retention, 100);
+  deepStrictEqual(restored.settings, gross.scenario.settings);
 });
 
 function parse(text: string) {

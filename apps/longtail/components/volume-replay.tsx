@@ -265,7 +265,11 @@ export function VolumeReplay({
       <VolumePreview
         capital={result.capital}
         estimate={estimate}
-        modeled={percent !== observed || observations !== undefined}
+        modeled={
+          percent !== observed ||
+          observations !== undefined ||
+          opportunity.schedule !== undefined
+        }
         percent={percent}
         reversed={reversed === true && !nearHold(indexed, result.capital)}
         source={source}
@@ -307,6 +311,7 @@ export function VolumeReplay({
           observed={observed}
           percent={percent}
           reset={() => change(undefined)}
+          schedule={opportunity.schedule}
         />
         <Coverage
           fees={estimate.fees}
@@ -376,6 +381,7 @@ export function VolumeReplay({
 }
 
 function RetentionNote({
+  schedule,
   observations,
   observed,
   percent,
@@ -384,6 +390,7 @@ function RetentionNote({
   reset,
 }: {
   observations?: Props["observations"];
+  schedule?: Opportunity["schedule"];
   observed?: number;
   percent: number;
   fees: number;
@@ -398,7 +405,17 @@ function RetentionNote({
           "Protocol share unknown. 100% assumes no protocol cut."
         ) : (
           <>
-            Orca samples · <b>{observed}% to LPs</b>{" "}
+            {schedule ? (
+              <a href={schedule.href} rel="noreferrer" target="_blank">
+                {schedule.venue} assumption ↗
+              </a>
+            ) : (
+              "Orca samples"
+            )}{" "}
+            · <b>{observed}% to LPs</b>{" "}
+            {percent === 100 &&
+              observed !== 100 &&
+              "Gross fees before the protocol cut. "}
             {percent !== observed && (
               <button onClick={reset} type="button">
                 Restore {observed}%

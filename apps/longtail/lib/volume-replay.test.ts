@@ -129,6 +129,8 @@ test("gross opportunity uses the active depth before each candle, independently 
   const opportunity = estimate();
   ok(opportunity);
   deepEqual(opportunity.grossBySample, [10, 20]);
+  equal(opportunity.lpPercent, 84);
+  equal(opportunity.schedule?.venue, "Raydium");
   // Position depth 5. Fees before protocol cut = 10 * 5/50 + 20 * 5/100.
   const trial = volumeResult(result, snapshot, opportunity, {
     retention: 0.75,

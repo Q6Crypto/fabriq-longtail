@@ -166,13 +166,13 @@ test("independent PUMP hourly benchmark flips at double liquidity", async () => 
 test("thin-pool evidence preserves fee shortfalls and distinguishes absolute losses", async () => {
   const s = await studyFor("xsol");
   equal(s.selected.overCapacity, 28);
-  equal(s.selected.totalEdge.toFixed(2), "-287.38");
-  equal(s.selected.meanEdge.toFixed(2), "-9.58");
+  equal(s.selected.totalEdge.toFixed(2), "-333.72");
+  equal(s.selected.meanEdge.toFixed(2), "-11.12");
   equal((s.selected.maxShare * 100).toFixed(2), "47.75");
-  equal(s.selected.impossible, 6);
-  equal(s.selected.wins, 15);
-  equal(s.selected.medianPnl.toFixed(2), "-4.48");
-  equal(s.cases[2].wins, 9);
+  equal(s.selected.impossible, 7);
+  equal(s.selected.wins, 14);
+  equal(s.selected.medianPnl.toFixed(2), "-5.15");
+  equal(s.cases[2].wins, 8);
   const [header, ...lines] = entryCsv(s).split("\r\n");
   equal(lines.length, 30);
   let pnl = 0;
