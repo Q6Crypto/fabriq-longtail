@@ -9,12 +9,14 @@ import {
   type RollingControls,
 } from "./rolling-assumptions";
 import { RollingChart } from "./rolling-chart";
+import { RollingSize, type RollingSizeControls } from "./rolling-size";
 import "./fee-coverage.css";
 
 const periods = [1, 7, 30] as const;
 type Horizon = (typeof periods)[number];
 type Props = RollingControls & {
   rows: FeeCases;
+  sizing: RollingSizeControls;
   selected: Profile;
   choose: (profile: Profile) => void;
   swapBps: number;
@@ -113,6 +115,7 @@ function FixedFees({ row }: { row: FeeCases[number] }) {
 }
 
 export function FeeCoverage({
+  sizing,
   rows,
   selected,
   choose,
@@ -171,8 +174,8 @@ export function FeeCoverage({
       </div>
       <p className="rolling-description">
         {horizon}d windows use CoinGecko prices and daily volume.{" "}
-        {horizon > 1 && "Windows overlap. "}The headline and loss budget stay on
-        the 24h replay.
+        {horizon > 1 && "Windows overlap. "}The headline stays on the 24h
+        replay.
       </p>
       {r ? (
         <>
@@ -182,6 +185,12 @@ export function FeeCoverage({
             setMode={setMode}
           />
           <WindowSummary report={r} />
+          <RollingSize
+            capital={current.capital}
+            controls={sizing}
+            costUsd={current.costUsd}
+            report={r}
+          />
           <div className="fee-cases">
             {rows.map((row) => (
               <RangeCard

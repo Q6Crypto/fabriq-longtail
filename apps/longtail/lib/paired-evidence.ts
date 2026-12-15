@@ -14,6 +14,7 @@ import { quoteCost } from "./quote-cost";
 import { stressSize } from "./range-outcomes";
 import { stressDays } from "./range-recommendations";
 import type { Reference } from "./replay-sources";
+import { rollingBudget } from "./rolling-budget";
 import {
   dailyCalibration,
   type RollingInputs,
@@ -332,6 +333,7 @@ export function pairedReport(
   const coinGecko = coinGeckoCheck(r, snapshot, input);
   const volume = input.volume;
   const budget = input.budgetUsd;
+  const scenarios = rollScenarios(r, snapshot, input);
   const risk = pairedOutcomes(r, snapshot, input.moves, budget ?? 0);
   if (!risk) {
     throw new Error("Paired price moves do not match the replay window.");
@@ -376,6 +378,15 @@ export function pairedReport(
           })
         : undefined,
     fixedFees: feeTest(r, snapshot, input, coinGecko?.fees),
-    ...rollScenarios(r, snapshot, input),
+    ...scenarios,
+    rollingBudget:
+      scenarios.rolling && budget !== undefined
+        ? rollingBudget(scenarios.rolling, {
+            capital: r.capital,
+            costUsd: r.costUsd ?? 0,
+            fixedUsd,
+            budgetUsd: budget,
+          })
+        : undefined,
   };
 }

@@ -18,9 +18,11 @@ import { dailyCalibration, type RollingInputs } from "../lib/rolling-coverage";
 import { compareVolume } from "../lib/rolling-plan";
 import { type Opportunity, volumeResult } from "../lib/volume-replay";
 import { windowInsight } from "../lib/window-insight";
+import { RollingSize, type RollingSizeControls } from "./rolling-size";
 import "./volume-replay.css";
 
 type Props = {
+  sizing?: RollingSizeControls;
   rolling?: RollingInputs;
   paired?: readonly PairedMove[];
   selection: { percent?: number; set: (next?: number) => void };
@@ -132,13 +134,17 @@ function RollingComparison({
 
 function Coverage({
   rolling,
+  sizing,
   result,
   snapshot,
   paired,
   opportunity,
   percent,
   fees,
-}: Pick<Props, "result" | "snapshot" | "paired" | "opportunity" | "rolling"> & {
+}: Pick<
+  Props,
+  "result" | "snapshot" | "paired" | "opportunity" | "rolling" | "sizing"
+> & {
   percent: number;
   fees: number;
 }) {
@@ -157,7 +163,7 @@ function Coverage({
           volumeUsd: opportunity.volume,
           feeBps: opportunity.rate,
           lpPercent: percent,
-          plan: { mode: "capped" },
+          plan: { mode: "capped", dailyLoss: true },
         })
       : undefined;
   const calibration =
@@ -168,38 +174,52 @@ function Coverage({
       lpPercent: percent,
     });
   return (
-    <p className="volume-match">
-      {calibration !== undefined && calibration !== false && (
-        <span className="volume-daily">
-          <b>24h model check</b> · Daily closes imply{" "}
-          {rangePercent(calibration.active)} in range and{" "}
-          {usdAmount(calibration.fees)} in fees. The minute replay gives{" "}
-          {rangePercent(result.inRange)} and {usdAmount(result.fees)}. Intraday
-          crossings can change the ranking.{" "}
-        </span>
+    <>
+      <p className="volume-match">
+        {calibration !== undefined && calibration !== false && (
+          <span className="volume-daily">
+            <b>24h model check</b> · Daily closes imply{" "}
+            {rangePercent(calibration.active)} in range and{" "}
+            {usdAmount(calibration.fees)} in fees. The minute replay gives{" "}
+            {rangePercent(result.inRange)} and {usdAmount(result.fees)}.
+            Intraday crossings can change the ranking.{" "}
+          </span>
+        )}
+        {comparison !== undefined && (
+          <RollingComparison comparison={comparison} />
+        )}
+        <b>Fixed-fee stress test</b> · Fees and range stay fixed across{" "}
+        {coverage.total} earlier {coverage.days}-day CoinGecko price moves. The
+        LP matches holding after costs in <b>{coverage.covered}</b> scenarios at{" "}
+        {usdAmount(fees)}, and <b>{coverage.halfCovered}</b> at half fees (
+        {usdAmount(fees / 2)}). Median fees needed ·{" "}
+        <b>{usdAmount(coverage.median)}</b>.
+        {coverage.days > 1 && " Windows overlap."}
+        {percent === 100 && (
+          <span className="sim-warning">
+            {" "}
+            Gross fees assume no protocol cut.
+          </span>
+        )}
+        {unknown === true && (
+          <span className="sim-warning"> Price impact unknown.</span>
+        )}
+      </p>
+      {comparison !== undefined && sizing !== undefined && (
+        <RollingSize
+          capital={result.capital}
+          controls={sizing}
+          costUsd={result.costUsd ?? 0}
+          report={comparison.rolling}
+        />
       )}
-      {comparison !== undefined && (
-        <RollingComparison comparison={comparison} />
-      )}
-      <b>Fixed-fee stress test</b> · Fees and range stay fixed across{" "}
-      {coverage.total} earlier {coverage.days}-day CoinGecko price moves. The LP
-      matches holding after costs in <b>{coverage.covered}</b> scenarios at{" "}
-      {usdAmount(fees)}, and <b>{coverage.halfCovered}</b> at half fees (
-      {usdAmount(fees / 2)}). Median fees needed ·{" "}
-      <b>{usdAmount(coverage.median)}</b>.
-      {coverage.days > 1 && " Windows overlap."}
-      {percent === 100 && (
-        <span className="sim-warning"> Gross fees assume no protocol cut.</span>
-      )}
-      {unknown === true && (
-        <span className="sim-warning"> Price impact unknown.</span>
-      )}
-    </p>
+    </>
   );
 }
 
 export function VolumeReplay({
   rolling,
+  sizing,
   selection,
   paired,
   result,
@@ -278,6 +298,7 @@ export function VolumeReplay({
           percent={percent}
           result={result}
           rolling={rolling}
+          sizing={sizing}
           snapshot={snapshot}
         />
         <div className="volume-effects">

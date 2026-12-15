@@ -22,6 +22,7 @@ import type { Day, Example } from "./day";
 
 export type FeeCases = (NonNullable<ReturnType<typeof coverageAtFees>> & {
   capital: number;
+  costUsd: number;
   plan: RollingPlan;
   sensitivity?: Sensitivity;
   profile: Profile;
@@ -63,12 +64,13 @@ export function scenarioPlan(
   { days, mode = "capped", keepRange }: Options
 ): RollingPlan {
   if (keepRange || !(days === 7 || days === 30)) {
-    return { mode };
+    return { mode, dailyLoss: true };
   }
   const { bands, asOf, count } = horizonBook(example, days);
   const { low, high } = bands[profile];
   return {
     mode,
+    dailyLoss: true,
     fit: {
       asOf,
       count,
@@ -128,6 +130,7 @@ export function feeCoverage(
       unknownImpact,
       versusHolding: result.finalValue - result.holdValue,
       capital: result.capital,
+      costUsd: result.costUsd ?? 0,
       plan,
       sensitivity: test?.sensitivity,
       rolling: test?.rolling,

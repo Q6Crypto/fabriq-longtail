@@ -18,6 +18,7 @@ export type RollingInputs = {
   turnover: readonly DailyTurnover[];
   days: number;
   capUsd?: number;
+  dailyLoss?: boolean;
 };
 type Step = PairedMove & { perBps: number };
 type WindowResult = {
@@ -26,6 +27,7 @@ type WindowResult = {
   edge: number;
   pnl: number;
   active: number;
+  dailyLoss?: number;
 };
 
 // Assume each minute of the sampled replay is equally representative of
@@ -134,12 +136,16 @@ function roll(
   r: SimulationResult,
   position: Position,
   steps: Step[],
-  sharePerBp: number
+  {
+    sharePerBp,
+    measureLoss = false,
+  }: { sharePerBp: number; measureLoss?: boolean }
 ): WindowResult | undefined {
   let quote = r.entryQuoteUsd;
   let price = r.entryPrice / quote;
   let fees = 0;
   let active = 0;
+  let lowest = r.capital;
   for (const step of steps) {
     const next = price * ((1 + step.base) / (1 + step.quote));
     quote *= 1 + step.quote;
@@ -162,6 +168,9 @@ function roll(
     active += fraction;
     fees += step.perBps * fraction * sharePerBp;
     price = next;
+    if (measureLoss) {
+      lowest = Math.min(lowest, value(position.amounts(price), price) * quote);
+    }
   }
   const principal = value(position.amounts(price), price) * quote;
   const hold = value(r.entry, price) * quote;
@@ -178,6 +187,7 @@ function roll(
     edge,
     pnl,
     active: active / steps.length,
+    ...(measureLoss && { dailyLoss: r.capital - lowest + (r.costUsd ?? 0) }),
   };
 }
 function median(values: number[]) {
@@ -223,7 +233,9 @@ export function dailyCalibration(
     quote: r.exitQuoteUsd / r.entryQuoteUsd - 1,
     perBps: volumeUsd / 10_000,
   };
-  const row = roll(r, position, [step], (share * feeBps * lpPercent) / 100);
+  const row = roll(r, position, [step], {
+    sharePerBp: (share * feeBps * lpPercent) / 100,
+  });
   if (!row) {
     return;
   }
@@ -276,7 +288,7 @@ function summarize(
 export function rollingCoverage(
   r: SimulationResult,
   snapshot: ReplaySnapshot,
-  { daily: dailyMoves, turnover, days, capUsd }: RollingInputs,
+  { daily: dailyMoves, turnover, days, capUsd, dailyLoss }: RollingInputs,
   { feeBps, lpPercent }: Rate
 ) {
   if (
@@ -310,12 +322,10 @@ export function rollingCoverage(
     if (series[i].day - series[first].day !== (days - 1) * dayMs) {
       continue;
     }
-    const row = roll(
-      r,
-      position,
-      series.slice(first, i + 1),
-      (share * feeBps * lpPercent) / 100
-    );
+    const row = roll(r, position, series.slice(first, i + 1), {
+      sharePerBp: (share * feeBps * lpPercent) / 100,
+      measureLoss: dailyLoss,
+    });
     if (!row) {
       return;
     }

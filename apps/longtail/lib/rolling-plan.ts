@@ -22,6 +22,7 @@ import {
 export type VolumeMode = "capped" | "historical";
 export type RollingPlan = {
   mode: VolumeMode;
+  dailyLoss?: true;
   fit?: {
     range: PriceRange;
     interval: "1h" | "4h";
@@ -87,8 +88,12 @@ export function copyPlan(plan: RollingPlan): RollingPlan {
   if (mode !== "historical" && mode !== "capped") {
     throw new Error("Invalid volume scenario.");
   }
+  if (plan.dailyLoss !== undefined && plan.dailyLoss !== true) {
+    throw new Error("Invalid daily loss setting.");
+  }
+  const options = { mode, ...(plan.dailyLoss && { dailyLoss: true as const }) };
   if (!fit) {
-    return { mode };
+    return options;
   }
   const {
     interval,
@@ -96,7 +101,7 @@ export function copyPlan(plan: RollingPlan): RollingPlan {
     asOf,
     range: { low, high },
   } = fit;
-  return { mode, fit: { interval, count, asOf, range: { low, high } } };
+  return { ...options, fit: { interval, count, asOf, range: { low, high } } };
 }
 
 function median(numbers: number[]) {
@@ -143,13 +148,13 @@ export function compareVolume(
   const capped = rollingCoverage(
     position,
     snapshot,
-    { ...inputs, capUsd },
+    { ...inputs, capUsd, dailyLoss: plan.dailyLoss },
     rates
   );
   const historical = rollingCoverage(
     position,
     snapshot,
-    { ...inputs, capUsd: undefined },
+    { ...inputs, capUsd: undefined, dailyLoss: plan.dailyLoss },
     rates
   );
   if (!(capped && historical && position.effectiveRange)) {

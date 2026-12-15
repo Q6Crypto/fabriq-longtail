@@ -1,6 +1,7 @@
 import { deepEqual, equal, ok } from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { rollingBudget } from "../../lib/rolling-budget";
 import { savedMoves } from "../../lib/saved-moves";
 import { checkExample, type Example, initialSetup, recalculate } from "./day";
 import { feeCoverage } from "./fee-coverage";
@@ -73,4 +74,45 @@ test("a gross fee scenario for the thin pool never claims unrecorded trading day
     zero.map((row) => row.tail),
     xsol.map((row) => row.tail)
   );
+});
+test("reapplying a monthly size recomputes actual breaches and preserves fixed costs", async () => {
+  const file = new URL("../../public/xsol-day.json", import.meta.url);
+  const day = await checkExample(
+    JSON.parse(readFileSync(file, "utf8")),
+    "xsol"
+  );
+  for (const [capital, exceeded, closedOver] of [
+    [127.49, 50, 46],
+    [33.06, 2, 0],
+    [31.6, 0, 0],
+  ]) {
+    const positions = recalculate(day, {
+      ...initialSetup("xsol"),
+      capital: String(capital),
+    });
+    const row = feeCoverage(day, positions, savedMoves("xsol"), {
+      days: 30,
+    })?.[1];
+    ok(row?.rolling);
+    const pricing = { capital, costUsd: row.costUsd, budgetUsd: 25 };
+    const risk = rollingBudget(row.rolling, { ...pricing, fixedUsd: 0.05 });
+    ok(risk);
+    equal(risk.tail.deposit, 33.06);
+    equal(risk.worst.deposit, 31.6);
+    equal(risk.exceeded, exceeded);
+    equal(risk.closedOver, closedOver);
+    equal(rollingBudget(row.rolling, pricing)?.tail.deposit, undefined);
+    equal(
+      rollingBudget(row.rolling, {
+        ...pricing,
+        fixedUsd: 0.05,
+        budgetUsd: 0.04,
+      })?.tail.deposit,
+      undefined
+    );
+    equal(
+      rollingBudget(row.rolling, { ...pricing, fixedUsd: 0.05, budgetUsd: 0 }),
+      undefined
+    );
+  }
 });

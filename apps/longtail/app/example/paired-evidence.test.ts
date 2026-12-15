@@ -242,6 +242,9 @@ test("a saved 30-day range preserves the volume reversal and verifies both alter
   ok(r?.sensitivity && r.rolling);
   equal(r.input.plan?.fit?.count, 180);
   equal(r.rolling.covered, 51);
+  equal(r.rollingBudget?.exceeded, 122);
+  equal(r.rollingBudget?.tail.deposit, 56.4);
+  equal(r.rollingBudget?.worst.deposit, 48.53);
   equal(r.sensitivity.capped.medianEdge.toFixed(2), "-41.28");
   equal(r.sensitivity.historical.medianEdge.toFixed(2), "45.97");
   const raw = await readReplayEvidence(
@@ -252,6 +255,33 @@ test("a saved 30-day range preserves the volume reversal and verifies both alter
   const risk = file.payload.pairedRisk;
   ok(risk?.sensitivity);
   risk.sensitivity.historical.covered += 1;
+  file.sha256 = createHash("sha256")
+    .update(JSON.stringify(file.payload))
+    .digest("hex");
+  await rejects(readReplayEvidence(file), {
+    message: "Recorded risk results differ from the paired price scenarios.",
+  });
+});
+test("saved rolling sizing uses the fitted range, excludes fees, and rejects changed risk amounts", async () => {
+  const file = await exported("xsol", 100, false, "capped");
+  const { pairedRisk } = await readReplayEvidence(file);
+  const stress = pairedRisk?.rollingBudget;
+  ok(stress);
+  equal(stress.days, 30);
+  equal(stress.exceeded, 55);
+  equal(stress.closedOver, 53);
+  equal(stress.tail.deposit, 33.06);
+  equal(stress.tail.exceeded, 2);
+  equal(stress.worst.deposit, 31.6);
+  equal(stress.worst.exceeded, 0);
+  const raw = await readReplayEvidence(
+    await exported("xsol", 0, false, "historical")
+  );
+  deepEqual(raw.pairedRisk?.rollingBudget?.tail, stress.tail);
+  deepEqual(raw.pairedRisk?.rollingBudget?.worst, stress.worst);
+  const payload = file.payload.pairedRisk;
+  ok(payload?.rollingBudget);
+  payload.rollingBudget.tail.deposit = 127.49;
   file.sha256 = createHash("sha256")
     .update(JSON.stringify(file.payload))
     .digest("hex");

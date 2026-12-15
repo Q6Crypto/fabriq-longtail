@@ -77,7 +77,7 @@ test("each 24-hour pool defaults to its own UTC close and rejects the other day'
   const days = examples.filter(({ input }) => input.minutes === 1440);
   const [pump, xsol] = days;
   expect(xsol.sha256).toBe(
-    "b76c769c3f7c4664b566a79a2b57f9f332a74b09f4635da851341a7b02450689"
+    "1ccf23dd2edf5af00997a745ebdda27aef93497a5e37184b279290a8bac24db7"
   );
   for (const target of days) {
     const other = target.pair === "PUMP/SOL" ? xsol : pump;

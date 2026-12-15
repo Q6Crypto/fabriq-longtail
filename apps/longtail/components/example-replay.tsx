@@ -679,6 +679,13 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
             setKeepRange={(keep) => control.change({ keepRange: keep })}
             setMode={(next) => control.change({ volumeMode: next })}
             setPercent={(next) => control.change({ retention: next })}
+            sizing={{
+              budget: control.value.budget,
+              setBudget: (budget) => control.change({ budget }),
+              fixedUsd: Number(active.overhead || 0),
+              resize: (capital) => edit({ capital }),
+              invalid: error !== undefined,
+            }}
             swapBps={Number(active.swapBps || 0)}
           />
         )}

@@ -78,6 +78,13 @@ export function RollingChart({
             : `Net ${money(current.pnl)}`}{" "}
           · Fees {usdAmount(current.fees)} · {rangePercent(current.active)} in
           range
+          {net === true && current.dailyLoss !== undefined && (
+            <>
+              {" "}
+              · Largest loss at daily closes without LP fees{" "}
+              {usdAmount(current.dailyLoss)}
+            </>
+          )}
         </span>
       </div>
       <div className="rolling-frame">

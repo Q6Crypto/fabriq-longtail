@@ -23,10 +23,12 @@ import {
 import type { RollingInputs } from "../lib/rolling-coverage";
 import { getHistory } from "../lib/use-pool-chart";
 import { volumeOpportunity } from "../lib/volume-replay";
+import type { RollingSizeControls } from "./rolling-size";
 import { VolumeReplay } from "./volume-replay";
 import "./replay-sources.css";
 
 type Props = {
+  sizing?: RollingSizeControls;
   rolling?: RollingInputs;
   paired?: readonly PairedMove[];
   result: SimulationResult;
@@ -327,6 +329,7 @@ export function ReplaySources(
           result={r}
           rolling={props.rolling}
           selection={selection}
+          sizing={props.sizing}
           snapshot={props.snapshot}
         />
       )}

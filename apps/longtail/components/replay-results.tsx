@@ -162,6 +162,21 @@ export function ReplaySummary({
   );
 }
 
+function windowControls(
+  stress: ReturnType<typeof useLiveStress>,
+  resize: (capital: string) => void,
+  fixedUsd?: number
+) {
+  if (fixedUsd === undefined) {
+    return;
+  }
+  return {
+    budget: stress.value.budget,
+    setBudget: (budget: string) => stress.change({ budget }),
+    resize,
+    fixedUsd,
+  };
+}
 export function ReplayResults({
   resize,
   edit,
@@ -232,7 +247,7 @@ export function ReplayResults({
               data={data}
               paired={pairedInputs({
                 rolling,
-                plan: { mode: "capped" },
+                plan: { mode: "capped", dailyLoss: true },
                 pool: r.pool,
                 moves: book?.paired,
                 budget: liveStress.value.budget,
@@ -288,6 +303,7 @@ export function ReplayResults({
           paired={book?.paired}
           result={r}
           rolling={rolling}
+          sizing={windowControls(liveStress, resize, costs?.fixedUsd)}
           snapshot={snapshot}
         />
       )}

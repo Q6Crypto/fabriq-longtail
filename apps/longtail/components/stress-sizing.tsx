@@ -366,7 +366,7 @@ function SizeSummary({
   return (
     <summary>
       <span className="stress-title">
-        <Shield aria-hidden size={15} /> Size by loss budget{" "}
+        <Shield aria-hidden size={15} /> Size by loss budget · {days}d{" "}
         <ChevronDown aria-hidden size={15} />
       </span>
       <span className="stress-quote">

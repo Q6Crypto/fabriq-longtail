@@ -1,5 +1,6 @@
 import { readFile, stat } from "node:fs/promises";
 import { evidenceCaveat, readReplayEvidence } from "../lib/replay-evidence";
+import type { RollingBudgetReport } from "../lib/rolling-budget";
 
 const usd = (n: number) =>
   n.toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -33,6 +34,21 @@ function coinGeckoLines(
   return lines;
 }
 
+function sizingLines(sizing?: RollingBudgetReport) {
+  if (!sizing) {
+    return [];
+  }
+  return [
+    `${sizing.days}d daily-close stress without LP fees · ${sizing.exceeded}/${sizing.total} over ${usd(sizing.budgetUsd)} · ${sizing.closedOver} over at exit including fees`,
+    ...[sizing.tail, sizing.worst].map(
+      (row, i) =>
+        `${i === 0 ? "95th percentile" : "Worst observed"} loss ${usd(row.loss)}` +
+        (row.deposit === undefined
+          ? ""
+          : ` · Deposit ${usd(row.deposit)} · ${row.exceeded}/${sizing.total} still over`)
+    ),
+  ];
+}
 async function verify(path: string) {
   const info = await stat(path);
   if (!info.isFile() || info.size > 16 * 1024 * 1024) {
@@ -86,6 +102,7 @@ async function verify(path: string) {
             `Rolling range USD ${sensitivity.range.low} to ${sensitivity.range.high} · Median time in range ${(100 * sensitivity.medianActive).toFixed(1)}%`,
           ]
         : []),
+      ...sizingLines(pairedRisk?.rollingBudget),
       ...(rolling?.limited
         ? [
             `At ${rolling.limited.percent}% active liquidity share · ${rolling.limited.covered}/${rolling.total} matched holding · Median vs. holding ${usd(rolling.limited.median)}`,
