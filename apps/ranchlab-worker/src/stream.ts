@@ -1,4 +1,5 @@
 import type { Discovery, Pool, Tick } from "@fabriq/ranchlab-contracts";
+import type { MarketData } from "./comparisons";
 
 export type StreamTick = Tick;
 
@@ -133,30 +134,47 @@ function addVolume(total: number | null, value: number | null) {
   return Number.isFinite(sum) ? sum : null;
 }
 
+type Watched = (address: string) => MarketData | undefined;
+
+function streamPool(pool: Pool, base?: number | null, quote?: number | null) {
+  const scale =
+    typeof base === "number" && typeof quote === "number"
+      ? 10 ** (base - quote)
+      : null;
+  return { pool, scale };
+}
+
 function poolIndex(snapshot: Discovery) {
   const decimals = new Map(
     snapshot.tokens.map((token) => [token.mint, token.decimals])
   );
   return new Map(
-    snapshot.pools.map((pool) => {
-      const base = decimals.get(pool.base);
-      const quote = decimals.get(pool.quote);
-      const scale =
-        typeof base === "number" && typeof quote === "number"
-          ? 10 ** (base - quote)
-          : null;
-      return [pool.address, { pool, scale }];
-    })
+    snapshot.pools.map((pool) => [
+      pool.address,
+      streamPool(pool, decimals.get(pool.base), decimals.get(pool.quote)),
+    ])
   );
 }
 
-function slotBars(swaps: Swap[], pools: ReturnType<typeof poolIndex>) {
+function watchedPool(address: string, watched?: Watched) {
+  const pair = address && watched?.(address);
+  if (pair) {
+    return streamPool(pair.market, pair.base.decimals, pair.quote.decimals);
+  }
+}
+
+function slotBars(
+  swaps: Swap[],
+  pools: ReturnType<typeof poolIndex>,
+  watched?: Watched
+) {
   // Indexer publishes in transaction/decoder order. Preserve every
   // intra-slot extreme even though we emit once per pool per slot.
   const bars = new Map<string, SlotBar>();
   const incomplete = new Set<string>();
   for (const swap of swaps) {
-    const entry = pools.get(swap?.pool_id);
+    const entry =
+      pools.get(swap?.pool_id) ?? watchedPool(swap?.pool_id, watched);
     if (!entry) {
       continue;
     }
@@ -195,7 +213,8 @@ function blockTime(block: SlotMessage) {
 // provisional prices. The independent indexed snapshot remains authoritative.
 export function createSlotReader(
   getSnapshot: () => Discovery | null,
-  emit: (tick: StreamTick) => void
+  emit: (tick: StreamTick) => void,
+  watched?: Watched
 ) {
   let last = 0;
   let resumeAt = 0;
@@ -229,7 +248,7 @@ export function createSlotReader(
       previous = current;
       pools = poolIndex(current);
     }
-    for (const [pool, bar] of slotBars(block.swaps, pools)) {
+    for (const [pool, bar] of slotBars(block.swaps, pools, watched)) {
       emit({ pool, slot: block.slot, time, ...bar });
     }
   };
@@ -237,13 +256,14 @@ export function createSlotReader(
 
 export function startStream(
   getSnapshot: () => Discovery | null,
-  emit: (tick: StreamTick) => void
+  emit: (tick: StreamTick) => void,
+  watched?: Watched
 ): void {
   const url = process.env.RANCHLAB_REDIS_URL;
   if (!url) {
     return;
   }
-  const read = createSlotReader(getSnapshot, emit);
+  const read = createSlotReader(getSnapshot, emit, watched);
   let delay = 1000;
   const connect = () => {
     let closed = false;

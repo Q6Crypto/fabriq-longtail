@@ -13,6 +13,7 @@ import { comparisonResponse, simulationResponse } from "./simulation";
 import { migrate, persist, restore } from "./storage";
 import { startStream } from "./stream";
 import { topPoolsResponse } from "./top-pools";
+import { trackedPools } from "./tracked-pools";
 
 const production = process.env.NODE_ENV === "production";
 const secret = process.env.RANCHLAB_WORKER_TOKEN;
@@ -31,7 +32,8 @@ startStream(
     if (ticks.length > 8192) {
       ticks.splice(0, 2048);
     }
-  }
+  },
+  trackedPools.watched
 );
 
 async function refresh() {
@@ -89,17 +91,12 @@ async function handleCandles(params: URLSearchParams) {
   if (!snapshot) {
     return fail("Waiting for a Fabriq snapshot.", 503);
   }
-  const market = snapshot.pools.find((pool) => pool.address === address);
-  const baseToken = snapshot.tokens.find(
-    (token) => token.mint === market?.base
-  );
-  const quoteToken = snapshot.tokens.find(
-    (token) => token.mint === market?.quote
-  );
-  if (!(market && baseToken && quoteToken)) {
-    return fail("Pool unavailable in Discovery.", 404);
-  }
   try {
+    const pair = await trackedPools.resolve(snapshot, address);
+    if (!pair) {
+      return fail("Pool not found in the index.", 404);
+    }
+    const { market, base: baseToken, quote: quoteToken } = pair;
     const history = await poolCandles(market, interval, before);
     return Response.json({
       ...history,
@@ -109,6 +106,24 @@ async function handleCandles(params: URLSearchParams) {
     } satisfies PoolChart);
   } catch {
     return fail("Pool history is temporarily unavailable.", 503);
+  }
+}
+
+async function trackPool(params: URLSearchParams) {
+  if (!snapshot) {
+    return fail("Pool index is starting.", 503);
+  }
+  const addresses = params.getAll("pool");
+  if (addresses.length !== 1 || !addressPattern.test(addresses[0])) {
+    return fail("Invalid pool address.", 400);
+  }
+  try {
+    const pair = await trackedPools.resolve(snapshot, addresses[0]);
+    return pair
+      ? new Response(null, { status: 204 })
+      : fail("Pool not found in the index.", 404);
+  } catch {
+    return fail("Pool index unavailable.", 503);
   }
 }
 
@@ -139,6 +154,9 @@ function handleRequest(req: Request) {
   }
   if (pathname === "/ticks") {
     return pendingTicks();
+  }
+  if (pathname === "/track") {
+    return trackPool(searchParams);
   }
   if (pathname === "/candles") {
     return handleCandles(searchParams);

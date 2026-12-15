@@ -5,7 +5,7 @@ import {
   type Pool,
   paperQuery,
 } from "@fabriq/ranchlab-contracts";
-import { getMarket, type MarketData } from "./comparisons";
+import type { MarketData } from "./comparisons";
 import { readHeliusHistory } from "./helius-history";
 import {
   InsufficientHistory,
@@ -13,10 +13,12 @@ import {
   replayClock,
   type SimulationHistory,
 } from "./simulation-history";
+import { trackedPools } from "./tracked-pools";
 
 const minute = 60_000;
 const hour = 60 * minute;
 type Rows = PaperHistory["rows"];
+type SettledPage = Pick<PaperHistory, "rows" | "lastPriceAt">;
 
 function positive(value: number | null | undefined): value is number {
   return typeof value === "number" && value > 0 && Number.isFinite(value);
@@ -83,27 +85,27 @@ function fail(error: string, status: number) {
   return Response.json({ error }, { status });
 }
 
-// Cache settled pool observations only. The current Discovery quote is
+// Cache settled pool observations only. The current indexed quote is
 // attached at response time so even identical cursors see fresh marks.
 function createPages(
   load: typeof loadSimulationHistory,
   sample: typeof readHeliusHistory
 ) {
-  const pending = new Map<string, Promise<Rows>>();
-  const cache = new Map<string, Rows>();
+  const pending = new Map<string, Promise<SettledPage>>();
+  const cache = new Map<string, SettledPage>();
   let count = 0;
-  function remember(key: string, rows: Rows) {
-    cache.set(key, rows);
-    count += rows.length;
+  function remember(key: string, page: SettledPage) {
+    cache.set(key, page);
+    count += page.rows.length;
     while (cache.size > 64 || count > 2 * maxMinutes) {
       const oldest = cache.entries().next().value;
       if (!oldest) {
         break;
       }
-      count -= oldest[1].length;
+      count -= oldest[1].rows.length;
       cache.delete(oldest[0]);
     }
-    return rows;
+    return page;
   }
 
   return function read(
@@ -125,8 +127,13 @@ function createPages(
       endMs: end,
       feesAsOfMs: settled,
     })
-      .then((history) => minutes(history, market, sample))
-      .then((rows) => remember(key, rows))
+      .then(async (history) =>
+        remember(key, {
+          rows: await minutes(history, market, sample),
+          lastPriceAt:
+            history.lastPriceAt === end ? undefined : history.lastPriceAt,
+        })
+      )
       .finally(() => pending.delete(key));
     pending.set(key, result);
     return result;
@@ -144,7 +151,8 @@ function pageEnd(start: number, settled: number) {
 export function createPaperFeed(
   load = loadSimulationHistory,
   now = Date.now,
-  sample = readHeliusHistory
+  sample = readHeliusHistory,
+  resolve = trackedPools.resolve
 ) {
   const read = createPages(load, sample);
   return async function paper(
@@ -159,22 +167,23 @@ export function createPaperFeed(
     if (!snapshot) {
       return fail("Waiting for a Fabriq snapshot.", 503);
     }
-    const pair = getMarket(snapshot, input.pool);
-    if (!pair) {
-      return fail("Pool unavailable in Discovery.", 404);
-    }
     const start = input.from;
     const settled = Math.floor(replayClock(clock) / minute) * minute;
     const end = pageEnd(start, settled);
     try {
-      const rows = end > start ? await read(pair, start, end, settled) : [];
-      if (!rows) {
+      const pair = await resolve(snapshot, input.pool);
+      if (!pair) {
+        return fail("Pool not found in the index.", 404);
+      }
+      const page =
+        end > start ? await read(pair, start, end, settled) : { rows: [] };
+      if (!page) {
         return fail("Pool history busy. Retry shortly.", 429);
       }
       return Response.json({
         start,
         end,
-        rows,
+        ...page,
         latest: latest(pair.market),
       } satisfies PaperHistory);
     } catch (error) {

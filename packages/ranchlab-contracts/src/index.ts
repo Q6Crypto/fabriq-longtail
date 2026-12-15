@@ -196,7 +196,9 @@ export const maxCapital = 100_000_000;
 export type PaperHistory = {
   start: number;
   end: number;
-  /** Discovery's latest USD prices, independent of completed history. */
+  /** When the last row uses a carried mark, its actual observation time. */
+  lastPriceAt?: number;
+  /** The pool's latest indexed USD prices, independent of completed history. */
   latest?: {
     price: number;
     quoteUsd: number;

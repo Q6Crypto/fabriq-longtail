@@ -55,21 +55,31 @@ export function publicRoute(path: string, method: string) {
   return null;
 }
 
-export function chartPool(
-  params: URLSearchParams,
-  catalog: ReadonlyMap<string, string> | undefined
-) {
+// Individual pool routes are validated against the full index by the worker.
+// Discovery-only operations still require membership in the current catalog.
+export function indexedPool(params: URLSearchParams) {
   const pools = params.getAll("pool");
   if (pools.length !== 1 || !addressPattern.test(pools[0])) {
     return { status: 400, error: "Choose a valid pool address." } as const;
   }
+  return { pool: pools[0] } as const;
+}
+
+export function chartPool(
+  params: URLSearchParams,
+  catalog: ReadonlyMap<string, string> | undefined
+) {
+  const target = indexedPool(params);
+  if (target.error !== undefined) {
+    return target;
+  }
   if (!catalog) {
     return { status: 503, error: "Waiting for a Fabriq snapshot." } as const;
   }
-  if (!catalog.has(pools[0])) {
+  if (!catalog.has(target.pool)) {
     return { status: 404, error: "Pool unavailable in Discovery." } as const;
   }
-  return { pool: pools[0] } as const;
+  return target;
 }
 
 export function chartInterval(params: URLSearchParams) {

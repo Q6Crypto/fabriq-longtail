@@ -14,6 +14,7 @@ import {
   chartInterval,
   chartPool,
   clientAddress,
+  indexedPool,
   limiter,
   publicRoute,
 } from "./routes";
@@ -112,11 +113,15 @@ test("Pool and chart parameters validate the exact market, format and interval",
   const address = "Czfq3xZZDmsdGdUyrNLtRhGc47cXcZtLG4crryfu44zE";
   const catalog = new Map([[address, sol]]);
   const params = new URLSearchParams({ pool: address });
-  expect(chartPool(params, catalog).pool).toBe(address);
+  expect(chartPool(params, catalog)).toEqual({ pool: address });
   expect(chartPool(params, undefined).status).toBe(503);
   expect(chartPool(new URLSearchParams({ pool: sol }), catalog).status).toBe(
     404
   );
+  // A pool missing from the public list can still be verified by the worker.
+  expect(indexedPool(new URLSearchParams({ pool: sol }))).toEqual({
+    pool: sol,
+  });
   for (const query of [
     "",
     "pool=",
@@ -124,6 +129,7 @@ test("Pool and chart parameters validate the exact market, format and interval",
     `pool=${address}&pool=${address}`,
   ]) {
     expect(chartPool(new URLSearchParams(query), catalog).status).toBe(400);
+    expect(indexedPool(new URLSearchParams(query)).status).toBe(400);
   }
   for (const interval of chartIntervals) {
     expect(chartInterval(new URLSearchParams({ interval }))).toBe(interval);
@@ -214,6 +220,7 @@ test("worker and retired routes are unavailable even for preflight", () => {
   for (const path of [
     "/snapshot",
     "/ticks",
+    "/track",
     "/candles",
     "/paper",
     "/v1/reports",

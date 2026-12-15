@@ -23,6 +23,7 @@ import {
   chartPool,
   clientAddress,
   comparisonQuery,
+  indexedPool,
   limiter,
   publicRoute,
   topPoolsQuery,
@@ -83,6 +84,7 @@ let current:
 function read(
   path:
     | "/ticks"
+    | `/track?${string}`
     | `/comparison?${string}`
     | `/top-pools?${string}`
     | `/orca-position?${string}`
@@ -238,7 +240,7 @@ async function candles(
   params: URLSearchParams,
   headers: Headers
 ) {
-  const target = chartPool(params, current?.data.byAddress);
+  const target = indexedPool(params);
   if (target.error !== undefined) {
     return fail(target.status, target.error, headers);
   }
@@ -271,7 +273,7 @@ async function simulate(
   headers: Headers,
   ip: string
 ) {
-  const target = chartPool(params, current?.data.byAddress);
+  const target = indexedPool(params);
   if (target.error !== undefined) {
     return fail(target.status, target.error, headers);
   }
@@ -314,10 +316,6 @@ async function paper(
   const input = paperQuery(params);
   if (!input) {
     return fail(400, "Invalid pool or opening minute.", headers);
-  }
-  const target = chartPool(params, current?.data.byAddress);
-  if (target.error !== undefined) {
-    return fail(target.status, target.error, headers);
   }
   if (!paperReads.allow(ip)) {
     return fail(429, "Pool history limit reached. Retry in a minute.", headers);
@@ -386,7 +384,22 @@ async function compare(
   }
 }
 
-function live(
+async function verifyStream(pool: string, headers: Headers) {
+  if (current?.data.byAddress.has(pool)) {
+    return;
+  }
+  try {
+    const response = await read(`/track?pool=${pool}`);
+    if (!response.ok) {
+      await response.body?.cancel();
+      return fail(response.status, "Pool subscription unavailable.", headers);
+    }
+  } catch {
+    return fail(503, "Pool index temporarily unavailable.", headers);
+  }
+}
+
+async function live(
   req: Request,
   server: Server<Client>,
   params: URLSearchParams,
@@ -397,9 +410,16 @@ function live(
   }
   let data: Client;
   if (params.has("pool")) {
-    const target = chartPool(params, current?.data.byAddress);
+    const target = indexedPool(params);
     if (target.error !== undefined) {
       return fail(target.status, target.error, headers);
+    }
+    const error = await verifyStream(target.pool, headers);
+    if (error) {
+      return error;
+    }
+    if (req.signal.aborted || clients.size >= 500) {
+      return fail(503, "Subscription unavailable.", headers);
     }
     data = { pool: target.pool, slot: 0 };
   } else {

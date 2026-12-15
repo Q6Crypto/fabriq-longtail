@@ -13,7 +13,6 @@ import {
 } from "@fabriq/ranchlab-contracts/replay";
 import {
   comparisonPeer,
-  getMarket,
   type MarketData,
   registerComparison,
 } from "./comparisons";
@@ -25,6 +24,7 @@ import {
   loadSimulationHistory,
   replayClock,
 } from "./simulation-history";
+import { trackedPools } from "./tracked-pools";
 
 async function load(
   { pair, window }: HistoryRequest,
@@ -81,7 +81,7 @@ export async function comparisonResponse(params: URLSearchParams) {
   }
 }
 
-export function simulationResponse(
+export async function simulationResponse(
   params: URLSearchParams,
   snapshot: Discovery | null
 ) {
@@ -95,9 +95,14 @@ export function simulationResponse(
   if (!snapshot) {
     return fail("The pool index is starting. Please retry.", 503);
   }
-  const pair = getMarket(snapshot, input.pool);
+  let pair: MarketData | undefined;
+  try {
+    pair = await trackedPools.resolve(snapshot, input.pool);
+  } catch {
+    return fail("Pool index temporarily unavailable.", 503);
+  }
   if (!pair) {
-    return fail("This pool is no longer in Discovery.", 404);
+    return fail("Pool not found in the index.", 404);
   }
   const { market } = pair;
   if (input.range && !supportsRanges(market)) {

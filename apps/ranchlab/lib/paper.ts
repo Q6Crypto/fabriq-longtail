@@ -255,13 +255,17 @@ export function settlePaper(record: PaperRecord, page: PaperHistory) {
   if (!last || next.through !== page.end || !Number.isFinite(next.earned)) {
     throw new Error("Incomplete paper history");
   }
-  next.mark = {
-    time: page.end,
-    price: last[1] * last[2],
-    quoteUsd: last[2],
-    tvl: last[6],
-    fees: record.mark.fees,
-  };
+  // Settling fees through a quiet period does not refresh its last price.
+  const observed = page.lastPriceAt ?? page.end;
+  if (observed >= record.mark.time && observed <= page.end) {
+    next.mark = {
+      time: observed,
+      price: last[1] * last[2],
+      quoteUsd: last[2],
+      tvl: last[6],
+      fees: record.mark.fees,
+    };
+  }
   if (page.latest && page.latest.time >= next.mark.time) {
     next.mark = page.latest;
   }

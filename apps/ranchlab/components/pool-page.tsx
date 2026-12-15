@@ -3,6 +3,7 @@ import {
   type ChartInterval,
   chartIntervals,
   type PoolChart,
+  type Token,
 } from "@fabriq/ranchlab-contracts";
 import {
   ArrowLeft,
@@ -14,7 +15,14 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { dex, feeRate, poolSpacing, time, usd } from "../lib/data";
+import {
+  dex,
+  feeRate,
+  poolSpacing,
+  shortUtcTime,
+  time,
+  usd,
+} from "../lib/data";
 import {
   historyInterval,
   lookbackInterval,
@@ -22,10 +30,24 @@ import {
   type ReplayWindow,
   replayInterval,
 } from "../lib/replay-window";
+import { usePaper } from "../lib/use-paper";
 import { usePoolChart } from "../lib/use-pool-chart";
 import { Brand, CopyMint, Mark, PortfolioLink, Venue } from "./common";
 import { Simulator } from "./lp-simulator";
+import { PaperPositions } from "./portfolio";
 import { price, VelaChart } from "./vela-chart";
+
+function PoolSymbols({ base, quote }: { base: Token; quote: Token }) {
+  return (
+    <div className="pool-symbols">
+      <Mark size={40} token={base} />
+      <Mark size={40} token={quote} />
+      <h1>
+        {base.symbol} <span>/</span> {quote.symbol}
+      </h1>
+    </div>
+  );
+}
 
 function Summary({ data, last }: { data: PoolChart; last?: number }) {
   const { market, baseToken, quoteToken } = data;
@@ -33,13 +55,7 @@ function Summary({ data, last }: { data: PoolChart; last?: number }) {
   return (
     <div className="pool-summary">
       <div className="pool-pair">
-        <div className="pool-symbols">
-          <Mark size={40} token={baseToken} />
-          <Mark size={40} token={quoteToken} />
-          <h1>
-            {baseToken.symbol} <span>/</span> {quoteToken.symbol}
-          </h1>
-        </div>
+        <PoolSymbols base={baseToken} quote={quoteToken} />
         <div className="pool-info">
           <span>
             <Venue name={market.dex} />
@@ -81,30 +97,30 @@ function Summary({ data, last }: { data: PoolChart; last?: number }) {
 
 function FeedStatus({
   connected,
-  delayed,
   swap,
 }: {
   connected: boolean;
-  delayed: boolean;
   swap?: number;
 }) {
-  const [now, setNow] = useState(0);
+  const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 5000);
     return () => clearInterval(timer);
   }, []);
-  const live = connected && swap !== undefined && now - swap < 60_000;
+  const live =
+    connected &&
+    swap !== undefined &&
+    swap <= now + 5000 &&
+    now - swap < 60_000;
   let label = connected ? "Listening" : "Connecting";
-  if (delayed) {
-    label = "Delayed";
-  } else if (live) {
-    label = "Live";
+  if (live) {
+    label = "Live swaps";
   } else if (!connected && swap) {
     label = "Reconnecting";
   }
   return (
     <span
-      className={label === "Live" ? "live on" : "live"}
+      className={live ? "live on" : "live"}
       title={
         swap ? `Last pool swap · ${time(swap)}` : "Waiting for live pool swaps"
       }
@@ -115,32 +131,92 @@ function FeedStatus({
   );
 }
 
+type ChartStatus = {
+  message: string;
+  refresh?: () => void;
+  refreshing: boolean;
+};
+
 function ChartMessage({
   message,
   refresh,
-}: {
-  message: string;
-  refresh?: () => void;
-}) {
+  refreshing,
+  showing,
+}: ChartStatus & { showing?: PoolChart }) {
   return (
-    <div aria-live="polite" className="empty">
-      <h2>{message}</h2>
+    <div aria-live="polite" className={showing ? "chart-notice" : "empty"}>
+      {showing ? (
+        <span>
+          {message} Showing {showing.interval} history as of{" "}
+          {shortUtcTime(showing.fetchedAt)} UTC.
+        </span>
+      ) : (
+        <h2>{message}</h2>
+      )}
       {refresh !== undefined && (
-        <button className="outline" onClick={refresh} type="button">
-          Retry
+        <button
+          className={showing ? undefined : "outline"}
+          disabled={refreshing}
+          onClick={refresh}
+          type="button"
+        >
+          {refreshing ? "Retrying…" : "Retry"}
         </button>
       )}
     </div>
   );
 }
 
+function PoolFallback({
+  address,
+  positionId,
+  ...status
+}: ChartStatus & { address: string; positionId?: string }) {
+  const book = usePaper();
+  const saved = book.positions.find(
+    (p) => p.pool === address && p.closedAt === null
+  );
+  return (
+    <>
+      {saved ? (
+        <div className="pool-summary pool-fallback">
+          <div className="pool-pair">
+            <PoolSymbols base={saved.base} quote={saved.quote} />
+            <div className="pool-info">
+              <span>
+                <Venue name={saved.dex} />
+                {dex(saved.dex)}
+              </span>
+              <span>Paper trading · Saved in this browser</span>
+            </div>
+          </div>
+          <ChartMessage {...status} />
+        </div>
+      ) : (
+        <ChartMessage {...status} />
+      )}
+      {!saved && Boolean(book.error) && (
+        <p className="paper-warning" role="alert">
+          {book.error}
+        </p>
+      )}
+      <PaperPositions
+        book={book}
+        pool={address}
+        selectedId={positionId}
+        showLast
+      />
+    </>
+  );
+}
+
 function Source({ data, lastSwap }: { data: PoolChart; lastSwap?: number }) {
   return (
     <footer className="chart-source">
-      <span>Live swaps by Fabriq</span>
+      <span>Pool data by Fabriq</span>
       <span>
         {lastSwap
-          ? `Last swap ${new Date(lastSwap).toISOString().slice(11, 19)} UTC`
+          ? `Last swap ${time(lastSwap)}`
           : `History as of ${time(data.fetchedAt)}`}
       </span>
     </footer>
@@ -275,11 +351,20 @@ export function PoolPage({
   }
   const [line, setLine] = useState(false);
   const [expanded, expand] = useExpanded();
-  const { history, bars, error, refresh, connected, lastSwap, tick } =
-    usePoolChart(address, interval);
+  const {
+    history,
+    bars,
+    error,
+    refresh,
+    refreshing,
+    connected,
+    lastSwap,
+    tick,
+  } = usePoolChart(address, interval);
   const close = bars.at(-1)?.close ?? history?.bars.at(-1)?.close;
   const retry = error ? refresh : undefined;
   const switching = history?.interval !== interval;
+  const warning = switching ? `${interval} candles unavailable.` : error;
   const pending = switching && !error ? interval : undefined;
   const style = line ? "line" : "candles";
   return (
@@ -289,14 +374,13 @@ export function PoolPage({
           <Brand />
           <div className="connection">
             <PortfolioLink />
-            <FeedStatus
-              connected={connected}
-              delayed={!!error}
-              swap={lastSwap}
-            />
+            {history !== null && (
+              <FeedStatus connected={connected} swap={lastSwap} />
+            )}
             <button
               aria-label="Refresh pool data"
               className="icon"
+              disabled={refreshing}
               onClick={refresh}
               type="button"
             >
@@ -362,26 +446,20 @@ export function PoolPage({
                         style={style}
                         timing={timing}
                       />
-                      {Boolean(error) && switching && (
-                        <button
-                          className="history-progress switch-retry"
-                          onClick={refresh}
-                          title={error}
-                          type="button"
-                        >
-                          {interval} candles unavailable · Retry
-                        </button>
-                      )}
-                      {Boolean(error) && !switching && (
-                        <p className="notice">
-                          {error} Last history update {time(history.fetchedAt)}.
-                        </p>
+                      {Boolean(error) && (
+                        <ChartMessage
+                          message={warning}
+                          refresh={retry}
+                          refreshing={refreshing}
+                          showing={history}
+                        />
                       )}
                     </>
                   ) : (
                     <ChartMessage
                       message={error || "No trades for this interval yet."}
                       refresh={retry}
+                      refreshing={refreshing}
                     />
                   )}
                 </section>
@@ -400,7 +478,13 @@ export function PoolPage({
             {!expanded && <Source data={history} lastSwap={lastSwap} />}
           </>
         ) : (
-          <ChartMessage message={error || "Loading pool…"} refresh={retry} />
+          <PoolFallback
+            address={address}
+            message={error || "Loading chart…"}
+            positionId={positionId}
+            refresh={retry}
+            refreshing={refreshing}
+          />
         )}
       </main>
     </>

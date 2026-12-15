@@ -29,6 +29,7 @@ function price(n: number) {
 
 function Totals({ open, closed }: { open: PaperView[]; closed: PaperView[] }) {
   const value = open.reduce((sum, p) => sum + p.value, 0);
+  const delayed = open.filter((p) => p.status === "delayed").length;
   const deposit = open.reduce((sum, p) => sum + p.capital, 0);
   const floating = open.reduce((sum, p) => sum + p.pnl, 0);
   const realized = closed.reduce((sum, p) => sum + p.pnl, 0);
@@ -43,7 +44,12 @@ function Totals({ open, closed }: { open: PaperView[]; closed: PaperView[] }) {
       <div>
         <small>Unrealized P&amp;L</small>
         <strong className={tone(floating)}>{paperChange(floating)}</strong>
-        <small>{open.length} open</small>
+        <small>
+          {open.length} open
+          {delayed > 0 && (
+            <span className="paper-warning"> · {delayed} delayed</span>
+          )}
+        </small>
       </div>
       <div>
         <small>Realized P&amp;L</small>
@@ -129,11 +135,11 @@ function MarkPrice({ p }: { p: PaperView }) {
       )}
       {price(p.price)}
       <small>Entry {price(p.entryPrice)}</small>
-      {p.status === "delayed" && (
-        <small className="paper-warning">Delayed · {time(p.markedAt)}</small>
-      )}
-      {p.status === "syncing" && (
-        <small className="paper-warning">Syncing…</small>
+      {(p.status === "delayed" || p.status === "syncing") && (
+        <small className="paper-warning">
+          {p.status === "delayed" ? "Last mark" : "Syncing…"} ·{" "}
+          {time(p.markedAt)}
+        </small>
       )}
     </td>
   );
@@ -156,8 +162,8 @@ function Confirm({
         </b>
         {p.status === "delayed" ? (
           <small className="paper-warning">
-            Price delayed. Closing uses the last mark of {price(p.price)} from{" "}
-            {time(p.markedAt)}.
+            Updates delayed. Closing uses the last mark of {price(p.price)} from{" "}
+            {paperTime(p.markedAt)}.
           </small>
         ) : (
           <small>This locks in the paper P&amp;L at the latest mark.</small>
@@ -194,7 +200,7 @@ function Confirm({
 }
 
 type ChartSelection = {
-  onChart: (id: string) => void;
+  onChart?: (id: string) => void;
   selectedId?: string;
 };
 
@@ -218,13 +224,17 @@ function ChartAction({ p, chart }: { p: PaperView; chart?: ChartSelection }) {
       </Link>
     );
   }
+  const { onChart } = chart;
+  if (!onChart) {
+    return null;
+  }
   const selected = chart.selectedId === p.id;
   return (
     <button
       aria-label={label}
       aria-pressed={selected}
       className="paper-chart-action outline"
-      onClick={() => chart.onChart(p.id)}
+      onClick={() => onChart(p.id)}
       title={selected ? "Hide position from chart" : "Show position on chart"}
       type="button"
     >

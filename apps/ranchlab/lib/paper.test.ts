@@ -1,4 +1,4 @@
-import { deepEqual, equal, ok, throws } from "node:assert/strict";
+import { deepEqual, equal, fail, ok, throws } from "node:assert/strict";
 import { test } from "node:test";
 import type {
   PaperHistory,
@@ -6,6 +6,10 @@ import type {
   PriceRange,
   Token,
 } from "@fabriq/ranchlab-contracts";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PaperPositions } from "../components/portfolio";
+import { time } from "./data";
 import {
   closePaper,
   minute,
@@ -86,6 +90,45 @@ test("new paper positions ignore legacy cost inputs and start at full value", ()
   const opened = paperView(record, {}, start);
   near(opened.pnl, 0);
   near(opened.value, record.capital);
+});
+
+test("a pool without chart data still shows its saved mark and close action", () => {
+  const record = startPaper(terms(), start, "selected");
+  const saved = paperView(record, { state: "delayed" }, start + 12 * minute);
+  const book = {
+    ready: true,
+    busy: false,
+    error: "",
+    positions: [saved, { ...saved, pool: "other", id: "other" }],
+    open: () => Promise.resolve(undefined),
+    close: () => Promise.resolve(),
+  };
+  const props = {
+    book,
+    pool: saved.pool,
+    selectedId: saved.id,
+    showLast: true,
+  };
+  const fallback = renderToStaticMarkup(createElement(PaperPositions, props));
+  equal(fallback.match(/>Close<\/button>/g)?.length, 1);
+  ok(!fallback.includes("disabled"));
+  ok(fallback.includes(`Last mark · ${time(start)}`));
+  ok(fallback.includes('href="/portfolio"'));
+  ok(!fallback.includes("paper-live"));
+  ok(!fallback.includes("paper-chart-action"));
+  const restored = renderToStaticMarkup(
+    createElement(PaperPositions, {
+      ...props,
+      onChart: () => fail("Rendering should not change the selected position"),
+    })
+  );
+  ok(restored.includes("paper-chart-action"));
+  equal(
+    renderToStaticMarkup(
+      createElement(PaperPositions, { ...props, pool: "unknown" })
+    ),
+    ""
+  );
 });
 test("legacy open positions retain all LP fees through settlement, close and reload", () => {
   const record = { ...startPaper(terms(), start, "old"), costUsd: 2.5 };
@@ -300,6 +343,20 @@ test("paper settlement distinguishes verified depth, empty depth and TVL fallbac
   const fallback = settlePaper(record, page(start, 1));
   near(fallback.earned, 1);
   equal(fallback.usedTvl, true);
+});
+
+test("fee checkpoints never make a carried price look live or replace a newer mark", () => {
+  const opened = startPaper(terms(), start, "quiet");
+  const next = settlePaper(opened, {
+    ...page(),
+    lastPriceAt: start - minute,
+    latest: undefined,
+  });
+  equal(next.mark, opened.mark);
+  equal(next.through, page().end);
+  const view = paperView(next, { state: "ready" }, start + 3 * minute);
+  equal(view.status, "delayed");
+  equal(view.provisionalFees, 0);
 });
 
 test("partial entry minute, overlapping pages and repeated visits never double count accrual", () => {

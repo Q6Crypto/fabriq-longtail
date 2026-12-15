@@ -52,6 +52,7 @@ export async function getHistory(
 function useHistory(pool: string, interval: ChartInterval) {
   const [history, setHistory] = useState<PoolChart | null>(null);
   const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [recent] = useState(candleCache<PoolChart>);
   const request = useRef<() => void>(undefined);
   useEffect(() => {
@@ -59,16 +60,17 @@ function useHistory(pool: string, interval: ChartInterval) {
     let timer: ReturnType<typeof setTimeout>;
     let busy = false;
     setError("");
+    setRefreshing(false);
     function apply(next: PoolChart | null) {
       if (!next) {
-        setError("This pool is no longer in Discovery.");
+        setError("Chart history is unavailable for this pool.");
         return;
       }
       if (!next.bars.length) {
         setHistory((current) =>
           current?.pool === pool && current.bars.length ? current : next
         );
-        setError(`No trades for ${interval} candles yet.`);
+        setError(`No ${interval} candles available yet.`);
         return;
       }
       recent.remember(next);
@@ -83,7 +85,8 @@ function useHistory(pool: string, interval: ChartInterval) {
       }
       clearTimeout(timer);
       busy = true;
-      setError("");
+      // Keep the last known state visible until the retry actually succeeds.
+      setRefreshing(true);
       const next = await getHistory(pool, interval, controller.signal).catch(
         () => "unavailable" as const
       );
@@ -91,8 +94,9 @@ function useHistory(pool: string, interval: ChartInterval) {
       if (controller.signal.aborted) {
         return;
       }
+      setRefreshing(false);
       if (next === "unavailable") {
-        setError("Couldn’t load the pool’s candle history.");
+        setError("Couldn’t load chart history.");
       } else {
         apply(next);
       }
@@ -119,13 +123,14 @@ function useHistory(pool: string, interval: ChartInterval) {
   return {
     history: history?.pool === pool ? history : null,
     error,
+    refreshing,
     refresh: () => request.current?.(),
   };
 }
 
 export function usePoolChart(pool: string, interval: ChartInterval) {
   const { slots, connected } = usePoolSwaps(pool);
-  const { history, error, refresh } = useHistory(pool, interval);
+  const { history, error, refresh, refreshing } = useHistory(pool, interval);
   const bars = useMemo(
     () => (history ? poolSeries(history, slots) : []),
     [history, slots]
@@ -138,5 +143,6 @@ export function usePoolChart(pool: string, interval: ChartInterval) {
     tick: slots.at(-1),
     error,
     refresh,
+    refreshing,
   };
 }

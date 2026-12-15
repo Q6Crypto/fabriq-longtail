@@ -1,11 +1,17 @@
-import type { Discovery, Pool, Token } from "@fabriq/ranchlab-contracts";
+import {
+  addressPattern,
+  type Discovery,
+  type Pool,
+  type Token,
+} from "@fabriq/ranchlab-contracts";
 import { query } from "./clickhouse";
+import type { MarketData } from "./comparisons";
 import { poolLiquidity } from "./liquidity";
 
 // Eligible pools stay in All even if they have no named category.
 // Named tabs follow the serving table's base/quote-specific category_tab.
 // Do not page by score. Widely traded mints can occupy an entire top-N response.
-const POOL_QUERY = `
+const POOL_FIELDS = `
 SELECT pool_id AS address, dex_id AS dex, base_token_id AS base, quote_token_id AS quote,
        category_tab AS category, eligible, is_inversed AS inverted,
        toUnixTimestamp(coalesce(live_as_of, window_as_of)) AS observed,
@@ -19,15 +25,12 @@ SELECT pool_id AS address, dex_id AS dex, base_token_id AS base, quote_token_id 
        if(is_inversed, current_liquidity_token_x_usd, current_liquidity_token_y_usd) AS quoteReserve,
        current_liquidity_usd AS tvl, coalesce(total_fee_percent, base_fee_percent) AS feePct,
        bin_step AS binStep
-FROM ranchlab_pools
+FROM ranchlab_pools`;
+const POOL_QUERY = `${POOL_FIELDS}
 WHERE eligible OR category_tab IS NOT NULL
 ORDER BY observed DESC, pool_id`;
 
-// Look up only the mints needed for visible pools, including their quotes.
-const DIRECTORY_QUERY = `
-WITH wanted AS
-  (SELECT DISTINCT arrayJoin([base_token_id, quote_token_id]) AS mint
-   FROM ranchlab_pools WHERE eligible OR category_tab IS NOT NULL)
+const TOKEN_FIELDS = `
 SELECT ids.mint AS mint,
        coalesce(nullIf(j.symbol,''), nullIf(c.symbol,''), nullIf(c.asset_symbol,''), d.symbol) AS symbol,
        coalesce(nullIf(j.name,''), nullIf(c.name,''), nullIf(c.asset_name,''), d.name) AS name,
@@ -39,7 +42,13 @@ LEFT JOIN (SELECT id, symbol, name, icon_url, decimals
 LEFT JOIN (SELECT id, symbol, name, image_url
            FROM ranchlab_token_images FINAL WHERE _deleted = 0 AND id IN wanted) d ON d.id = ids.mint
 LEFT JOIN (SELECT id, name, symbol, asset_name, asset_symbol, logo_url
-           FROM ranchlab_token_assets FINAL WHERE _deleted = 0) c ON c.id = ids.mint`;
+           FROM ranchlab_token_assets FINAL WHERE _deleted = 0 AND id IN wanted) c ON c.id = ids.mint`;
+
+const DIRECTORY_QUERY = `
+WITH wanted AS
+  (SELECT DISTINCT arrayJoin([base_token_id, quote_token_id]) AS mint
+   FROM ranchlab_pools WHERE eligible OR category_tab IS NOT NULL)
+${TOKEN_FIELDS}`;
 
 export const DEXES: Record<number, string> = {
   1: "meteora_damm_v2",
@@ -261,4 +270,45 @@ export async function loadDiscovery(): Promise<Discovery> {
     query<PoolRow>(POOL_QUERY),
   ]);
   return buildDiscovery(entries, rows);
+}
+
+// Discovery is a ranking. Resolve an individual pool against the full
+// registry, including both token identities, without publishing it in the list.
+export async function loadIndexedPool(
+  address: string,
+  read = query
+): Promise<MarketData | undefined> {
+  if (!addressPattern.test(address)) {
+    return;
+  }
+  const [row] = await read<PoolRow>(
+    `${POOL_FIELDS} WHERE pool_id={pool:String} ORDER BY observed DESC LIMIT 1`,
+    { pool: address },
+    4000
+  );
+  if (
+    !row ||
+    row.address !== address ||
+    row.base === row.quote ||
+    !addressPattern.test(row.base) ||
+    !addressPattern.test(row.quote) ||
+    !DEXES[row.dex]
+  ) {
+    return;
+  }
+  const entries = await read<Identity>(
+    `WITH wanted AS (SELECT arrayJoin([{base:String}, {quote:String}]) AS mint)
+     ${TOKEN_FIELDS}`,
+    { base: row.base, quote: row.quote },
+    4000
+  );
+  const token = (mint: string) =>
+    identity(
+      mint,
+      entries.find((t) => t.mint === mint)
+    );
+  const base = token(row.base);
+  const quote = token(row.quote);
+  observePool(row, base, quote);
+  return { market: poolFrom(row), base, quote };
 }

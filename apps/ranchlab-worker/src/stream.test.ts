@@ -62,6 +62,29 @@ function setup() {
 }
 
 describe("Indexer provisional swap stream", () => {
+  test("an open position keeps native swap pricing after the pool drops off the list", () => {
+    let data = snapshot;
+    const ticks: StreamTick[] = [];
+    const pair = {
+      market: snapshot.pools[0],
+      base: snapshot.tokens[0],
+      quote: snapshot.tokens[1],
+    };
+    const read = createSlotReader(
+      () => data,
+      (tick) => ticks.push(tick),
+      (address) => (address === "pool" ? pair : undefined)
+    );
+    const live = { ...swap, token_x_price_usd: 1, price_per_token: 32 };
+    read(block(1, null, [live]), NOW * 1000);
+    data = { ...snapshot, pools: [], tokens: [] };
+    read(block(2, 1, [live, { ...live, pool_id: "other" }]), NOW * 1000);
+    expect(ticks.map((t) => [t.pool, t.price])).toEqual([
+      ["pool", 31.25],
+      ["pool", 31.25],
+    ]);
+  });
+
   test("base orientation, per-slot coalescing, duplicate and reordered slots", () => {
     const { ticks, send, refresh } = setup();
     send(

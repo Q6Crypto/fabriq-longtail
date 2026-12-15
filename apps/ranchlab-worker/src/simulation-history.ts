@@ -36,6 +36,8 @@ export type SimulationHistory = {
   feeResolutionMinutes: 1 | 60;
   estimatedPriceMinutes: number;
   carriedMinutes?: number;
+  /** Time of the last observed price, before any carried minutes. */
+  lastPriceAt?: number;
   hourlyQuotes?: HourlyQuote[];
   hourlyFeeMinutes: number;
 };
@@ -396,6 +398,7 @@ function timeline(window: Window, rows: HistoryRows): SimulationHistory {
     points,
     estimatedPriceMinutes,
     carriedMinutes,
+    lastPriceAt: value.observedAt * 1000,
     hourlyQuotes,
     inverted: Boolean(rows.units.inverted),
     baseDecimals: rows.units.baseDecimals,

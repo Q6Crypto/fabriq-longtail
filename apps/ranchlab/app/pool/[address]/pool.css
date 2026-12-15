@@ -29,6 +29,25 @@
   gap: 24px;
   padding: 24px 0 28px;
 }
+.pool-fallback {
+  padding-bottom: 0;
+}
+.pool-fallback .empty,
+.chart-notice {
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 0;
+  text-align: left;
+}
+.pool-fallback h2 {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  letter-spacing: normal;
+}
 .pool-pair {
   min-width: 0;
 }
@@ -143,8 +162,19 @@ body:has(.chart-panel.expanded) {
   color: #ffad83;
   box-shadow: inset 0 -2px #ff651e;
 }
-button.switch-retry {
-  top: 90px;
+.chart-notice {
+  border-top: 1px solid var(--line);
+  padding: 4px 14px;
+  color: #ffc180;
+  font-size: 12px;
+}
+.chart-notice button {
+  min-height: 32px;
+  color: #ff995e;
+  font-weight: 600;
+}
+.chart-notice button:hover {
+  text-decoration: underline;
 }
 .bar-legend {
   padding: 13px 18px 9px;

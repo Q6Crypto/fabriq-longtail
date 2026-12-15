@@ -5,6 +5,7 @@ import {
   InsufficientHistory,
   type loadSimulationHistory,
 } from "./simulation-history";
+import { createTrackedPools } from "./tracked-pools";
 
 const end = Date.UTC(2026, 11, 13, 18, 13);
 const minute = 60_000;
@@ -186,7 +187,12 @@ test("bad requests and data gaps never advance a cursor or poison a retry", asyn
   const load = mock(indexed)
     .mockRejectedValueOnce(new InsufficientHistory("gap"))
     .mockRejectedValueOnce(new Error("internal details"));
-  const serve = createPaperFeed(load, now);
+  const serve = createPaperFeed(
+    load,
+    now,
+    undefined,
+    createTrackedPools(() => Promise.resolve(undefined)).resolve
+  );
   expect((await serve(query(end + minute), snapshot)).status).toBe(400);
   expect((await serve(query(), null)).status).toBe(503);
   expect((await serve(query(), { ...snapshot, pools: [] })).status).toBe(404);
@@ -197,4 +203,37 @@ test("bad requests and data gaps never advance a cursor or poison a retry", asyn
   expect(await retry.text()).not.toContain("internal details");
   expect((await serve(query(), snapshot)).status).toBe(200);
   expect(load).toHaveBeenCalledTimes(3);
+});
+
+test("paper settlement continues after removal from Discovery and on a cold reload", async () => {
+  let clock = now();
+  const unlisted = { ...snapshot, pools: [], tokens: [] };
+  const pair = {
+    market: { ...snapshot.pools[0], basePrice: 95, observedAt: end + 60_000 },
+    base: snapshot.tokens[0],
+    quote: snapshot.tokens[1],
+  };
+  const lookup = mock(() => Promise.resolve(pair));
+  const load = mock(indexed);
+  const book = () =>
+    createPaperFeed(
+      load,
+      () => clock,
+      undefined,
+      createTrackedPools(lookup, () => clock).resolve
+    );
+  const serve = book();
+  expect((await serve(query(), snapshot)).status).toBe(200);
+  expect(lookup).not.toHaveBeenCalled();
+  clock += minute;
+  for (const read of [serve, book()]) {
+    const response = await read(query(end), unlisted);
+    expect(response.status).toBe(200);
+    const page: PaperHistory = await response.json();
+    expect(page.latest?.price).toBe(95);
+    expect(page.end).toBe(end + minute);
+    expect(page.rows).toEqual([[end, 101, 0.98, 95, 106, 1, null]]);
+  }
+  expect(lookup).toHaveBeenCalledTimes(2);
+  expect(unlisted.pools).toHaveLength(0);
 });

@@ -36,7 +36,7 @@ export function PaperSummary({
   const pnl = positions.reduce((sum, p) => sum + p.pnl, 0);
   const fees = positions.reduce((sum, p) => sum + p.fees, 0);
   const total = positions.reduce((sum, p) => sum + p.value, 0);
-  const live = positions.every((p) => p.status === "live");
+  const syncing = positions.some((p) => p.status === "syncing");
   return (
     <div className="replay-summary paper-summary">
       <div>
@@ -60,7 +60,7 @@ export function PaperSummary({
         </div>
       ) : (
         <div>
-          <small>{live ? "Open" : "Updating"}</small>
+          <small>{syncing ? "Updating" : "Open"}</small>
           <strong>{positions.length}</strong>
         </div>
       )}
@@ -77,7 +77,7 @@ export function OpenPaperDetails({
   position: PaperView;
   select: (id: string | null) => void;
 }) {
-  const delayed = p.status === "delayed" ? "Delayed" : "Syncing…";
+  const delayed = p.status === "delayed" ? "Updates delayed" : "Syncing…";
   return (
     <>
       <div className="paper-view">
@@ -122,11 +122,16 @@ export function OpenPaperDetails({
           <dd>${price(p.entryPrice)}</dd>
         </div>
         <div>
-          <dt>Mark price</dt>
-          <dd title={paperTime(p.markedAt)}>${price(p.price)}</dd>
+          <dt>{p.status === "live" ? "Mark price" : "Last mark"}</dt>
+          <dd title={paperTime(p.markedAt)}>
+            ${price(p.price)}
+            {p.status !== "live" && (
+              <small>{shortUtcTime(p.markedAt)} UTC</small>
+            )}
+          </dd>
         </div>
         <div>
-          <dt>Range now · USD</dt>
+          <dt>Range · USD</dt>
           <dd>
             {p.range
               ? `$${price(p.range.low)} – $${price(p.range.high)}`
