@@ -2,7 +2,7 @@
 
 Would LP fees have paid for the risk? Test a Solana pool, compare the same deposit across venues and track a paper position without a wallet.
 
-**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** [Repeat the decision over 30 earlier days](https://longtail.fabriq.trade/example#daily) with hourly CoinGecko data. With 100 historical Solana snapshots, LP beat holding on 21 days but finished just **$0.85 ahead in total**. Only 13 positions made money.
+**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** [Repeat the decision over 30 earlier days](https://longtail.fabriq.trade/example#daily) with hourly CoinGecko data. With 100 historical Solana snapshots, LP beat holding on 21 days but finished just **$0.85 ahead in total**. Only 13 positions made money. [Apply the 24-hour replay’s 17.49 bps swap estimate](https://longtail.fabriq.trade/example?bps=17.49#daily) across the same entries and LP trails holding by **$3.62**.
 
 [Try the interactive example](https://longtail.fabriq.trade/example) · [Open Discovery](https://longtail.fabriq.trade) · [Load this setup with fresh data](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW?minutes=1440&capital=1000&end=1797278400000&costUsd=1.65&low=0.00236513954&high=0.00249736032&fixed=0.05&bps=16)
 
@@ -75,7 +75,7 @@ Fabriq supplies the indexed swaps, pool fees, token prices and slot history. Liv
 - **Meteora DLMM** distributes equal quote notional across selected bins and uses the sampled active bin composition when available.
 - **Full-range pools** use a constant-product model and disable custom bounds. USD prices convert to native quote units at entry. USD equivalents move with the quote token.
 
-Open a [real Orca example](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW) in Paper trading and select **Try a mainnet example** in the position lookup. The app checks the Whirlpool account and derives its range. Paper positions stay in this browser’s IndexedDB. No signature or transfer is required.
+Open a [real Orca example](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW) in Paper trading and select **Try a mainnet example** in the position lookup. The app checks the Whirlpool account and derives its range. Paper positions stay in this browser’s IndexedDB. The close confirmation shows any provisional fees that will remain in the saved result. No signature or transfer is required.
 
 ![A PUMP/SOL backtest showing the effective USD bounds moving with SOL](docs/pool.png)
 

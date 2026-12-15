@@ -1,4 +1,4 @@
-import { pct, usd } from "./data";
+import { pct, usdAmount } from "./data";
 import { money } from "./pnl-plot";
 
 export function paperTime(at: number) {
@@ -10,7 +10,7 @@ export function paperFees(n: number) {
   if (n > 0 && n < 0.0001) {
     return "<$0.0001";
   }
-  return n > 0 && n < 0.01 ? `$${n.toFixed(4)}` : usd(n);
+  return n > 0 && n < 0.01 ? `$${n.toFixed(4)}` : usdAmount(n);
 }
 export function paperChange(n: number) {
   const size = Math.abs(n);

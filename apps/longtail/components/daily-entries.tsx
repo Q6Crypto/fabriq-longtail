@@ -1,4 +1,5 @@
 import { Download } from "lucide-react";
+import type { Settings } from "../app/example/day";
 import {
   type DailyEntries,
   entryCsv,
@@ -328,10 +329,58 @@ function DepthSource({
   );
 }
 
+type ApplyCost = (patch: Partial<Settings>) => void;
+
+function CostSensitivity({
+  study,
+  applyCost,
+}: {
+  study: DailyEntries;
+  applyCost?: ApplyCost;
+}) {
+  const { current, limit, estimate } = study.costs;
+  const capital = study.settings.capital * study.selected.rows.length;
+  return (
+    <div className="refit-cost">
+      <div>
+        <b>Swap budget · {current} bps</b>{" "}
+        {limit < 0 ? (
+          "LP trails holding even with free swaps."
+        ) : (
+          <>· Break-even {Number(limit.toFixed(3))} bps</>
+        )}
+        {estimate === undefined ? (
+          <p>No usable swap estimate at this deposit and fixed cost.</p>
+        ) : (
+          <p>
+            Using the 24h replay’s {estimate.rate} bps estimate on all 30
+            entries gives{" "}
+            <b className={holdingTone(estimate.totalEdge, capital)}>
+              {money(estimate.totalEdge)} vs. holding
+            </b>
+            . Historical swap costs are unknown.
+          </p>
+        )}
+      </div>
+      {estimate !== undefined && current !== estimate.rate && (
+        <button
+          disabled={!applyCost}
+          onClick={() => applyCost?.(estimate.patch)}
+          type="button"
+        >
+          Apply {estimate.rate} bps
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function DailyTest({
   study,
   control,
+  applyCost,
 }: {
+  applyCost?: ApplyCost;
   study: DailyEntries;
   control: ScenarioControl;
 }) {
@@ -373,6 +422,7 @@ export function DailyTest({
       </div>
       <DepthSource control={control} study={study} />
       <EntrySummary study={study} />
+      <CostSensitivity applyCost={applyCost} study={study} />
       <details className="refit-stress">
         <summary>
           Competition · {selected.multiplier}× depth · {settings.lpPercent}% to

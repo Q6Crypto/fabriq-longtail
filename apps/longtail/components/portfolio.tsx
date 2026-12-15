@@ -162,6 +162,13 @@ function Confirm({
         ) : (
           <small>This locks in the paper P&amp;L at the latest mark.</small>
         )}
+        {p.provisionalFees > 0 && (
+          <small className="paper-warning">
+            Closing now keeps {paperFees(p.provisionalFees)} in provisional fees
+            from the pool’s TVL and 24h fee rate. Later fee updates won’t revise
+            this amount.
+          </small>
+        )}
         {Boolean(p.incomplete) && (
           <small className="paper-warning">Fee history is incomplete.</small>
         )}
@@ -263,6 +270,11 @@ function PositionRow({
         </td>
         <td data-label="Est. LP fees">
           {paperFees(p.fees)}
+          {p.provisionalFees > 0 && (
+            <small className="paper-warning">
+              {paperFees(p.provisionalFees)} provisional
+            </small>
+          )}
           {Boolean(p.incomplete) && (
             <small className="paper-warning">Partial fees</small>
           )}

@@ -70,6 +70,7 @@ export type PaperView = Valuation &
     | "range"
   > & {
     entryPrice: number;
+    provisionalFees: number;
     nativeRange?: PriceRange | null;
     usedTvl?: boolean;
     status: "live" | "syncing" | "delayed" | "closed";
@@ -347,6 +348,8 @@ export function paperView(
     openedAt,
     closedAt,
     entryPrice: entry.price,
+    // The settled checkpoint freezes on close, including for older records.
+    provisionalFees: Math.max(0, valuationMark.fees - record.earned),
     range: asUsd(position.effective, valuationMark.quoteUsd ?? entry.quoteUsd),
     nativeRange: position.effective,
     usedTvl: record.usedTvl ?? record.earned > 0,

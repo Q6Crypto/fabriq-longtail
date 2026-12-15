@@ -200,3 +200,30 @@ test("CSV depth intervals reproduce all daily fees and the total after changing 
     ok(Math.abs(total - report.selected.totalEdge) < 1e-8);
   }
 });
+test("the sampled replay swap rate reprices every entry once and reconciles with an edited link", async () => {
+  const { report: r } = await run("pump");
+  const { estimate, limit } = r.costs;
+  ok(estimate);
+  equal(estimate.rate, 17.49);
+  equal(estimate.totalEdge.toFixed(2), "-3.62");
+  equal(limit.toFixed(3), "16.282");
+  const edited = await run("pump", "?bps=17.49");
+  ok(Math.abs(edited.report.selected.totalEdge - estimate.totalEdge) < 1e-10);
+  ok(Math.abs(limit - edited.report.costs.limit) < 1e-10);
+  const at = await run("pump", `?bps=${limit}`);
+  ok(Math.abs(at.report.selected.totalEdge) < 1e-9);
+  const biggerCost = await run("pump", "?fixed=1.05");
+  ok(biggerCost.report.costs.estimate);
+  ok(
+    Math.abs(
+      biggerCost.report.costs.estimate.totalEdge - estimate.totalEdge + 30
+    ) < 1e-10
+  );
+  equal((await run("xsol")).report.costs.estimate, undefined);
+  const priced = await run("xsol", "?pool=xsol&size=priced");
+  equal(
+    priced.report.costs.estimate?.totalEdge,
+    priced.report.selected.totalEdge
+  );
+  equal(priced.report.costs.estimate?.rate, 50.59);
+});

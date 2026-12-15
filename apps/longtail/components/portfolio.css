@@ -235,6 +235,10 @@
   flex-wrap: wrap;
 }
 .paper-confirm > div {
+  flex: 1 1 360px;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
   margin-right: auto;
 }
 .paper-confirm button {

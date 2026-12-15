@@ -355,8 +355,36 @@ test("closing freezes displayed P&L and fees even after reload, late settlement 
   equal(groups.get("pool")?.length, 2);
 });
 
+test("only the unsettled portion of fees stays provisional after close and reload", () => {
+  const record = startPaper(terms(), start, "split");
+  const partial = settlePaper(record, page());
+  const at = partial.through + 30_000;
+  const open = paperView(partial, { state: "ready" }, at);
+  near(open.provisionalFees, 0.05);
+  near(open.fees - open.provisionalFees, partial.earned);
+  const frozen = paperView(
+    JSON.parse(JSON.stringify(closePaper(partial, open, at))),
+    {},
+    at + minute
+  );
+  near(frozen.provisionalFees, 0.05);
+  near(frozen.fees, open.fees);
+  const caughtUp = settlePaper(partial, page(partial.through));
+  equal(paperView(caughtUp, {}, caughtUp.through).provisionalFees, 0);
+  equal(
+    paperView(partial, { state: "delayed" }, at + 3 * minute).provisionalFees,
+    0
+  );
+  equal(
+    paperView({ ...partial, mark: { ...partial.mark, tvl: null } }, {}, at)
+      .provisionalFees,
+    0
+  );
+});
+
 test("very small provisional amounts have stable readable precision", () => {
   equal(paperFees(0.000_000_03), "<$0.0001");
+  equal(paperFees(0.050_383), "$0.05");
   equal(paperChange(0.000_321), "+$0.0003");
   equal(paperReturn(0, 1000), "0.00%");
 });

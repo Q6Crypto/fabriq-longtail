@@ -581,6 +581,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       control.change({ settings: next });
     }
   }
+  const applyCost = error === undefined ? edit : undefined;
   function reset() {
     const start = launchScenario(day);
     setDraft(start.settings);
@@ -655,7 +656,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       </div>
       <CompareNav example={example} section={section} />
       {section === "daily" && study && (
-        <DailyTest control={control} study={study} />
+        <DailyTest applyCost={applyCost} control={control} study={study} />
       )}
       {section === "venues" && (
         <SavedVenues
