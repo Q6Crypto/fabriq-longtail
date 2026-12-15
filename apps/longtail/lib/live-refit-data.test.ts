@@ -6,9 +6,12 @@ import {
   type PoolCandles,
 } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
+import { hourlyAuditCsv } from "./hourly-audit";
 import { liveRefitData, supportsDailyStudy } from "./live-refit-data";
 import { SOL_MARKET } from "./paired-history";
+import { poolStudy } from "./pool-study";
 import { refitRows } from "./refit-history";
+import { splitLookback } from "./simulation";
 
 const end = Date.UTC(2026, 11, 12);
 const pool: Pool = {
@@ -62,6 +65,10 @@ function snapshot(): ReplaySnapshot {
     end,
     rows,
     estimatedPriceMinutes: 0,
+    hourlyQuotes: Array.from({ length: 721 }, () => ({
+      source: "pool",
+      ageMinutes: 0,
+    })),
     carriedMinutes: 240,
     hourlyFeeMinutes: 0,
     requested: 100,
@@ -150,6 +157,103 @@ test("SOL quotes require their own traded CoinGecko market even when Fabriq mark
   deepStrictEqual(liveRefitData(paired), original);
   sol.bars[743].volume = 0;
   throws(() => liveRefitData(paired));
+});
+
+test("quote coverage distinguishes the 721 actual boundaries from the minute totals", () => {
+  const input = setup();
+  const marks = input.snapshot.hourlyQuotes;
+  ok(marks);
+  marks[0] = { source: "reserves", ageMinutes: 4 };
+  marks[1] = { source: "reserves", ageMinutes: 59 };
+  input.snapshot.estimatedPriceMinutes = 25_741;
+  const report = liveRefitData(input);
+  equal(report.estimatedPriceMinutes, 25_741);
+  equal(report.quality?.reserves, 2);
+  equal(report.quality?.reused, 2);
+  equal(report.quality?.oldest, 59);
+  input.snapshot.carriedMinutes = 58;
+  throws(() => liveRefitData(input));
+  input.snapshot.carriedMinutes = 59;
+  input.snapshot.estimatedPriceMinutes = 0;
+  throws(() => liveRefitData(input));
+});
+
+test("unverifiable, expired and entirely carried quote feeds cannot price a position", () => {
+  const input = setup();
+  for (const patch of [
+    { hourlyQuotes: undefined },
+    { hourlyQuotes: input.snapshot.hourlyQuotes?.slice(1) },
+    { carriedMinutes: 43_200 },
+    { carriedMinutes: undefined },
+    { carriedMinutes: -1 },
+    { estimatedPriceMinutes: 43_000 },
+    { estimatedPriceMinutes: 0.5 },
+  ]) {
+    throws(() =>
+      liveRefitData({ ...input, snapshot: { ...input.snapshot, ...patch } })
+    );
+  }
+  const marks = input.snapshot.hourlyQuotes;
+  ok(marks);
+  for (const ageMinutes of [60, 1440, -1, 0.1, Number.NaN]) {
+    marks[720] = { source: "pool", ageMinutes };
+    throws(() => liveRefitData(input));
+  }
+});
+
+test("hourly CSV traces each fit to the prior day and reconciles all fees after edits", () => {
+  const input = setup();
+  const marks = input.snapshot.hourlyQuotes;
+  ok(marks);
+  marks[1] = { source: "reserves", ageMinutes: 4 };
+  input.snapshot.estimatedPriceMinutes = 1;
+  input.assetPages[0].bars[1].volume = 0;
+  const data = liveRefitData(input);
+  for (const fixedDepth of [true, false]) {
+    const result = poolStudy(
+      data,
+      { profile: "Aggressive", competition: 2, retention: 67, fixedDepth },
+      {
+        capital: "211",
+        low: "",
+        high: "",
+        swapBps: "21",
+        lookback: splitLookback(1440),
+      }
+    );
+    ok(result);
+    const [header, ...lines] = hourlyAuditCsv(result).split("\r\n");
+    const names = header.split(",");
+    const hours = lines.map((row) => {
+      const cells = row.split(",");
+      equal(cells.length, names.length);
+      return Object.fromEntries(names.map((key, i) => [key, cells[i]]));
+    });
+    equal(hours.length, 720);
+    equal(hours[0].quote_end_source, "reserves");
+    equal(hours[1].quote_start_age_min, "4");
+    equal(hours[1].traded_log_distance, "");
+    equal(Number(hours[0].traded_log_distance), Math.log(2 / 1.98));
+    equal(
+      hours.at(-1)?.sample_slot,
+      String(data.book.samples[fixedDepth ? 0 : 98][1])
+    );
+    for (const [i, row] of result.selected.rows.entries()) {
+      const group = hours.slice(i * 24, i * 24 + 24);
+      let fees = 0;
+      for (const h of group) {
+        equal(
+          Date.parse(h.test_hour_utc) - Date.parse(h.training_hour_utc),
+          intervalMs["1d"]
+        );
+        ok(Date.parse(h.training_hour_utc) < row.day);
+        const depth = Number(h.position_liquidity);
+        const share = depth / (depth + 2 * Number(h.active_liquidity));
+        fees += (Number(h.active_volume_usd) * 16 * 0.67 * share) / 10_000;
+      }
+      ok(Math.abs(fees - row.fees) < 1e-10);
+    }
+  }
 });
 
 test("a non-Orca venue never inherits an Orca protocol share", () => {

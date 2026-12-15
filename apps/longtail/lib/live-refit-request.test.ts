@@ -29,6 +29,7 @@ const missingHistory = /31 complete days/;
 const missingTrades = /Too few trades|SOL price history/;
 const invalidDepth = /depth/;
 const busy = /busy/;
+const staleQuote = /an hour or more out of date/;
 const end = Date.UTC(2025, 6, 1);
 const start = end - 30 * intervalMs["1d"];
 const usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
@@ -78,6 +79,11 @@ function replay() {
     requested: 100,
     status: "complete",
     estimatedPriceMinutes: 0,
+    carriedMinutes: 0,
+    hourlyQuotes: Array.from({ length: 721 }, () => ({
+      source: "pool",
+      ageMinutes: 0,
+    })),
     hourlyFeeMinutes: 0,
     samples: Array.from({ length: 100 }, (_, i) => {
       const slot = Math.round((i * 43_200) / 99);
@@ -166,6 +172,18 @@ test("non-SOL pairs reuse the replay quote without requesting SOL candles", asyn
   equal((await run()).quoteSource, "Fabriq");
   equal(requests.length, 3);
   ok(requests.every((req) => req.searchParams.get("pool") === market.address));
+});
+
+test("non-SOL quotes with stale hourly data surface the exact reason for refusal", async () => {
+  const { run } = fixture({
+    pool: { ...market, quote: usdc },
+    editResult({ snapshot }) {
+      const marks = snapshot.hourlyQuotes;
+      ok(marks);
+      marks[5].ageMinutes = 60;
+    },
+  });
+  await rejects(run, staleQuote);
 });
 
 test("unsupported pools, future days and partial days require no network calls", async () => {

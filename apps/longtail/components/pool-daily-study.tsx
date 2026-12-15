@@ -96,11 +96,20 @@ function StudyContext({
   return (
     <>
       Assumes a constant {data.feeBps} bps base fee.{" "}
-      {data.quoteSource === "Fabriq" ? (
-        <>
-          Fabriq supplied quote prices. The replay carried forward prices for{" "}
-          {data.carriedMinutes.toLocaleString("en-US")} minutes.
-        </>
+      {data.quality !== undefined ? (
+        <span>
+          Of 721 hourly Fabriq quotes, {data.quality.reserves} came from
+          reserves and {data.quality.reused} reused an earlier mark.{" "}
+          {data.quality.oldest > 0 && (
+            <>Oldest quote · {data.quality.oldest} min. </>
+          )}
+          <small>
+            Across 43,200 minutes ·{" "}
+            {data.estimatedPriceMinutes.toLocaleString("en-US")} reserve
+            estimates · {data.carriedMinutes.toLocaleString("en-US")} carried
+            prices
+          </small>
+        </span>
       ) : (
         "CoinGecko supplied both token prices."
       )}

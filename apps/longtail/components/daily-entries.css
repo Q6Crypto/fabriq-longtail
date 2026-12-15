@@ -216,6 +216,17 @@
 .refit-method details {
   flex: 1 1 215px;
 }
+.refit-audit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: #bcc9e1;
+  font-size: 12px;
+  gap: 6px;
+}
+.refit-audit:hover {
+  text-decoration: underline;
+}
 .refit-method a,
 .refit-method summary {
   gap: 6px;

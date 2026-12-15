@@ -204,9 +204,12 @@ function band(anchor: number, radius: number): Band {
 // Measure how far the entire high/low of each traded candle extends from
 // the final pre-entry close. Log distances keep both bounds positive and
 // give reciprocal price moves the same weight.
+export function bandDistance({ high, low }: Candle, anchor: number) {
+  return Math.log(Math.max(high / anchor, anchor / low));
+}
 export function bandsFor(bars: Candle[], anchor: number, step: number) {
   const distances = bars
-    .map(({ high, low }) => Math.log(Math.max(high / anchor, anchor / low)))
+    .map((bar) => bandDistance(bar, anchor))
     .sort((a, b) => a - b);
   if (!distances.at(-1)) {
     return;

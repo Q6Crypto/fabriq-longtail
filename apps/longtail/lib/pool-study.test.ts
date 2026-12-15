@@ -23,6 +23,17 @@ const data: LiveRefitData = {
   feeBps: 16,
   quoteSource: "CoinGecko",
   carriedMinutes: 0,
+  estimatedPriceMinutes: 0,
+  audit: {
+    market: {
+      dex: "orca_whirlpool",
+      binStep: 16,
+      baseDecimals: 6,
+      quoteDecimals: 9,
+      inverted: true,
+    },
+    rows: [],
+  },
 };
 const fields = {
   low: "",

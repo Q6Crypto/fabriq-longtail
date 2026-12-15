@@ -69,6 +69,14 @@ function roundtrip(venue: PositionMarket, raw: ReplayData) {
   return restoreReplay(JSON.parse(JSON.stringify(snapshot)));
 }
 
+test("hourly sources survive the worker and browser JSON handoff", () => {
+  const raw = fixture();
+  raw.history.hourlyQuotes = [{ source: "reserves", ageMinutes: 4 }];
+  expect(roundtrip(market, raw).data.history.hourlyQuotes).toEqual(
+    raw.history.hourlyQuotes
+  );
+});
+
 test("zero active liquidity survives client replay without creating fee income or confusing missing depth", () => {
   const venue = { ...market, dex: "meteora_dlmm_pro" };
   const raw = fixture();

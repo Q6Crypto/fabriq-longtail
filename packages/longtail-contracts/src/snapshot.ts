@@ -27,10 +27,16 @@ export type AccountSample = {
   protocolFeeRate?: number;
 };
 
+export type HourlyQuote = {
+  source: "pool" | "reserves";
+  /** Minutes since the last completed observation at this boundary. */
+  ageMinutes: number;
+};
+
 type Coverage = Pick<
   SimulationResult["coverage"],
   "estimatedPriceMinutes" | "hourlyFeeMinutes" | "carriedMinutes"
->;
+> & { hourlyQuotes?: HourlyQuote[] };
 type Sampling = Pick<SimulationResult["helius"], "requested" | "status">;
 
 export type ReplayData = {

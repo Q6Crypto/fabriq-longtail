@@ -4,6 +4,7 @@ import {
   replayDelayMs,
   type Token,
 } from "@fabriq/longtail-contracts";
+import type { HourlyQuote } from "@fabriq/longtail-contracts/replay";
 import { query } from "./clickhouse";
 import { poolLiquidity } from "./liquidity";
 
@@ -35,6 +36,7 @@ export type SimulationHistory = {
   feeResolutionMinutes: 1 | 60;
   estimatedPriceMinutes: number;
   carriedMinutes?: number;
+  hourlyQuotes?: HourlyQuote[];
   hourlyFeeMinutes: number;
 };
 
@@ -159,6 +161,7 @@ function marketUnits(
 
 type Price = Pick<SimulationPoint, "price" | "quoteUsd" | "low" | "high">;
 type Observation = Price & {
+  observedAt: number;
   estimated: boolean;
   carried?: boolean;
   tvl: number | null;
@@ -215,11 +218,11 @@ function observation(
   if (mark) {
     const direct = poolPrice(mark, units);
     if (direct) {
-      return { ...direct, tvl, estimated: false };
+      return { ...direct, tvl, estimated: false, observedAt: mark.at + minute };
     }
     const proxy = reservePrice(mark, units.inverted);
     if (proxy) {
-      return { ...proxy, tvl, estimated: true };
+      return { ...proxy, tvl, estimated: true, observedAt: mark.at + minute };
     }
   }
   if (!previous) {
@@ -324,6 +327,30 @@ function openingMark(start: number, rows: HistoryRows) {
 function reserveEstimate(mark: { estimated: boolean; carried?: boolean }) {
   return Number(mark.estimated && !mark.carried);
 }
+function dailyStudyWindow(start: number, end: number) {
+  return start % day === 0 && end - start === 30 * day;
+}
+function recordQuote(
+  quotes: HourlyQuote[] | undefined,
+  at: number,
+  value: Observation
+) {
+  if (quotes && at % hour === 0) {
+    quotes.push({
+      source: value.estimated ? "reserves" : "pool",
+      ageMinutes: (at - value.observedAt) / minute,
+    });
+  }
+}
+function nextSlot(slots: Map<number, number>, at: number, previous: number) {
+  const slot = slots.get(at);
+  if (!slot || slot <= previous) {
+    throw new InsufficientHistory(
+      "The pool's indexed slot history is incomplete. Try again shortly."
+    );
+  }
+  return slot;
+}
 function timeline(window: Window, rows: HistoryRows): SimulationHistory {
   const { start, end, cut } = window;
   const marks = new Map(rows.marks.map((row) => [row.at, row]));
@@ -335,13 +362,11 @@ function timeline(window: Window, rows: HistoryRows): SimulationHistory {
   const points: SimulationPoint[] = [];
   let estimatedPriceMinutes = 0;
   let carriedMinutes = 0;
+  const hourlyQuotes: HourlyQuote[] | undefined = dailyStudyWindow(start, end)
+    ? []
+    : undefined;
   for (let at = start; at <= end; at += minute) {
-    const slot = slots.get(at);
-    if (!slot || slot <= (points.at(-1)?.slot ?? 0)) {
-      throw new InsufficientHistory(
-        "The pool's indexed slot history is incomplete. Try again shortly."
-      );
-    }
+    const slot = nextSlot(slots, at, points.at(-1)?.slot ?? 0);
     const opening = at === start;
     const mark = marks.get(at - minute);
     if (!opening) {
@@ -349,6 +374,7 @@ function timeline(window: Window, rows: HistoryRows): SimulationHistory {
       estimatedPriceMinutes += reserveEstimate(value);
       carriedMinutes += Number(value.carried === true);
     }
+    recordQuote(hourlyQuotes, at, value);
     const { price, quoteUsd, tvl, low, high } = value;
     const amounts = opening
       ? { volume: 0, fees: 0 }
@@ -370,6 +396,7 @@ function timeline(window: Window, rows: HistoryRows): SimulationHistory {
     points,
     estimatedPriceMinutes,
     carriedMinutes,
+    hourlyQuotes,
     inverted: Boolean(rows.units.inverted),
     baseDecimals: rows.units.baseDecimals,
     quoteDecimals: rows.units.quoteDecimals,
@@ -409,20 +436,27 @@ export function createHistoryLoader(read: typeof query, now = Date.now) {
     // Only the weighting denominator needs marks beyond a historical close.
     // Slots, prices and the replay itself still stop at the selected minute.
     const marksEnd = cut === end ? Math.ceil(end / hour) * hour : end;
+    // Keep the hour immediately before a daily study ungrouped so the
+    // opening quote has its own observation time, even in a quiet market.
+    const seed = dailyStudyWindow(start, end) ? first - hour : first;
     const params = {
       pool: pool.address,
       base: pool.base,
       quote: pool.quote,
       anchor: String(Math.max(0, first - minute)),
       lookback: String(Math.max(0, first - 30 * day)),
-      seedHour: String(hourFloor(first)),
+      seedHour: String(hourFloor(seed)),
       first: String(first),
       cut: String(cut),
       end: String(end),
     };
     const [identities, marks, fees, slots] = await Promise.all([
       read<Identity>(identitySql, params),
-      read<Mark>(marksSql, { ...params, end: String(marksEnd) }),
+      read<Mark>(marksSql, {
+        ...params,
+        anchor: String(Math.max(0, seed - minute)),
+        end: String(marksEnd),
+      }),
       read<FeeRow>(feesSql, params),
       read<SlotRow>(slotsSql, params),
     ]);

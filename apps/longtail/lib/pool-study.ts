@@ -58,6 +58,8 @@ export function poolStudy(
     ...study,
     source: "live" as const,
     quoteSource,
+    audit: data.audit,
+    quality: data.quality,
     costs,
     example: book.pool,
     gross: lpPercent === undefined,

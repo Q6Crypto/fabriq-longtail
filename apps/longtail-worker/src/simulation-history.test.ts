@@ -293,6 +293,34 @@ test("thirty days can use historical reserve valuations and preserve full hourly
   expect(data.points.reduce((sum, p) => sum + p.fees, 0)).toBe(3);
 });
 
+test("hourly boundaries retain the last source and age without looking ahead", async () => {
+  const close = end - 18 * 3600;
+  const start = close - 30 * 86_400;
+  const { read } = fixture({
+    marks: [
+      { ...seed, at: start - 180 },
+      { ...proxy, at: start + 58 * 60 },
+      { ...seed, at: start + 60 * 60, trades: 0 },
+      { ...proxy, at: close - 60 },
+    ],
+    fees: [],
+  });
+  const history = await read(43_200, close * 1000, end * 1000);
+  expect(history.hourlyQuotes).toHaveLength(721);
+  expect(history.hourlyQuotes?.slice(0, 4)).toEqual([
+    { source: "pool", ageMinutes: 2 },
+    { source: "reserves", ageMinutes: 1 },
+    { source: "pool", ageMinutes: 59 },
+    { source: "pool", ageMinutes: 119 },
+  ]);
+  expect(history.hourlyQuotes?.at(-1)).toEqual({
+    source: "reserves",
+    ageMinutes: 0,
+  });
+  expect(history.estimatedPriceMinutes).toBe(2);
+  expect(history.carriedMinutes).toBe(43_197);
+});
+
 test("missing opening marks, chain slots and swap fees cannot be backfilled from the future", async () => {
   await expect(fixture({ marks: [mark] }).read()).rejects.toThrow(
     InsufficientHistory

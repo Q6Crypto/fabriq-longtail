@@ -10,7 +10,11 @@ import {
 } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
 import { api } from "./data";
-import { liveRefitData, supportsDailyStudy } from "./live-refit-data";
+import {
+  liveRefitData,
+  QuoteCoverageError,
+  supportsDailyStudy,
+} from "./live-refit-data";
 import { SOL_MARKET } from "./paired-history";
 import { hourlyHistory } from "./refit-history";
 
@@ -206,7 +210,7 @@ export function createDailyStudyLoader(request: Request) {
       return liveRefitData({ market, end, snapshot, ...pages });
     } catch (error) {
       signal.throwIfAborted();
-      if (error instanceof StudyError) {
+      if (error instanceof StudyError || error instanceof QuoteCoverageError) {
         throw error;
       }
       throw new StudyError(

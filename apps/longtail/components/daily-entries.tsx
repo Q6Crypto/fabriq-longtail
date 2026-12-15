@@ -14,6 +14,7 @@ import {
   type PricedDay,
   sampleCsv,
 } from "../lib/entry-study";
+import { hourlyAuditCsv } from "../lib/hourly-audit";
 import { money } from "../lib/pnl-plot";
 import type { PoolStudy } from "../lib/pool-study";
 import { profiles } from "../lib/range-recommendations";
@@ -237,6 +238,25 @@ function HourlyCheck({ study }: { study: SavedEntries }) {
     </details>
   );
 }
+function HourlyDownload({ study }: { study: PoolStudy }) {
+  function save() {
+    const csv = new Blob([hourlyAuditCsv(study)], {
+      type: "text/csv;charset=utf-8",
+    });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(csv);
+    link.href = url;
+    link.download = `longtail-${study.pool}-${study.profile}-hourly.csv`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  return (
+    <button className="refit-audit" onClick={save} type="button">
+      <Download aria-hidden size={14} /> Hourly inputs CSV
+    </button>
+  );
+}
+
 function EntryMethod({ study }: { study: DailyEntries }) {
   const { slot, settings, example, profile, baseline } = study;
   return (
@@ -296,6 +316,7 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           </a>
         </p>
       </details>
+      {study.source === "live" && <HourlyDownload study={study} />}
       {study.sampled === true && (
         <a
           download={`longtail-${example}-${profile}-depth.csv`}

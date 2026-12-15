@@ -20,7 +20,7 @@ Open [SOL/USDC on Orca](https://longtail.fabriq.trade/pool/Czfq3xZZDmsdGdUyrNLtR
 
 ![A PUMP/SOL backtest with native bounds moving with SOL](docs/pool.png)
 
-Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit costs, range profile or competing liquidity locally. Both CSVs reflect your selections.
+Choose **Test 30 daily entries** on an eligible Orca Whirlpool, Raydium CLMM, PancakeSwap CLMM or Byreal CLMM pool. Longtail checks 31 days of CoinGecko candles and requests one replay with 100 historical Solana snapshots. Edit costs, range profile or competing liquidity locally. Download the [hourly inputs](docs/methods.md#reconstruct-a-live-study) to check each range and fee calculation.
 
 The daily study assumes a constant base fee. Liquidity can change between samples, sometimes over seven hours apart. The [thin-pool example](https://longtail.fabriq.trade/example?pool=xsol&size=priced#daily) shows why a large share of projected fees deserves caution.
 

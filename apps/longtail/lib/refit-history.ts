@@ -12,6 +12,7 @@ import {
 } from "@fabriq/longtail-contracts/position";
 import { SOL_MARKET } from "./paired-history";
 import {
+  bandDistance,
   bandsFor,
   type Profile,
   profiles,
@@ -195,7 +196,28 @@ function fitDay(
     hours,
     ...positions.map((p) => p.values),
   ];
-  return { factors: factorsByProfile, hourly: positions.map((p) => p.hourly) };
+  // Keep only the inputs needed to retrace this fit and its active turnover.
+  // Pair each test hour with the same hour on the preceding training day.
+  const inputs = bars.map((bar, i) => {
+    const training = asset[offset - 24 + i];
+    return {
+      at: bar.time,
+      fitAt: training.time,
+      distance: training.volume > 0 ? bandDistance(training, anchor) : null,
+      anchor,
+      exit: bars[23].close,
+      quoteStart: quotes[i],
+      quoteEnd: quotes[i + 1],
+      low: bar.low / quotes[i],
+      high: bar.high / quotes[i],
+      turnover: bar.volume,
+    };
+  });
+  return {
+    factors: factorsByProfile,
+    hourly: positions.map((p) => p.hourly),
+    inputs,
+  };
 }
 
 type HistoryInput = {

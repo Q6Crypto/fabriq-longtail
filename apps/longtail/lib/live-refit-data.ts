@@ -53,7 +53,77 @@ export type LiveRefitData = {
   lpPercent?: number;
   quoteSource: "CoinGecko" | "Fabriq";
   carriedMinutes: number;
+  estimatedPriceMinutes: number;
+  quality?: ReturnType<typeof checkQuotes>;
+  audit: {
+    market: ReplaySnapshot["market"];
+    rows: ReturnType<typeof fitHourly>;
+  };
 };
+
+export class QuoteCoverageError extends Error {}
+
+// The first mark precedes the 43,200 counted minutes. Later boundaries
+// have disjoint one-hour lookbacks, so their carried runs cannot overlap.
+function checkQuotes(snapshot: ReplaySnapshot) {
+  const {
+    hourlyQuotes: marks,
+    carriedMinutes: carried,
+    estimatedPriceMinutes: estimated,
+  } = snapshot;
+  if (
+    !Array.isArray(marks) ||
+    marks.length !== 721 ||
+    carried === undefined ||
+    carried >= minutes
+  ) {
+    throw new QuoteCoverageError(
+      "This study needs a dated quote at all 721 hourly boundaries. Try another pool or close date."
+    );
+  }
+  let oldest = 0;
+  let reused = 0;
+  let reserves = 0;
+  let carriedRun = 0;
+  let direct = 0;
+  let proxies = 0;
+  for (const [index, mark] of marks.entries()) {
+    if (
+      !(
+        mark &&
+        ["pool", "reserves"].includes(mark.source) &&
+        Number.isInteger(mark.ageMinutes)
+      ) ||
+      mark.ageMinutes < 0
+    ) {
+      throw new QuoteCoverageError("The hourly quote history is incomplete.");
+    }
+    const { source, ageMinutes } = mark;
+    if (ageMinutes >= 60) {
+      throw new QuoteCoverageError(
+        "At least one hourly quote is an hour or more out of date. Try another pool or close date."
+      );
+    }
+    oldest = Math.max(oldest, ageMinutes);
+    reused += Number(ageMinutes > 0);
+    reserves += Number(source === "reserves");
+    if (index !== 0) {
+      carriedRun += ageMinutes;
+      direct += Number(source === "pool");
+      proxies += Number(source === "reserves");
+    }
+  }
+  if (
+    carriedRun > carried ||
+    proxies > estimated ||
+    direct > minutes - estimated - carried
+  ) {
+    throw new QuoteCoverageError(
+      "Hourly quote sources do not reconcile with the minute history."
+    );
+  }
+  return { marks, oldest, reused, reserves };
+}
 
 function checkWindow({ market, snapshot, end }: StudyInput) {
   if (
@@ -78,10 +148,13 @@ function checkWindow({ market, snapshot, end }: StudyInput) {
     throw new Error("The replay market does not match the selected pool.");
   }
   const carried = snapshot.carriedMinutes ?? 0;
+  const estimated = snapshot.estimatedPriceMinutes;
   if (
     !Number.isInteger(carried) ||
     carried < 0 ||
-    carried > minutes ||
+    !Number.isInteger(estimated) ||
+    estimated < 0 ||
+    carried + estimated > minutes ||
     !Array.isArray(snapshot.rows) ||
     !snapshot.rows.every(Number.isFinite)
   ) {
@@ -137,6 +210,7 @@ export function liveRefitData(input: StudyInput): LiveRefitData {
     throw new Error("The protocol fee split changed or is incomplete.");
   }
   const usesSol = market.quote === SOL_MARKET.base;
+  const quality = usesSol ? undefined : checkQuotes(snapshot);
   if (usesSol && !solPages?.length) {
     throw new Error("Missing CoinGecko SOL quote history.");
   }
@@ -169,5 +243,8 @@ export function liveRefitData(input: StudyInput): LiveRefitData {
     lpPercent,
     quoteSource: usesSol ? "CoinGecko" : "Fabriq",
     carriedMinutes: history.carriedMinutes ?? 0,
+    estimatedPriceMinutes: history.estimatedPriceMinutes,
+    quality,
+    audit: { market: snapshot.market, rows },
   };
 }

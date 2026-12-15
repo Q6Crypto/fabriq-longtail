@@ -36,6 +36,16 @@ The client checks the hourly candles before requesting the 30-day replay. It req
 
 The displayed sensitivity holds prices, bounds, volume, depth and costs fixed and changes total fee income by ±5%. It tests whether that change reverses the outcome. It gives no confidence level. The hourly overlap method can miss short excursions and the samples can miss changes in active liquidity. A near tie offers little evidence for choosing one strategy over the other.
 
+### Reconstruct a live study
+
+**Hourly inputs CSV** is available after a live study. Each of the 720 test hours is paired with its training hour one day earlier. The file records inputs derived from CoinGecko prices and volume, Fabriq quotes, and sampled on-chain depth. It omits API credentials and unrelated market fields. Recalculating the results checks the math. The file cannot authenticate the provider observations.
+
+For SOL quotes, CoinGecko SOL/USDC supplies the 721 boundary prices. For other quotes, the worker tracks each Fabriq observation’s source and age since the last completed minute with a usable price. The opening mark can predate the 30 days. A quote is rejected at 60 minutes of age, including at entry or close. A reused boundary can also come from reserves. The separate minute totals count reserve updates and carried minutes once each, excluding the opening mark. Unchanged prices alone do not indicate a carry.
+
+1. Group rows by entry date. Sort the nonblank training log distances, each measured as the larger excursion from the entry USD anchor in either direction. For each of 40%, 70% and 90%, take the value at rank `ceil(fraction × count)`, starting at one. Divide by `tick_spacing × ln(1.0001)` and round up. The tight range uses at least one step. Each wider range adds at least one step over the previous one.
+2. Multiply the USD anchor by `exp(±steps × tick_spacing × ln(1.0001))`. Apply [price precision](../apps/longtail/lib/simulation.ts), divide by the opening quote USD value and [snap outward to native ticks](../packages/longtail-contracts/src/position.ts) using the pool orientation and token decimals. Use the closing USD prices to value exit inventory and the original token mix.
+3. Intersect each hour’s native low and high with the snapped band in log space. Multiply gross pool fees by that fraction, the LP retention fraction and the position share. Share is position liquidity divided by position liquidity plus active liquidity times the depth multiplier. Sum by day and deduct costs once. Hourly sums can differ by a rounding residue from interval totals, which use 13 significant digits.
+
 ### Saved markets
 
 [30 entries](https://longtail.fabriq.trade/example#daily) asks whether the same range-selection rule would have held up on different days. Each position opens at 00:00 UTC and closes 24 hours later. PUMP runs from 13 November through 12 December 2026, xSOL from 10 November through 9 December. Deposits reset without compounding. The saved 24-hour replay above the tabs stays separate.

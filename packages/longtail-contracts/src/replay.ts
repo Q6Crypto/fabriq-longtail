@@ -22,7 +22,7 @@ import {
 } from "./snapshot";
 
 export type { PositionMarket } from "./position";
-export type { ReplayData, ReplaySnapshot } from "./snapshot";
+export type { HourlyQuote, ReplayData, ReplaySnapshot } from "./snapshot";
 
 export function captureReplay(
   { dex, binStep, baseDecimals, quoteDecimals, inverted }: PositionMarket,
@@ -35,6 +35,7 @@ export function captureReplay(
     end: history.end,
     estimatedPriceMinutes: history.estimatedPriceMinutes,
     carriedMinutes: history.carriedMinutes ?? 0,
+    hourlyQuotes: history.hourlyQuotes,
     hourlyFeeMinutes: history.hourlyFeeMinutes,
     requested: helius.requested,
     status: helius.status,
@@ -59,6 +60,7 @@ export function restoreReplay(snapshot: ReplaySnapshot): {
         quoteDecimals: market.quoteDecimals,
         estimatedPriceMinutes: snapshot.estimatedPriceMinutes,
         carriedMinutes: snapshot.carriedMinutes ?? 0,
+        hourlyQuotes: snapshot.hourlyQuotes,
         hourlyFeeMinutes: snapshot.hourlyFeeMinutes,
       },
       helius: { requested, status, samples },
