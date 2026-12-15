@@ -5,7 +5,6 @@ import {
   restoreReplay,
 } from "@fabriq/longtail-contracts/replay";
 import { dayBook } from "../../lib/day-book";
-import { dayVolume } from "../../lib/day-volume";
 import type { SharedClose } from "../../lib/exit-valuation";
 import { profileOutcomes } from "../../lib/range-outcomes";
 import type { Profile } from "../../lib/range-recommendations";
@@ -140,7 +139,7 @@ export async function checkExample(
   return day;
 }
 
-export const priceOptions = ["Each pool", "Orca", "CoinGecko"] as const;
+export const priceOptions = ["Each pool", "Orca"] as const;
 export type ExitMode = (typeof priceOptions)[number];
 export function comparisonClose(
   orca: SimulationResult,
@@ -156,12 +155,11 @@ export function comparisonClose(
   ) {
     throw new Error("Expected the saved PUMP/SOL window.");
   }
-  const gecko = mode === "CoinGecko";
   return {
     pool: orca.pool,
     end: orca.end,
-    baseSource: gecko ? "CoinGecko" : "Fabriq",
-    baseUsd: gecko ? dayVolume.exitClose : orca.exitPrice,
+    baseSource: "Fabriq",
+    baseUsd: orca.exitPrice,
     quoteUsd: orca.exitQuoteUsd,
   };
 }

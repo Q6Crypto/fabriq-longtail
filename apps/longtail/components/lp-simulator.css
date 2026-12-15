@@ -291,30 +291,21 @@
   margin: 0;
   color: #b3b3bf;
 }
-.range-presets .sim-label {
-  flex-wrap: wrap;
-  gap: 3px;
-}
 .range-presets .sim-label button {
   display: flex;
   align-items: center;
   gap: 5px;
 }
-.range-presets .sim-label span,
 .range-note {
   color: var(--muted);
   font-size: 11px;
   font-weight: 450;
 }
-.range-presets .sim-label a {
-  color: #d2d2dd;
-}
-.range-presets .sim-label :is(button, a):hover,
+.range-presets .sim-label button:hover,
 .range-presets .sim-label button[aria-expanded="true"],
 .range-note button {
   color: #ff935e;
 }
-.range-presets .sim-label a:hover,
 .range-note button {
   text-decoration: underline;
   text-underline-offset: 2px;

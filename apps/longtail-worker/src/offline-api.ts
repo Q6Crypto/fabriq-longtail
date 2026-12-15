@@ -79,6 +79,7 @@ async function readCapture(path: string) {
     input,
     costs,
     paired: pairedRisk?.input,
+    appDownload: pairedRisk?.source === "Pool OHLCV",
     sharedClose: sharedExit?.mark,
     snapshot,
     ...restoreReplay(snapshot),
@@ -217,12 +218,10 @@ function reprice(input: Window["input"], selected: Window, detailed: boolean) {
       ...result,
       mode: "offline",
       costs,
-      pairedRisk: pairedReport(
-        result,
-        selected.snapshot,
-        paired,
-        costs?.fixedUsd
-      ),
+      pairedRisk: pairedReport(result, selected.snapshot, paired, {
+        fixedUsd: costs?.fixedUsd,
+        audience: selected.appDownload ? "app" : "archive",
+      }),
       sharedExit:
         selected.sharedClose && atSharedClose(result, selected.sharedClose),
       evidenceSha256: selected.sha256,

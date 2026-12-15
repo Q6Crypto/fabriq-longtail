@@ -2,7 +2,6 @@ import type {
   ComparisonRun,
   RankedPool,
   SimulationResult,
-  TokenTopPools,
 } from "@fabriq/longtail-contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./data";
@@ -68,74 +67,19 @@ function startComparison(
 
 const pending: PeerUpdate["peers"] = new Map();
 
-function validateRanking(ranking: TokenTopPools, base: string) {
-  if (
-    ranking.base !== base ||
-    !Number.isFinite(ranking.asOf) ||
-    !Array.isArray(ranking.pools) ||
-    ranking.pools.length > 10 ||
-    ranking.pools.some((row) => row.base !== base)
-  ) {
-    throw new Error("Invalid provider ranking.");
-  }
-  return ranking;
-}
-
-// The comparison component is keyed by run. A switch away and back shares
-// both the in-flight provider request and its pinned response for that run.
-export function useTokenTopPools(run: string, pool: string, base: string) {
-  const active = useRef<AbortController | undefined>(undefined);
-  const [data, setData] = useState<TokenTopPools>();
-  const [error, setError] = useState<"expired" | "offline">();
-  useEffect(() => () => active.current?.abort(), []);
-  async function load() {
-    if (data || active.current) {
-      return;
-    }
-    setError(undefined);
-    const controller = new AbortController();
-    active.current = controller;
-    try {
-      const query = new URLSearchParams({ run, pool });
-      const response = await fetch(`${api}/v1/top-pools?${query}`, {
-        cache: "no-store",
-        signal: AbortSignal.any([
-          controller.signal,
-          AbortSignal.timeout(12_000),
-        ]),
-      });
-      if (response.status === 410) {
-        setError("expired");
-        return;
-      }
-      if (!response.ok) {
-        throw new Error("Top pools unavailable.");
-      }
-      setData(validateRanking(await response.json(), base));
-    } catch {
-      if (!controller.signal.aborted) {
-        setError("offline");
-      }
-    } finally {
-      active.current = undefined;
-    }
-  }
-  return { data, error, load };
-}
-
 export function useComparison(
   comparison: ComparisonRun,
   initial: SimulationResult,
   result: SimulationResult,
-  { pairOnly, provider }: { pairOnly: boolean; provider?: RankedPool[] }
+  { pairOnly, beforeEntry }: { pairOnly: boolean; beforeEntry?: RankedPool[] }
 ) {
   const active = useRef<ReturnType<typeof startComparison> | undefined>(
     undefined
   );
   const latest = useRef(initial);
-  const providerPools = useMemo(
-    () => provider?.filter((pool) => pool.address !== initial.pool),
-    [provider, initial.pool]
+  const beforeEntryPools = useMemo(
+    () => beforeEntry?.filter((pool) => pool.address !== initial.pool),
+    [beforeEntry, initial.pool]
   );
   const [table, setTable] = useState<{
     result: SimulationResult;
@@ -188,9 +132,9 @@ export function useComparison(
       range: result.range,
       costUsd: result.costUsd,
       pairOnly,
-      providerPools,
+      providerPools: beforeEntryPools,
     });
-  }, [pairOnly, providerPools, result]);
+  }, [pairOnly, beforeEntryPools, result]);
   return {
     ...(table ?? { result, peers: pending }),
     retry: (address: string) => active.current?.retry(address),

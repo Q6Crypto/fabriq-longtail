@@ -159,16 +159,19 @@ function exportSnapshot(snapshot: ReplaySnapshot): ReplaySnapshot {
   };
 }
 
-function record({
-  data,
-  result,
-  snapshot,
-  book,
-  rangePool,
-  costs,
-  sharedClose,
-  paired,
-}: ReplayExport) {
+function record(
+  {
+    data,
+    result,
+    snapshot,
+    book,
+    rangePool,
+    costs,
+    sharedClose,
+    paired,
+  }: ReplayExport,
+  audience: "archive" | "app"
+) {
   if (
     data.pool !== result.pool ||
     data.market.address !== result.pool ||
@@ -178,6 +181,8 @@ function record({
   ) {
     throw new Error("Replay and pool window do not match.");
   }
+  const preset = matchingPreset(result, book);
+  const forApp = audience === "app";
   return {
     format,
     network: "solana-mainnet-beta",
@@ -193,15 +198,18 @@ function record({
       costs: costs && { fixedUsd: costs.fixedUsd, swapBps: costs.swapBps },
     },
     sources: {
-      candles: data.source,
+      candles: forApp ? "Pool OHLCV" : data.source,
       rangePool,
       minuteMarksAndFees: "Fabriq",
       historicalAccounts: "Helius",
     },
-    preset: matchingPreset(result, book),
+    preset: forApp && preset ? { ...preset, source: "Pool OHLCV" } : preset,
     result: summarize(result),
     sharedExit: sharedClose && atSharedClose(result, sharedClose),
-    pairedRisk: pairedReport(result, snapshot, paired, costs?.fixedUsd),
+    pairedRisk: pairedReport(result, snapshot, paired, {
+      fixedUsd: costs?.fixedUsd,
+      audience,
+    }),
     snapshot: exportSnapshot(snapshot),
     notes: [
       "UTC timestamps are milliseconds. Position values, bounds, costs and fees are USD. Token balances exclude fees.",
@@ -211,7 +219,7 @@ function record({
             "Paired USD returns are fractions ending on the given UTC day. Loss sizing earns no fees. Fixed-fee counts hold replay fee income constant and compare the same price moves at half fees. Actual historical fee income varies.",
           ]
         : []),
-      ...(paired?.volume?.volumeUsd !== undefined
+      ...(!forApp && paired?.volume?.volumeUsd !== undefined
         ? [
             "The CoinGecko check replaces fees first. When a traded exit close is available, it also reprices the base tokens with the quote mark unchanged. The daily calibration compresses a 24-hour replay to its two price endpoints and assumes uniform volume between them. It can miss crossings.",
           ]
@@ -252,8 +260,11 @@ async function digest(value: unknown) {
   ).join("");
 }
 
-export async function createReplayEvidence(props: ReplayExport) {
-  const payload = record(props);
+export async function createReplayEvidence(
+  props: ReplayExport,
+  audience: "archive" | "app" = "archive"
+) {
+  const payload = record(props, audience);
   return { sha256: await digest(payload), payload };
 }
 
@@ -467,12 +478,10 @@ function checkPaired(
   ) {
     throw new Error("Paired history does not match the token pair.");
   }
-  const checked = pairedReport(
-    result,
-    snapshot,
-    assumptions,
-    input.costs?.fixedUsd
-  );
+  const checked = pairedReport(result, snapshot, assumptions, {
+    fixedUsd: input.costs?.fixedUsd,
+    audience: sources.candles === "Pool OHLCV" ? "app" : "archive",
+  });
   if (!matches(pairedRisk, checked)) {
     throw new Error(
       "Recorded risk results differ from the paired price scenarios."

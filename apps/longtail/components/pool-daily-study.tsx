@@ -80,7 +80,7 @@ function StudyContext({
   phase?: Phase;
 }) {
   if (phase === "candles") {
-    return <>Checking 31 days of CoinGecko hourly prices and volume…</>;
+    return <>Checking 31 days of hourly prices and volume…</>;
   }
   if (phase === "depth") {
     return <>Loading 100 historical Solana snapshots from Helius…</>;
@@ -111,7 +111,7 @@ function StudyContext({
           </small>
         </span>
       ) : (
-        "CoinGecko supplied both token prices."
+        "Both token prices use hourly closes."
       )}
     </>
   );
@@ -199,14 +199,7 @@ function DailyRun({
             {Boolean(message) && <p>{message}</p>}
           </div>
           <small>
-            {calendar.formatRange(end - 30 * day, end - day)} · UTC entries ·{" "}
-            <a
-              href="https://www.coingecko.com/en/api"
-              rel="noreferrer"
-              target="_blank"
-            >
-              Powered by CoinGecko API ↗
-            </a>
+            {calendar.formatRange(end - 30 * day, end - day)} · UTC entries
           </small>
         </div>
         <button

@@ -6,7 +6,6 @@
 .walk-exit,
 .walk-actions button,
 .walk-actions a,
-.walk-note a,
 .walk-loading button,
 .walk-pair,
 .walk-steps button {
@@ -15,7 +14,6 @@
   gap: 8px;
 }
 .walk-exit,
-.walk-note a,
 .walk-actions a:not(.walk-next),
 .walk-actions button:not(.walk-next) {
   color: #bfc1ce;
@@ -26,7 +24,6 @@
   margin-left: auto;
 }
 .walk-exit:hover,
-.walk-note a:hover,
 .walk-actions :is(a, button):not(.walk-next):hover {
   color: #fff;
 }
@@ -167,7 +164,6 @@
   margin-right: 56px;
 }
 .walk-actions,
-.walk-note,
 .walk-axis,
 .walk-presets {
   display: flex;
@@ -191,12 +187,6 @@
 }
 .walk-note {
   margin: 14px 4px;
-  gap: 32px;
-}
-.walk-note a {
-  white-space: nowrap;
-  color: #c4d4f7;
-  gap: 4px;
 }
 .walk-loading {
   display: grid;

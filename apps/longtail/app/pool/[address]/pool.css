@@ -206,9 +206,6 @@ button.history-progress {
   gap: 6px 15px;
   padding-top: 14px;
 }
-.chart-source a {
-  color: #d3d3dc;
-}
 @media (max-width: 970px) {
   .pool-summary {
     flex-direction: column;

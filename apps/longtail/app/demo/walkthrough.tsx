@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Brand, Venue } from "../../components/common";
 import { PnlChart } from "../../components/pnl-chart";
 import { RollingChart } from "../../components/rolling-chart";
-import { holdingTone, tone, usdAmount } from "../../lib/data";
+import { holdingTone, tone, usd, usdAmount } from "../../lib/data";
 import { money } from "../../lib/pnl-plot";
 import { type Day, examples } from "../example/day";
 import type { DailyEntries } from "../example/refit";
@@ -70,11 +70,10 @@ function DayResult({ day, study }: { day: Day; study: DailyEntries }) {
             <Stat color={tone(edge)} label="Vs. holding" value={edge} />
           </dl>
           <p>
-            {study.calibration.fiveMinute !== undefined && (
+            {r.effectiveRange !== null && (
               <>
-                CoinGecko volume implies{" "}
-                {usdAmount(study.calibration.fiveMinute)} in fees with{" "}
-                {study.settings.lpPercent}% of fees going to LPs.{" "}
+                Balanced range at entry · {usd(r.effectiveRange.low)} –{" "}
+                {usd(r.effectiveRange.high)}.{" "}
               </>
             )}
             Figures round separately.
@@ -358,16 +357,9 @@ function Guide({ day, study }: { day: Day; study: DailyEntries }) {
       <div className="walk-note">
         <p>
           {step === 0
-            ? "13–14 Dec 2026 · 20:00 UTC. CoinGecko prices before entry set the range. Fee estimates use Fabriq data and 100 Solana snapshots. Costs include both swaps and $0.05 fixed."
-            : "13 Nov–12 Dec 2026 · No compounding. Each UTC day uses the preceding 24 hours to set its range. We pair CoinGecko hourly prices and volume with 100 Solana depth samples about seven hours apart."}
+            ? "13–14 Dec 2026 · 20:00 UTC. The previous 24 hours of prices set the range. Fee estimates use Fabriq data and 100 Solana snapshots. Costs include both swaps and $0.05 fixed."
+            : "13 Nov–12 Dec 2026 · No compounding. Each UTC day uses the preceding 24 hours to set its range. We pair hourly prices and volume with 100 Solana depth samples about seven hours apart."}
         </p>
-        <a
-          href="https://www.coingecko.com/en/api"
-          rel="noreferrer"
-          target="_blank"
-        >
-          Powered by CoinGecko API <ArrowUpRight aria-hidden size={14} />
-        </a>
       </div>
     </>
   );

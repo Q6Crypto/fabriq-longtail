@@ -5,7 +5,7 @@ import "./range-evidence.css";
 export function RangeEvidence() {
   return (
     <details className="range-evidence">
-      <summary>How CoinGecko set the ranges</summary>
+      <summary>How we set the ranges</summary>
       <p>
         Before entry, PUMP last closed at ${dayBook.anchor.toFixed(8)}. We
         measured how many 16-tick steps each five-minute high and low needed on

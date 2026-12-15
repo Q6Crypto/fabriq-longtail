@@ -215,7 +215,7 @@ export function createDailyStudyLoader(request: Request) {
       }
       throw new StudyError(
         step === "candles"
-          ? "This study needs 31 complete days of CoinGecko hourly candles. Try another pool or date."
+          ? "This study needs 31 complete days of hourly candles. Try another pool or date."
           : "Could not verify 30 days of pool depth and prices. Try again or choose a different pool."
       );
     }

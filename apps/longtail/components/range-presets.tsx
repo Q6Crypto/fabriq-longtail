@@ -1,4 +1,3 @@
-import type { PoolCandles } from "@fabriq/longtail-contracts";
 import { CircleHelp } from "lucide-react";
 import { useId, useState } from "react";
 import { shortUtcTime, usd } from "../lib/data";
@@ -13,7 +12,6 @@ import type { useRangeRecommendations } from "../lib/use-range-recommendations";
 type Props = ReturnType<typeof useRangeRecommendations> & {
   choose: (profile?: Profile) => void;
   profile?: Profile;
-  source: PoolCandles["source"];
   paper: boolean;
 };
 
@@ -73,7 +71,6 @@ export function RangePresets(props: Props) {
   const { profile, book, paper, choose, retry, status } = props;
   const [explain, toggle] = useState(false);
   const id = useId();
-  const gecko = (book?.source ?? props.source) === "CoinGecko";
   return (
     <fieldset aria-label="Range presets" className="range-presets">
       <div className="sim-label">
@@ -85,20 +82,6 @@ export function RangePresets(props: Props) {
         >
           Range presets <CircleHelp aria-hidden size={13} />
         </button>
-        <span>
-          Powered by{" "}
-          <a
-            href={
-              gecko
-                ? "https://www.coingecko.com/en/api"
-                : "https://www.geckoterminal.com"
-            }
-            rel="noreferrer"
-            target="_blank"
-          >
-            {gecko ? "CoinGecko API" : "GeckoTerminal"}
-          </a>
-        </span>
       </div>
       <div hidden={!explain} id={id}>
         <Method book={book} paper={paper} />

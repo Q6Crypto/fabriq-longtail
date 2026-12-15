@@ -21,11 +21,14 @@ const replay = () =>
 test("shareable setups round-trip prices, fee splits, stress controls and venue mode", async () => {
   const day = await replay();
   const search =
-    "?range=Aggressive&capital=2500&fixed=0.25&bps=21&exit=CoinGecko&share=57&quote=-10&budget=10&drop=tail";
+    "?range=Aggressive&capital=2500&fixed=0.25&bps=21&exit=Orca&share=57&quote=-10&budget=10&drop=tail";
   const value = restoredScenario(day, search);
   equal(scenarioSearch(day.example, value), search);
   equal(recalculate(day, value.settings)[value.profile].costUsd, 5.5);
-  equal(value.mode, "CoinGecko");
+  equal(value.mode, "Orca");
+  const legacy = restoredScenario(day, "?exit=CoinGecko&bps=37");
+  equal(legacy.mode, "Each pool");
+  equal(scenarioSearch(day.example, legacy), "?bps=37");
   equal(value.choice, "tail");
   equal(value.retention, 57);
   const zero = restoredScenario(day, "?share=0&drop=10.25&fixed=0&bps=0");

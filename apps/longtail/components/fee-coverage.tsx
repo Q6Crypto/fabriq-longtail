@@ -2,7 +2,7 @@ import type { FeeCases } from "../app/example/fee-coverage";
 import { holdingTone, rangePercent, tone, usdAmount } from "../lib/data";
 import { money } from "../lib/pnl-plot";
 import type { Profile } from "../lib/range-recommendations";
-import { ModelCheck, WindowSummary } from "./model-check";
+import { WindowSummary } from "./model-check";
 import {
   PeakWarning,
   RollingAssumptions,
@@ -143,7 +143,7 @@ export function FeeCoverage({
           <label>
             LPs keep <b>{current.percent}%</b>
             <input
-              aria-label="LP retention in rolling scenarios and CoinGecko check"
+              aria-label="LP fee share in rolling scenarios"
               max="100"
               min="0"
               onChange={(event) =>
@@ -176,7 +176,7 @@ export function FeeCoverage({
         </fieldset>
       </div>
       <p className="rolling-description">
-        {horizon}d windows use CoinGecko prices and daily volume.{" "}
+        {horizon}d windows use closing prices and daily volume.{" "}
         {horizon > 1 && "Windows overlap. "}The headline stays on the 24h
         replay.
         {r !== undefined && (
@@ -225,16 +225,8 @@ export function FeeCoverage({
               />
             ))}
           </div>
-          {horizon === 1 && <ModelCheck current={current} rows={rows} />}
           <p className="rolling-note">
-            <a
-              href="https://www.coingecko.com/en/api"
-              rel="noreferrer"
-              target="_blank"
-            >
-              Powered by CoinGecko API
-            </a>{" "}
-            · One range fits the saved entry and stays fixed across earlier
+            One range fits the saved entry and stays fixed across earlier
             windows. Each pays one round trip. We spread volume uniformly
             between daily closes. Actual depth, intraday swings and fees can
             differ. Both LP and holding can lose money.

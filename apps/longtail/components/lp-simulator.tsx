@@ -672,7 +672,7 @@ function PositionInputs({
       </div>
       {canSetRange ? (
         <>
-          <RangePresets {...form.presets} source={data.source} />
+          <RangePresets {...form.presets} />
           <div className="bounds">
             <Bound {...common} side="low" />
             <Bound {...common} side="high" />

@@ -108,7 +108,7 @@ test("edited venue downloads verify the selected setup and both reference prices
   const selected = [day, await loadPeer("raydium"), await loadPeer("meteora")];
   for (const [index, peer] of selected.entries()) {
     const r = index === 0 ? orca : compareDay(peer, orca);
-    for (const mode of ["Each pool", "Orca", "CoinGecko"] as const) {
+    for (const mode of ["Each pool", "Orca"] as const) {
       const shared = comparisonClose(orca, mode);
       const file = await createReplayEvidence(
         exportDay(peer, r, setup, shared)
@@ -133,18 +133,10 @@ test("edited venue downloads verify the selected setup and both reference prices
         continue;
       }
       ok(sharedExit);
-      const expected =
-        mode === "Orca"
-          ? ["0.06", "1.09", "-2.13"]
-          : ["-0.23", "0.82", "-2.37"];
+      const expected = ["0.06", "1.09", "-2.13"];
       equal(sharedExit.versusHolding.toFixed(2), expected[index]);
       equal(sharedExit.mark.quoteUsd, orca.exitQuoteUsd);
-      equal(
-        sharedExit.pnl.toFixed(2),
-        (mode === "Orca"
-          ? ["-17.07", "-16.25", "-20.11"]
-          : ["-17.59", "-16.77", "-20.57"])[index]
-      );
+      equal(sharedExit.pnl.toFixed(2), ["-17.07", "-16.25", "-20.11"][index]);
     }
   }
 });
@@ -155,7 +147,7 @@ test("a shared close changes valuation only and detects inconsistent saved costs
   const setup = { capital: "2500", overhead: "0.25", swapBps: "21" };
   const source = recalculate(day, setup).Conservative;
   const row = compareDay(peer, source);
-  const shared = comparisonClose(source, "CoinGecko");
+  const shared = comparisonClose(source, "Orca");
   ok(shared);
   const props = exportDay(peer, row, setup, shared);
   const file = await createReplayEvidence(props);

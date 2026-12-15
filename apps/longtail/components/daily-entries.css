@@ -193,22 +193,6 @@
 .refit-method a:hover {
   text-decoration: underline;
 }
-.refit-calibration {
-  font-size: 12px;
-}
-.refit-calibration p {
-  max-width: 90ch;
-  margin: 5px 0;
-}
-.refit-calibration summary {
-  cursor: pointer;
-  min-height: 40px;
-  align-content: center;
-  color: #bec9df;
-}
-.refit-calibration + .refit-method {
-  margin-top: -14px;
-}
 .refit-method {
   align-items: flex-start;
   font-size: 12px;
@@ -234,12 +218,9 @@
   min-height: 40px;
   align-content: center;
 }
-.refit-method details p {
+.refit-method :where(details) p {
   max-width: 85ch;
   margin-bottom: 7px;
-}
-.refit-method p a {
-  display: inline-block;
 }
 @media (max-width: 760px) {
   .refit-totals > div {

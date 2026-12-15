@@ -30,7 +30,7 @@ export function PairedSizing({
       <p>
         Apply {base} and SOL returns together over{" "}
         {days === 1 ? "one day" : `${days} days`} to the opening position. Both
-        prices use USD closes from CoinGecko.
+        returns use closing prices in USD.
       </p>
       <div className="stress-shortcuts">
         <button

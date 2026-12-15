@@ -215,7 +215,7 @@ export function liveRefitData(input: StudyInput): LiveRefitData {
   const usesSol = market.quote === SOL_MARKET.base;
   const quality = usesSol ? undefined : checkQuotes(snapshot);
   if (usesSol && !solPages?.length) {
-    throw new Error("Missing CoinGecko SOL quote history.");
+    throw new Error("Missing hourly SOL quote history.");
   }
   // For non-SOL pools only the boundary marks are needed. Never substitute
   // a dollar peg or use the next hour's close to infer the opening price.

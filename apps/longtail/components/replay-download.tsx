@@ -8,17 +8,19 @@ import "./replay-download.css";
 
 export function ReplayDownload({
   venue,
+  original,
   ...props
-}: ReplayExport & { venue?: string }) {
+}: ReplayExport & { venue?: string; original?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const action = venue === undefined ? "Download replay" : "JSON";
-  const label = busy ? "Preparing…" : action;
+  const caption = original ? "Original JSON" : action;
+  const label = busy ? "Preparing…" : caption;
   async function save() {
     setBusy(true);
     setFailed(false);
     try {
-      const file = await createReplayEvidence(props);
+      const file = await createReplayEvidence(props, "app");
       const link = document.createElement("a");
       const blob = new Blob([JSON.stringify(file)], {
         type: "application/json",

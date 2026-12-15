@@ -60,7 +60,7 @@ function dropSource(
       : `95th percentile of ${days}-day open-to-low moves before entry.`;
   }
   if (active === "observed") {
-    return `Largest decline from an earlier ${book.source} close over the ${duration(book.windowMinutes)} before entry.`;
+    return `Largest decline from an earlier close over the ${duration(book.windowMinutes)} before entry.`;
   }
   return;
 }
@@ -141,7 +141,7 @@ function DropControls({
             {period(days, frequency.total)}
           </b>{" "}
           {value === 0 ? "fell" : "fell at least this much"} from{" "}
-          {active === "worst" ? "close to close" : "open to low"} on CoinGecko
+          {active === "worst" ? "close to close" : "open to low"}
           {active !== "worst" &&
             active !== "intraday" &&
             ` in the prior ${stressDays} days`}
@@ -396,7 +396,7 @@ function SizeSummary({
       </span>
       {preview !== undefined && Number(budget) > 0 && (
         <span className="stress-breaches">
-          {preview.exceeded} of {preview.total} CoinGecko moves exceed{" "}
+          {preview.exceeded} of {preview.total} historical moves exceed{" "}
           {usdAmount(Number(budget))}
         </span>
       )}
@@ -434,8 +434,8 @@ function HistoryNote({
       )}
       {!book.stress && days > 1 && (
         <p className="sim-warning">
-          No complete {days}-day CoinGecko windows available. Recent uses the
-          closes before entry.
+          No complete {days}-day windows available. Recent uses the closes
+          before entry.
         </p>
       )}
       {Boolean(sparse) && count !== undefined && (

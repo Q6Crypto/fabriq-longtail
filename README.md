@@ -30,13 +30,11 @@ The daily study assumes a constant base fee. The saved studies sample liquidity 
 
 ## How CoinGecko API is used
 
-[Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) sets the pre-entry ranges, drives the daily study’s price path and fee income, and supplies price shocks for loss-budget sizing. In the minute backtest it provides an independent estimate of fees and closing value. [Top pools](https://docs.coingecko.com/reference/top-pools-contract-address) ranks venues matched by Solana pool address and token mints. Current listings can omit delisted pools. **Before entry** ranks retained trading activity from before the test.
-
-![CoinGecko pool ranking alongside same-window results across Orca, Meteora and Raydium](docs/pools.png)
+[Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) sets the pre-entry ranges, drives the daily study’s price path and fee income, and supplies price shocks for loss-budget sizing. The app compares venues using Fabriq’s pool index. Current listings can omit delisted pools. **Before entry** ranks retained trading activity from before the test.
 
 ## How Solana is used
 
-Fabriq indexes swaps, fees, prices and slots. [Helius Historical Accounts](https://www.helius.dev/docs/rpc/historical-accounts) supplies pool state at up to 100 slots per replay. Longtail models tick liquidity, Meteora bins and full-range pools separately. For the saved Balanced day, CoinGecko volume implies $8.10 in fees at the observed 87% LP share. Fabriq estimates $8.18. [Orca fee growth](docs/methods.md#coingecko-volume-and-on-chain-fee-evidence) implies $8.11 per $1,000 of existing liquidity. The estimates differ in dilution and timing.
+Fabriq indexes swaps, fees, prices and slots. [Helius Historical Accounts](https://www.helius.dev/docs/rpc/historical-accounts) supplies pool state at up to 100 slots per replay. Longtail models tick liquidity, Meteora bins and full-range pools separately. For the saved Balanced day, Fabriq estimates $8.18 in fees. [Orca fee growth](docs/methods.md#coingecko-volume-and-on-chain-fee-evidence) implies $8.11 per $1,000 of existing liquidity. The estimates differ in dilution and timing.
 
 On [PUMP/SOL](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW), choose **Paper trading** and **Try a mainnet example** to read a Whirlpool position’s range. Portfolio saves simulated positions in this browser’s IndexedDB. No signature or transfer is required.
 

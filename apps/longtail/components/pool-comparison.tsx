@@ -4,11 +4,10 @@ import type {
   PoolChart,
   RankedPool,
   SimulationResult,
-  TokenTopPools,
 } from "@fabriq/longtail-contracts";
 import { ArrowDown, ArrowUp, ArrowUpDown, ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useReducer, useState } from "react";
 import {
   type ComparisonKey,
   type ComparisonSort,
@@ -36,17 +35,16 @@ import { feeShareWarningPercent, largeFeeShare } from "../lib/fee-capacity";
 import type { PeerOutcome } from "../lib/peer-replay";
 import { money } from "../lib/pnl-plot";
 import { duration, snapshotSummary } from "../lib/simulation";
-import { useComparison, useTokenTopPools } from "../lib/use-comparison";
+import { useComparison } from "../lib/use-comparison";
 import { Venue } from "./common";
 import "./pool-comparison.css";
 
 type SortControls = {
-  sort: ComparisonSort | undefined;
+  sort: ComparisonSort;
   sortBy: (key: ComparisonKey) => void;
 };
 
-type Scope = "pair" | "before" | "all" | "provider";
-const empty: RankedPool[] = [];
+type Scope = "pair" | "before" | "all";
 const drawdownHint =
   "Largest drop in position value from a previous peak during the replay. Lower is better.";
 
@@ -59,9 +57,9 @@ type Props = SortControls & {
 };
 
 function SortHeaders({ sort, sortBy }: SortControls) {
-  const Arrow = sort?.direction === "ascending" ? ArrowUp : ArrowDown;
+  const Arrow = sort.direction === "ascending" ? ArrowUp : ArrowDown;
   const sortDirection = (key: ComparisonKey) =>
-    key === sort?.key ? sort.direction : undefined;
+    key === sort.key ? sort.direction : undefined;
   return (
     <thead>
       <tr>
@@ -96,7 +94,7 @@ function SortHeaders({ sort, sortBy }: SortControls) {
 }
 
 function MobileSort({ sort, sortBy }: SortControls) {
-  const ascending = sort?.direction === "ascending";
+  const ascending = sort.direction === "ascending";
   const action = ascending ? "Sort descending" : "Sort ascending";
   const direction = ascending ? "Asc" : "Desc";
   return (
@@ -105,9 +103,8 @@ function MobileSort({ sort, sortBy }: SortControls) {
         Sort by
         <select
           onChange={(event) => sortBy(event.target.value as ComparisonKey)}
-          value={sort?.key ?? "rank"}
+          value={sort.key}
         >
-          {!sort && <option value="rank">Provider rank</option>}
           {comparisonColumns.map(({ key, label }) => (
             <option key={key} value={key}>
               {label}
@@ -115,22 +112,20 @@ function MobileSort({ sort, sortBy }: SortControls) {
           ))}
         </select>
       </label>
-      {sort !== undefined && (
-        <button
-          aria-label={action}
-          className="outline"
-          onClick={() => sortBy(sort.key)}
-          title={action}
-          type="button"
-        >
-          {ascending ? (
-            <ArrowUp aria-hidden size={14} />
-          ) : (
-            <ArrowDown aria-hidden size={14} />
-          )}
-          {direction}
-        </button>
-      )}
+      <button
+        aria-label={action}
+        className="outline"
+        onClick={() => sortBy(sort.key)}
+        title={action}
+        type="button"
+      >
+        {ascending ? (
+          <ArrowUp aria-hidden size={14} />
+        ) : (
+          <ArrowDown aria-hidden size={14} />
+        )}
+        {direction}
+      </button>
     </div>
   );
 }
@@ -300,71 +295,6 @@ function PoolReturns({
   );
 }
 
-function ProviderDetails({
-  ranking,
-  restore,
-  ranked,
-}: {
-  ranking: TokenTopPools;
-  restore?: () => void;
-  ranked: boolean;
-}) {
-  const { source, listed, pools } = ranking;
-  const coinGecko = source === "CoinGecko";
-  return (
-    <small className="peer-source">
-      <a
-        href={
-          coinGecko
-            ? "https://www.coingecko.com/en/api"
-            : "https://www.geckoterminal.com/"
-        }
-        rel="noopener noreferrer"
-        target="_blank"
-      >
-        Powered by {source}
-        {coinGecko ? " API" : ""} <ArrowUpRight aria-hidden size={12} />
-      </a>{" "}
-      · Showing {pools.length} of {listed} pools matched by address and mints.{" "}
-      Rank, volume and liquidity are current. Fees and P&amp;L use the replay
-      window.
-      {!ranked && " Current row from Fabriq."}
-      {restore !== undefined && (
-        <button onClick={restore} type="button">
-          Restore rank
-        </button>
-      )}
-    </small>
-  );
-}
-
-function ProviderStatus({
-  provider,
-}: {
-  provider: ReturnType<typeof useTokenTopPools>;
-}) {
-  if (provider.error === "expired") {
-    return (
-      <output className="peer-empty">
-        Comparison expired. Run the backtest again to load CoinGecko pools.
-      </output>
-    );
-  }
-  if (provider.error) {
-    return (
-      <output className="peer-empty">
-        CoinGecko pools are temporarily unavailable.{" "}
-        <button onClick={provider.load} type="button">
-          Retry
-        </button>
-      </output>
-    );
-  }
-  return (
-    <output className="peer-empty">Matching CoinGecko pools to Fabriq…</output>
-  );
-}
-
 function ComparisonScopes({
   comparison,
   scope,
@@ -378,7 +308,7 @@ function ComparisonScopes({
   if (!(pairPools || beforeEntry)) {
     return null;
   }
-  const options: { id: Scope; label: string; count?: number }[] = [];
+  const options: { id: Scope; label: string; count: number }[] = [];
   if (pairPools) {
     options.push({ id: "pair", label: "Same pair", count: pairPools.length });
   }
@@ -389,16 +319,9 @@ function ComparisonScopes({
       count: beforeEntry.pools.length,
     });
   }
-  options.push(
-    { id: "all", label: "All quotes", count: pools.length },
-    { id: "provider", label: "CoinGecko" }
-  );
+  options.push({ id: "all", label: "All quotes", count: pools.length });
   return (
-    <fieldset
-      aria-label="Comparison scope"
-      className="peer-scope"
-      data-count={options.length}
-    >
+    <fieldset aria-label="Comparison scope" className="peer-scope">
       {options.map(({ id, label, count }) => (
         <button
           aria-pressed={scope === id}
@@ -407,7 +330,7 @@ function ComparisonScopes({
           type="button"
         >
           {label}
-          {count !== undefined && <span>{count}</span>}
+          <span>{count}</span>
         </button>
       ))}
     </fieldset>
@@ -417,11 +340,9 @@ function ComparisonScopes({
 function RankingTime({
   comparison,
   scope,
-  provider,
 }: {
   comparison: ComparisonRun;
   scope: Scope;
-  provider?: TokenTopPools;
 }) {
   if (scope === "before" && comparison.beforeEntry) {
     const { asOf } = comparison.beforeEntry;
@@ -429,14 +350,6 @@ function RankingTime({
       <small title={`${time(asOf - 86_400_000)} – ${time(asOf)}`}>
         Ranked by USD swap volume · 24 full hours ending {shortUtcTime(asOf)}{" "}
         UTC
-      </small>
-    );
-  }
-  if (scope === "provider") {
-    return (
-      <small>
-        Ranked by liquidity and 24h volume
-        {provider ? ` · ${shortUtcTime(provider.asOf)} UTC` : ""}
       </small>
     );
   }
@@ -450,9 +363,6 @@ function ComparisonHeading({
   result,
   title,
   scope,
-  provider,
-  restore,
-  ranked,
   choose,
   mixedQuotes,
 }: {
@@ -460,9 +370,6 @@ function ComparisonHeading({
   result: SimulationResult;
   title: string;
   scope: Scope;
-  provider?: TokenTopPools;
-  restore?: () => void;
-  ranked: boolean;
   choose: (value: Scope) => void;
   mixedQuotes: boolean;
 }) {
@@ -478,11 +385,7 @@ function ComparisonHeading({
         />
       </div>
       <div className="peer-context">
-        <RankingTime
-          comparison={comparison}
-          provider={provider}
-          scope={scope}
-        />
+        <RankingTime comparison={comparison} scope={scope} />
         <small title={`${time(result.start)} – ${time(result.end)}`}>
           {usd(result.capital)} replay · {duration(result.minutes)}{" "}
           {historical
@@ -492,9 +395,6 @@ function ComparisonHeading({
           {(result.costUsd ?? 0) > 0 && ` · ${usd(result.costUsd)} costs`}
         </small>
       </div>
-      {provider !== undefined && (
-        <ProviderDetails ranked={ranked} ranking={provider} restore={restore} />
-      )}
       {historical ? (
         <small className="peer-history-note">
           Uses retained pool records, including pools outside today’s Discovery.
@@ -517,31 +417,6 @@ function ComparisonHeading({
   );
 }
 
-function useRankingSort(scope: Scope, controls: SortControls) {
-  const [providerSort, setProviderSort] = useState<ComparisonSort>();
-  const [historicalSort, setHistoricalSort] = useState(initialSort);
-  if (scope === "provider") {
-    return {
-      sortControls: {
-        sort: providerSort,
-        sortBy: (key: ComparisonKey) =>
-          setProviderSort((current) => nextSort(current, key)),
-      },
-      restore: providerSort ? () => setProviderSort(undefined) : undefined,
-    };
-  }
-  if (scope === "before") {
-    return {
-      sortControls: {
-        sort: historicalSort,
-        sortBy: (key: ComparisonKey) =>
-          setHistoricalSort((current) => nextSort(current, key)),
-      },
-    };
-  }
-  return { sortControls: controls };
-}
-
 function useScope(
   comparison: ComparisonRun,
   data: PoolChart,
@@ -550,31 +425,15 @@ function useScope(
   const [scope, select] = useState<Scope>(
     comparison.pairPools ? "pair" : "all"
   );
-  const ordering = useRankingSort(scope, controls);
-  const provider = useTokenTopPools(
-    comparison.run,
-    data.market.address,
-    data.market.base
-  );
-  const listing = scope === "provider" ? provider.data : undefined;
+  const [historicalSort, sortHistorical] = useReducer(nextSort, initialSort);
   const historical = scope === "before";
-  const extra = historical ? comparison.beforeEntry?.pools : undefined;
-  // Both additional views share one queue and decoded histories. An empty
-  // list while a source loads also stops enqueuing the prior scope's peers.
-  const providerPools =
-    scope === "provider" ? (listing?.pools ?? empty) : extra;
+  const beforeEntry = historical ? comparison.beforeEntry?.pools : undefined;
   const pairOnly = scope === "pair";
   const pools =
-    providerPools ??
+    beforeEntry ??
     (pairOnly && comparison.pairPools
       ? comparison.pairPools
       : comparison.pools);
-  function choose(next: Scope) {
-    select(next);
-    if (next === "provider") {
-      provider.load();
-    }
-  }
   const base = data.baseToken.symbol;
   const name =
     pairOnly || historical ? `${base} / ${data.quoteToken.symbol}` : base;
@@ -582,23 +441,20 @@ function useScope(
   const title =
     count > 1 ? `Top ${count} ${name} pools` : `${name} pool comparison`;
   return {
-    ...ordering,
+    sortControls: historical
+      ? { sort: historicalSort, sortBy: sortHistorical }
+      : controls,
     scope,
     historical,
-    choose,
-    provider,
-    listing,
+    choose: select,
     pools,
     name,
-    title: listing ? `${base} pools on ${listing.source}` : title,
-    visibility: { pairOnly, provider: providerPools },
+    title,
+    visibility: { pairOnly, beforeEntry },
   };
 }
 
 function emptyMessage(scope: Scope, name: string) {
-  if (scope === "provider") {
-    return "No other listed pools matched this base token in Discovery.";
-  }
   if (scope === "before") {
     return `No other ${name} pools were recorded in this 24-hour window.`;
   }
@@ -616,29 +472,24 @@ export function PoolComparison({
 }: Props) {
   const view = useScope(comparison, data, { sort, sortBy });
   const [groupLargeShares, setGroupLargeShares] = useState(true);
-  const { pools, title, sortControls, listing } = view;
+  const { pools, title, sortControls } = view;
   const { result, peers, retry } = useComparison(
     comparison,
     initial,
     latest,
     view.visibility
   );
-  const sorted = sortControls.sort
-    ? sortPools(
-        pools,
-        { ...sortControls.sort, groupLargeShares },
-        result,
-        peers
-      )
-    : pools;
+  const sorted = sortPools(
+    pools,
+    { ...sortControls.sort, groupLargeShares },
+    result,
+    peers
+  );
   const base = data.baseToken.symbol;
   const ranked = pools.some((pool) => pool.address === result.pool);
   const highShare =
     largeFeeShare(result) !== undefined ||
     pools.some((pool) => largeFeeShare(peers.get(pool.address)));
-  const ranks = new Map(
-    listing?.pools.map((pool) => [pool.address, pool.providerRank])
-  );
   function row(pool: RankedPool, rank?: number) {
     const current = pool.address === result.pool;
     const outcome = current ? result : peers.get(pool.address);
@@ -688,60 +539,45 @@ export function PoolComparison({
         choose={view.choose}
         comparison={comparison}
         mixedQuotes={pools.some((pool) => pool.quote !== data.market.quote)}
-        provider={listing}
-        ranked={ranked}
-        restore={view.restore}
         result={result}
         scope={view.scope}
         title={title}
       />
-      {view.scope === "provider" && !listing ? (
-        <ProviderStatus provider={view.provider} />
-      ) : (
-        <>
-          {Boolean(highShare) && (
-            <small className="peer-capacity sim-warning">
-              Highlighted shares reach at least {feeShareWarningPercent}% of the
-              pool’s recorded LP fees during the replay. The estimate assumes
-              your deposit leaves trading volume unchanged.
-              {canGroupShares(sortControls.sort?.key) && (
-                <label>
-                  <input
-                    checked={groupLargeShares}
-                    onChange={(event) =>
-                      setGroupLargeShares(event.target.checked)
-                    }
-                    type="checkbox"
-                  />
-                  Group highlighted estimates last
-                </label>
-              )}
-            </small>
+      {Boolean(highShare) && (
+        <small className="peer-capacity sim-warning">
+          Highlighted shares reach at least {feeShareWarningPercent}% of the
+          pool’s recorded LP fees during the replay. The estimate assumes your
+          deposit leaves trading volume unchanged.
+          {canGroupShares(sortControls.sort.key) && (
+            <label>
+              <input
+                checked={groupLargeShares}
+                onChange={(event) => setGroupLargeShares(event.target.checked)}
+                type="checkbox"
+              />
+              Group highlighted estimates last
+            </label>
           )}
-          {pools.length > 1 && <MobileSort {...sortControls} />}
-          <table aria-label={title}>
-            <SortHeaders {...sortControls} />
-            <tbody>
-              {sorted.map((pool, index) =>
-                row(pool, ranks.get(pool.address) ?? index + 1)
-              )}
-            </tbody>
-            {!ranked && (
-              <tfoot>
-                {row({
-                  ...data.market,
-                  quoteSymbol: data.quoteToken.symbol,
-                  ...(view.historical
-                    ? { volume: null, tvl: null, feeBps: null }
-                    : {}),
-                })}
-              </tfoot>
-            )}
-          </table>
-          {!pools.some((pool) => pool.address !== result.pool) && (
-            <p className="peer-empty">{emptyMessage(view.scope, view.name)}</p>
-          )}
-        </>
+        </small>
+      )}
+      {pools.length > 1 && <MobileSort {...sortControls} />}
+      <table aria-label={title}>
+        <SortHeaders {...sortControls} />
+        <tbody>{sorted.map((pool, index) => row(pool, index + 1))}</tbody>
+        {!ranked && (
+          <tfoot>
+            {row({
+              ...data.market,
+              quoteSymbol: data.quoteToken.symbol,
+              ...(view.historical
+                ? { volume: null, tvl: null, feeBps: null }
+                : {}),
+            })}
+          </tfoot>
+        )}
+      </table>
+      {!pools.some((pool) => pool.address !== result.pool) && (
+        <p className="peer-empty">{emptyMessage(view.scope, view.name)}</p>
       )}
     </section>
   );

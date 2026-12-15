@@ -135,19 +135,9 @@ function ChartMessage({
 }
 
 function Source({ data, lastSwap }: { data: PoolChart; lastSwap?: number }) {
-  const href =
-    data.source === "CoinGecko"
-      ? "https://www.coingecko.com/en/api"
-      : "https://www.geckoterminal.com";
   return (
     <footer className="chart-source">
-      <span>
-        OHLCV powered by{" "}
-        <a href={href} rel="noreferrer" target="_blank">
-          {data.source === "CoinGecko" ? "CoinGecko API" : data.source}
-        </a>{" "}
-        · Live swaps by Fabriq
-      </span>
+      <span>Live swaps by Fabriq</span>
       <span>
         {lastSwap
           ? `Last swap ${new Date(lastSwap).toISOString().slice(11, 19)} UTC`

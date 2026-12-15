@@ -44,7 +44,7 @@ export function ReplayRisk({
     : "Full range";
   const edges = snapshot && edgeScenario(r, snapshot);
   const source = preset
-    ? `${preset.source} · ${preset.matchingProfile} based on pre-entry candles`
+    ? `${preset.matchingProfile} based on pre-entry candles`
     : custom;
   const vsHold = r.finalValue - r.holdValue;
   const stress = vsHold - r.fees / 2;
@@ -151,8 +151,8 @@ export function RangeOutcomes({
       <div className="outcome-heading">
         <h3>Compare ranges</h3>
         <span>
-          {book.source} · {book.count} traded candles over{" "}
-          {duration(book.windowMinutes)} before entry
+          {book.count} traded candles over {duration(book.windowMinutes)} before
+          entry
         </span>
       </div>
       <div className="outcome-columns">

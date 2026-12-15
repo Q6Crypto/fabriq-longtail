@@ -1,4 +1,4 @@
-import type { Pool, TokenTopPools } from "@fabriq/longtail-contracts";
+import type { Pool } from "@fabriq/longtail-contracts";
 import {
   ArrowDown,
   ArrowUp,
@@ -39,9 +39,7 @@ import {
   tone,
   usd,
 } from "../lib/data";
-import { type DiscoveryChoice, rankedChoices } from "../lib/discovery-ranking";
 import { CopyMint, Favorite, Mark, Spark, Venue } from "./common";
-import { DiscoveryRanking, useDiscoveryRanking } from "./discovery-ranking";
 
 const icons: Record<string, typeof BarChart3> = {
   all: LayoutGrid,
@@ -91,9 +89,7 @@ type DiscoveryView = {
 };
 
 // One return trip in the current tab. A direct visit starts with clean filters.
-let returnView:
-  | (DiscoveryView & { pool: string; quote: string; ranking?: TokenTopPools })
-  | undefined;
+let returnView: (DiscoveryView & { pool: string; quote: string }) | undefined;
 
 function PoolList({
   row,
@@ -105,24 +101,12 @@ function PoolList({
   view: DiscoveryView;
 }) {
   const [quote, setQuote] = useState(returnView?.quote ?? "");
-  const [ranked, setRanked] = useState(Boolean(returnView?.ranking));
-  const provider = useDiscoveryRanking(
-    row.pools[0].address,
-    row.token.mint,
-    returnView?.ranking
-  );
   const quotes = [...new Set(row.pools.map((p) => p.quote))];
   const currentQuote = quotes.includes(quote) ? quote : "";
   const pools = row.pools.filter(
     (p) => !currentQuote || p.quote === currentQuote
   );
-  const matches = rankedChoices(pools, provider.ranking);
-  const showRanks = ranked && matches.length > 0;
-  const savedRanking = showRanks ? (provider.ranking ?? undefined) : undefined;
-  const choices: DiscoveryChoice[] = showRanks
-    ? matches
-    : pools.map((pool) => ({ pool }));
-  const { excluded } = reserveCoverage(choices.map(({ pool }) => pool));
+  const { excluded } = reserveCoverage(pools);
   return (
     <div className="pool-list">
       <div className="pool-label">
@@ -143,24 +127,17 @@ function PoolList({
           </select>
         )}
       </div>
-      <DiscoveryRanking
-        {...provider}
-        choose={setRanked}
-        count={pools.length}
-        matches={matches.length}
-        ranked={showRanks}
-      />
       {excluded > 0 && (
         <p className="reserve-note">
-          {choices.length === 1
+          {pools.length === 1
             ? "This pool is excluded"
-            : `${excluded} of ${choices.length} pools excluded`}{" "}
+            : `${excluded} of ${pools.length} pools excluded`}{" "}
           from liquidity totals. We show only the quote side when it accounts
           for less than 1% of reported liquidity.
         </p>
       )}
-      <div className="choices" key={`${currentQuote}:${showRanks}`}>
-        {choices.map(({ pool: p, stats }) => (
+      <div className="choices" key={currentQuote}>
+        {pools.map((p) => (
           <div className="choice" key={p.address}>
             <div className="choice-name">
               <Venue name={p.dex} />
@@ -174,7 +151,6 @@ function PoolList({
                         ...view,
                         pool: p.address,
                         quote: currentQuote,
-                        ranking: savedRanking,
                       };
                     }}
                     prefetch={false}
@@ -186,22 +162,14 @@ function PoolList({
                 <small>
                   {dex(p.dex)} · {feeRate(p.feeBps)}
                 </small>
-                {stats !== undefined && (
-                  <small className="provider-rank">
-                    {provider.ranking?.source} #{stats.providerRank}
-                  </small>
-                )}
               </div>
             </div>
             <PoolAddress pool={p} />
-            <div className="provider-price">
+            <div>
               {p.quoteOnlyUsd === undefined ? (
                 <>
                   <small>Liquidity</small>
-                  {usd(stats ? stats.tvl : p.tvl, true)}
-                  {stats !== undefined && (
-                    <small>Fabriq {usd(p.tvl, true)}</small>
-                  )}
+                  {usd(p.tvl, true)}
                 </>
               ) : (
                 <>
@@ -212,15 +180,12 @@ function PoolList({
                 </>
               )}
             </div>
-            <div className="provider-price">
+            <div>
               <small>24h volume</small>
-              {usd(stats ? stats.volume : p.volume, true)}
-              {stats !== undefined && (
-                <small>Fabriq {usd(p.volume, true)}</small>
-              )}
+              {usd(p.volume, true)}
             </div>
             <div>
-              <small>{stats ? "Fabriq LP fees" : "LP fees"}</small>
+              <small>LP fees</small>
               {usd(p.fees, true)}
             </div>
           </div>

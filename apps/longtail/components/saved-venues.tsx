@@ -233,8 +233,8 @@ export function SavedVenues({
             </p>
           ) : (
             <p>
-              Same day and requested CoinGecko range. Each pool uses its own
-              ticks or bins and closing prices.
+              Same day and requested price range. Each pool uses its own ticks
+              or bins and closing prices.
             </p>
           )}
         </div>

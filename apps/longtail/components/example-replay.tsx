@@ -5,7 +5,6 @@ import {
   ArrowLeft,
   ArrowUpRight,
   CheckCircle2,
-  Download,
   RotateCcw,
   Snowflake,
 } from "lucide-react";
@@ -33,7 +32,6 @@ import {
   launchScenario,
   restoredScenario,
   type Scenario,
-  type ScenarioControl,
   scenarioSearch,
 } from "../app/example/scenario";
 import { useExample } from "../app/example/use-example";
@@ -72,7 +70,6 @@ import { ReplayDownload } from "./replay-download";
 import { type PeerCaptures, SavedVenues } from "./saved-venues";
 import { StressSizing } from "./stress-sizing";
 import { SwapCheck } from "./swap-check";
-import { VolumeReplay } from "./volume-replay";
 import "./example-replay.css";
 
 function outcome(amount: number) {
@@ -114,12 +111,10 @@ function StudyLink({ study }: { study: DailyEntries }) {
 
 function Readout({
   study,
-  control,
   benchmark,
   settings,
   edit,
   example,
-  revision,
   profile,
   result,
   snapshot,
@@ -127,20 +122,14 @@ function Readout({
 }: {
   study?: DailyEntries;
   benchmark: SimulationResult;
-  control: ScenarioControl;
   settings: Settings;
   edit: (patch: Partial<Settings>) => void;
   result: SimulationResult;
   snapshot: Day["snapshot"];
   widest: SimulationResult;
-  revision: number;
   profile: Profile;
   example: Example;
 }) {
-  const { opportunity, observations, exitClose } = savedVolume(
-    example,
-    profile
-  );
   const delta = result.finalValue - result.holdValue;
   const held = result.holdValue - result.capital;
   const tied = nearHold(delta, result.capital);
@@ -189,22 +178,6 @@ function Readout({
         </div>
       </div>
       <PnlChart result={result} snapshot={snapshot} />
-      <VolumeReplay
-        exit={{
-          source: "CoinGecko",
-          status: "Traded",
-          close: exitClose,
-        }}
-        key={revision}
-        observations={observations}
-        opportunity={opportunity}
-        result={result}
-        selection={{
-          percent: control.value.retention,
-          set: (retention) => control.change({ retention }),
-        }}
-        snapshot={snapshot}
-      />
       {study !== undefined && <StudyLink study={study} />}
       <ReplayCoverage result={result} snapshot={snapshot} />
       {example === "xsol" && (
@@ -224,12 +197,7 @@ function Readout({
         widest={widest}
       />
       {example === "pump" && (
-        <GrowthCheck
-          opportunity={opportunity}
-          profile={profile}
-          result={benchmark}
-          snapshot={snapshot}
-        />
+        <GrowthCheck profile={profile} result={benchmark} />
       )}
       <p className="example-story">
         {periods.length > 0 && (
@@ -416,7 +384,7 @@ function SnapshotNote({
   paired?: PairedInputs;
 }) {
   const { original: r, example } = day;
-  const { book, file } = examples[example];
+  const { book } = examples[example];
   return (
     <footer className="example-sources">
       <div>
@@ -425,15 +393,8 @@ function SnapshotNote({
           browser
         </b>
         <p>
-          <a
-            href="https://www.coingecko.com/en/api"
-            rel="noreferrer"
-            target="_blank"
-          >
-            Powered by CoinGecko API
-          </a>{" "}
-          · {book.count} traded {book.interval} candles before entry informed
-          the ranges. Fabriq supplied minute prices and fees. Helius supplied{" "}
+          {book.count} traded {book.interval} candles before entry informed the
+          ranges. Fabriq supplied minute prices and fees. Helius supplied{" "}
           {r.helius.samples} historical pool snapshots.
         </p>
         <p>
@@ -458,7 +419,7 @@ function SnapshotNote({
         ) : (
           <p>
             The xSOL pool had about $10,491 in liquidity at entry. The replay
-            allocates hourly indexed fees across minutes. The CoinGecko check
+            allocates hourly indexed fees across minutes. The historical study
             assumes Raydium’s 84% LP share unless you change it. This capture
             does not verify the historical protocol split.
           </p>
@@ -466,9 +427,10 @@ function SnapshotNote({
       </div>
       <div className="example-files">
         <ReplayDownload {...exportDay(day, result, settings)} paired={paired} />
-        <a className="outline" download href={file}>
-          <Download aria-hidden size={14} /> Original JSON
-        </a>
+        <ReplayDownload
+          {...exportDay(day, r, initialSetup(example))}
+          original
+        />
       </div>
     </footer>
   );
@@ -539,7 +501,7 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
   const retention = control.value.retention;
   const horizon = control.value.horizon ?? 1;
   const { volumeMode, keepRange, cap } = control.value;
-  const { opportunity, exitClose } = savedVolume(example, profile);
+  const { opportunity } = savedVolume(example, profile);
   const paired = pairedInputs({
     plan: scenarioPlan(example, profile, {
       days: horizon,
@@ -557,7 +519,6 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
     budget: control.value.budget,
     paired: control.value.paired,
     opportunity,
-    exit: { status: "Traded", source: "CoinGecko", close: exitClose },
     retention,
   });
   const cases = useMemo(
@@ -619,12 +580,10 @@ function Explorer({ day, peers }: { day: Day; peers: PeerCaptures }) {
       <div className="example-workspace">
         <Readout
           benchmark={baseline[profile]}
-          control={control}
           edit={edit}
           example={example}
           profile={profile}
           result={result}
-          revision={revision}
           settings={active}
           snapshot={day.snapshot}
           study={study}
@@ -815,14 +774,6 @@ export function ExampleReplay() {
               <Venue name={examples.xsol.dex} /> Raydium · xSOL
             </button>
           </fieldset>
-          <a
-            className="example-powered"
-            href="https://www.coingecko.com/en/api"
-            rel="noreferrer"
-            target="_blank"
-          >
-            Powered by CoinGecko API <ArrowUpRight aria-hidden size={13} />
-          </a>
         </div>
         {day ? (
           <Explorer day={day} key={active} peers={{ raydium, meteora }} />

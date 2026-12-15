@@ -157,7 +157,7 @@
 }
 .growth-check dl {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
   margin: 8px 0;
   background: var(--raised);
@@ -663,13 +663,7 @@
       .example-files
     )
     :is(button, select),
-  .example-page
-    :is(
-      .example-live,
-      .example-powered,
-      .example-coverage,
-      .example-files .outline
-    ) {
+  .example-page :is(.example-live, .example-coverage, .example-files .outline) {
     min-height: 40px;
   }
   .example-page :is(summary, .example-timing, .entry-windows-heading a) {

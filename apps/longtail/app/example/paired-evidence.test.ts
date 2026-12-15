@@ -18,7 +18,9 @@ import {
 } from "./day";
 import { savedVolume, scenarioPlan } from "./fee-coverage";
 
-async function exported(
+const providerName = /coingecko|geckoterminal/i;
+
+async function replayInputs(
   example: Example,
   retention?: number,
   aggressive = false,
@@ -61,16 +63,30 @@ async function exported(
   ok(paired);
   Object.assign(paired, { localDraft: "do-not-export" });
   Object.assign(paired.moves[0], { notes: "do-not-export" });
-  const file = await createReplayEvidence({
-    ...exportDay(day, position, settings),
-    paired,
-  });
+  return { ...exportDay(day, position, settings), paired };
+}
+
+async function exported(...args: Parameters<typeof replayInputs>) {
+  const file = await createReplayEvidence(await replayInputs(...args));
   const encoded = JSON.stringify(file);
   ok(!encoded.includes("do-not-export"));
   return JSON.parse(encoded) as typeof file;
 }
 
-test("the 37 bps download preserves the CoinGecko reversal and daily approximation", async () => {
+test("app downloads retain verifiable rolling scenarios without provider comparisons", async () => {
+  for (const market of ["pump", "xsol"] as const) {
+    const file = await createReplayEvidence(
+      await replayInputs(market, 87, false, "capped"),
+      "app"
+    );
+    ok(!providerName.test(JSON.stringify(file)));
+    const { pairedRisk } = await readReplayEvidence(file);
+    ok(pairedRisk?.rolling);
+    equal(pairedRisk.coinGecko, undefined);
+  }
+});
+
+test("the 37 bps archive preserves the CoinGecko reversal and daily approximation", async () => {
   const { original, pairedRisk } = await readReplayEvidence(
     await exported("pump", 87, true)
   );

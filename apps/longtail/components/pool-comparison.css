@@ -70,22 +70,11 @@
   line-height: 1.5;
   max-width: 116ch;
 }
-.peer-source {
-  line-height: 1.5;
-  max-width: 105ch;
-}
-.peer-source a,
-.peer-source button,
-.peer-status button,
-.peer-empty button {
-  color: #ff995d;
-  font-weight: 540;
-}
-.peer-source svg {
-  vertical-align: -2px;
-}
 .peer-status button {
   position: relative;
+  margin-left: 8px;
+  color: #ff995d;
+  font-weight: 540;
 }
 .peer-capacity {
   display: block;
@@ -103,15 +92,6 @@
 }
 .peer-capacity input {
   accent-color: var(--orange);
-}
-.peer-source button,
-.peer-status button {
-  margin-left: 8px;
-}
-.peer-source a:hover,
-.peer-source button:hover,
-.peer-empty button:hover {
-  text-decoration: underline;
 }
 .pool-comparison table {
   border-spacing: 0;
@@ -312,10 +292,6 @@
     flex: 1 1 300px;
     max-width: 350px;
   }
-  .peer-scope[data-count="4"] {
-    flex-basis: 400px;
-    max-width: 460px;
-  }
   .peer-scope button {
     flex: 1 0 auto;
     min-height: 36px;
@@ -414,8 +390,7 @@
   }
 }
 @container (width < 520px) {
-  .peer-scope,
-  .peer-scope[data-count="4"] {
+  .peer-scope {
     flex-basis: 100%;
     max-width: none;
   }
@@ -429,12 +404,6 @@
   .pool-comparison td.peer-hold {
     grid-column: 9 / -1;
     grid-row: 3;
-  }
-}
-@container (width < 435px) {
-  .peer-scope[data-count="4"] {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @container (width < 340px) {

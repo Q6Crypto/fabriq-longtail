@@ -64,8 +64,7 @@ export function LossHistory({
     <div className="loss-history">
       <div className="loss-title">
         <b>
-          CoinGecko · {total}{" "}
-          {days === 1 ? "daily moves" : `${days}-day windows`}
+          {total} {days === 1 ? "daily moves" : `${days}-day windows`}
         </b>
         <span>{exceeded} over budget</span>
       </div>

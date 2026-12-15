@@ -324,7 +324,7 @@ export function pairedReport(
   r: SimulationResult,
   snapshot: ReplaySnapshot,
   inputs: PairedInputs | undefined,
-  fixedUsd?: number
+  { fixedUsd, audience }: { fixedUsd?: number; audience: "archive" | "app" }
 ) {
   if (!inputs) {
     return;
@@ -349,7 +349,7 @@ export function pairedReport(
         })
       : undefined;
   return {
-    source: "CoinGecko",
+    source: audience === "app" ? "Pool OHLCV" : "CoinGecko",
     quotePool: SOL_MARKET.address,
     input,
     days: risk.days,
@@ -368,7 +368,7 @@ export function pairedReport(
       holdLoss,
       breakEvenFees,
     })),
-    coinGecko,
+    coinGecko: audience === "archive" ? coinGecko : undefined,
     calibration:
       volume?.volumeUsd !== undefined && r.minutes === 1440
         ? dailyCalibration(r, snapshot, {

@@ -8,7 +8,7 @@
 
 For a backtest we use completed candles **before entry** over a window matching the holding period, with a three-hour minimum. Resolution adapts to fit the window on one page. Paper presets use the previous day. We require at least 12 traded bars and a recent close. For each bar we measure the larger log distance of its high or low from the last pre-entry close. Conservative, Balanced and Aggressive use the 90th, 70th and 40th percentiles, rounded outward by the pool grid. Those levels describe past coverage. A custom range or a choice made after inspecting outcomes can introduce hindsight.
 
-Expand a token in Discovery or select the CoinGecko tab after a replay to see [top pools for a token](https://docs.coingecko.com/reference/top-pools-contract-address) through `GET /v1/top-pools?pool=…`. We match the Solana pool address and both mints, preserve the provider's ranking and replay up to ten matches. The replay checks the largest USD close difference across aligned intervals. Where coverage and fee schedules allow, it compares candle volume times the current fee tier with indexed LP fee flow. The former is a gross fee scenario and may include protocol revenue. In keyless worker configurations, the app identifies the GeckoTerminal fallback.
+The worker still provides token pool rankings at `GET /v1/top-pools?pool=…`. Discovery and backtest comparisons use the Fabriq index. The archived captures retain their original source metadata and price checks. App downloads describe the input as pool OHLCV and omit the separate provider comparison.
 
 ## What a loss budget measures
 

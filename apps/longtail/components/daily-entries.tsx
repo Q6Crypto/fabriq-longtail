@@ -1,13 +1,7 @@
 import { Download } from "lucide-react";
 import type { Settings } from "../app/example/day";
 import type { DailyEntries as SavedEntries } from "../app/example/refit";
-import {
-  holdingTone,
-  nearHold,
-  rangePercent,
-  tone,
-  usdAmount,
-} from "../lib/data";
+import { holdingTone, nearHold, tone, usdAmount } from "../lib/data";
 import {
   type EntryChoices,
   entryCsv,
@@ -15,7 +9,6 @@ import {
   sampleCsv,
 } from "../lib/entry-study";
 import { hourlyAuditCsv } from "../lib/hourly-audit";
-import { outsideFeeBand } from "../lib/lp-retention";
 import { money } from "../lib/pnl-plot";
 import type { PoolStudy } from "../lib/pool-study";
 import { profiles } from "../lib/range-recommendations";
@@ -158,28 +151,16 @@ function FeeBasis({
   study: DailyEntries;
   control: EntryControl;
 }) {
-  const { defaultPercent, indexedPercent, schedule, settings } = study;
+  const { defaultPercent, schedule, settings } = study;
   const reset = defaultPercent ?? 0;
   const basis = schedule ? `${schedule.venue} assumption` : "Orca samples";
   return (
     <div className="refit-basis">
-      <p>
-        {defaultPercent !== undefined && (
-          <>
-            {basis} · {defaultPercent}% to LPs.{" "}
-          </>
-        )}
-        {indexedPercent !== undefined && (
-          <>
-            Fabriq’s indexed LP fees equal {indexedPercent.toFixed(2)}% of
-            CoinGecko volume × fee tier{" "}
-            {study.source === "live"
-              ? "over these 30 days"
-              : "on the separate 24h replay"}
-            . Differences in coverage or rates can affect this check.
-          </>
-        )}
-      </p>
+      {defaultPercent !== undefined && (
+        <p>
+          {basis} · {defaultPercent}% to LPs.
+        </p>
+      )}
       {settings.lpPercent !== reset && (
         <button
           onClick={() => control.change({ retention: undefined })}
@@ -194,9 +175,6 @@ function FeeBasis({
 
 function EntrySummary({ study }: { study: DailyEntries }) {
   const { selected: s, losses, settings } = study;
-  const discrepancy =
-    study.source === "live" &&
-    outsideFeeBand(study.indexedPercent, study.defaultPercent);
   const assumed =
     study.schedule !== undefined || settings.lpPercent !== study.defaultPercent;
   const total = s.rows.length;
@@ -233,15 +211,9 @@ function EntrySummary({ study }: { study: DailyEntries }) {
         </p>
         <FeeSensitivity study={study} />
       </div>
-      {(s.overCapacity > 0 || s.impossible > 0 || assumed || discrepancy) && (
+      {(s.overCapacity > 0 || s.impossible > 0 || assumed) && (
         <p className="refit-caution">
           <SplitNote study={study} />
-          {discrepancy === true && (
-            <>
-              Indexed pool fees differ from the default estimate by more than
-              5%. Check volume and fee assumptions under Competition.{" "}
-            </>
-          )}
           {study.schedule !== undefined && "Historical swap impact unknown. "}
           {s.overCapacity > 0 && (
             <>
@@ -279,43 +251,6 @@ function DepthLimit({ study }: { study: DailyEntries }) {
   );
 }
 
-function HourlyCheck({ study }: { study: SavedEntries }) {
-  const { calibration: c } = study;
-  return (
-    <details className="refit-calibration">
-      <summary>
-        Check the replay day · Hourly fees <b>{usdAmount(c.hourlyFees)}</b> at
-        fixed depth · Indexed <b>{usdAmount(c.minute)}</b>
-      </summary>
-      <p>
-        The same {study.profile} range on the saved 24h replay was active{" "}
-        {rangePercent(c.active)} using hourly candles and{" "}
-        {rangePercent(c.minuteActive)} using minute data. At the opening depth
-        it held {percent(c.replayShare)} of active liquidity.
-        {c.sampleShare !== undefined && (
-          <>
-            {" "}
-            The one-day Timing model instead weights the share by time across
-            samples, giving {percent(c.sampleShare)}.
-          </>
-        )}
-      </p>
-      <p>
-        CoinGecko hourly volume uses the opening depth here.
-        {c.fiveMinute !== undefined && (
-          <>
-            {" "}
-            With five-minute candles and changing depth, estimated fees are{" "}
-            {usdAmount(c.fiveMinute)}.
-          </>
-        )}{" "}
-        Both use {study.settings.lpPercent}% LP retention. The minute replay
-        uses Fabriq’s indexed fees. This checks a single day. The 30 earlier
-        days each use a fresh range.
-      </p>
-    </details>
-  );
-}
 function HourlyDownload({ study }: { study: PoolStudy }) {
   function save() {
     const csv = new Blob([hourlyAuditCsv(study)], {
@@ -351,9 +286,9 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           tie. The median averages the two middle differences after sorting.
         </p>
         <p>
-          {study.quoteSource === "CoinGecko"
-            ? "Use CoinGecko closes for the pool and SOL/USDC."
-            : "Use the CoinGecko pool close with the Fabriq quote-token USD mark at each hour boundary."}{" "}
+          {study.quoteSource === "Fabriq"
+            ? "Use the pool close with the Fabriq quote-token USD mark at each hour boundary."
+            : "Use hourly closes for the pool and SOL/USDC."}{" "}
           Spread each hour’s volume uniformly over its log price range, with the
           quote fixed at the start of the hour. Empty hours earn nothing. The
           chart estimates active time from this overlap. Trades within an hour
@@ -384,14 +319,7 @@ function EntryMethod({ study }: { study: DailyEntries }) {
         <p>
           Each day uses its own volume. Depth is sampled at the active tick and
           can change across the range. The ±5% fee test changes modeled income
-          only and gives no probability of future returns.{" "}
-          <a
-            href="https://www.coingecko.com/en/api"
-            rel="noreferrer"
-            target="_blank"
-          >
-            Powered by CoinGecko API ↗
-          </a>
+          only and gives no probability of future returns.
         </p>
       </details>
       {study.source === "live" && <HourlyDownload study={study} />}
@@ -557,7 +485,7 @@ export function DailyTest({
           </h2>
           <p>
             Use the previous 24 hours to set each range. Test the next 24 with
-            CoinGecko hourly prices and volume.
+            hourly prices and volume.
           </p>
         </div>
         <fieldset aria-label="Daily range profile" className="example-choices">
@@ -637,7 +565,6 @@ export function DailyTest({
         detail={(row) => <FeeThreshold baseline={baseline} row={row} />}
         report={report}
       />
-      {study.source === "saved" && <HourlyCheck study={study} />}
       <EntryMethod study={study} />
     </section>
   );

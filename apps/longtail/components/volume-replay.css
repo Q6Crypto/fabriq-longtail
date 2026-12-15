@@ -10,11 +10,11 @@
   font-variant-numeric: tabular-nums;
 }
 .volume-replay > .volume-preview {
-  display: grid;
-  grid-template-columns: minmax(185px, 2fr) repeat(3, minmax(max-content, 1fr)) auto;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 16px;
-  width: 100%;
+  justify-content: space-between;
+  gap: 6px;
   list-style: none;
   padding: 11px 14px;
   font-size: 11px;
@@ -52,42 +52,6 @@
   padding: 12px 14px;
   border-top: 1px solid #303440;
 }
-@container (width < 690px) {
-  .volume-replay > .volume-preview {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 10px 6px;
-  }
-  .volume-origin {
-    grid-column: 1 / -1;
-  }
-  .volume-toggle {
-    grid-row: 1;
-    grid-column: 3;
-    justify-self: end;
-    align-self: start;
-  }
-  .volume-origin {
-    grid-row: 1;
-  }
-}
-@container (width < 390px) {
-  .volume-replay > .volume-preview {
-    padding: 10px;
-  }
-  .volume-toggle {
-    white-space: nowrap;
-    font-size: 11px;
-    gap: 2px;
-  }
-  .volume-preview b {
-    font-size: clamp(11px, 4.1cqi, 14px);
-  }
-  .volume-origin b {
-    font-size: 12px;
-    margin-bottom: 5px;
-  }
-}
-.volume-head,
 .volume-scenario,
 .volume-scenario label {
   display: flex;
@@ -95,10 +59,6 @@
   align-items: center;
   gap: 4px 14px;
   flex-wrap: wrap;
-}
-.volume-head h3 {
-  font-size: 15px;
-  color: #f4f4f9;
 }
 .volume-replay p {
   margin-top: 6px;
@@ -132,42 +92,8 @@
 .volume-body summary:hover {
   color: #ff9362;
 }
-.volume-effects {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 8px 15px;
-  margin: 10px 0;
-}
-.volume-match a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 40px;
-  color: #b6caf7;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .volume-match b {
   color: #eeeef5;
-}
-.volume-match button {
-  color: #ff945f;
-  font-size: inherit;
-  font-weight: 600;
-  margin-inline: 4px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.volume-effects > div {
-  padding-left: 12px;
-  border-left: 2px solid #494951;
-}
-.volume-effects > div:last-child {
-  border-color: #a9bded;
-}
-.volume-effects b {
-  display: block;
-  font-size: 14px;
-  font-weight: 600;
 }
 .volume-replay .sim-warning {
   margin: 8px 0;
