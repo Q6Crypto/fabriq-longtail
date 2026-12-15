@@ -51,6 +51,7 @@ export function replayFeeStress(
 
 export function windowInsight(rows: RollingReport["rows"]) {
   return {
+    meanEdge: rows.reduce((sum, row) => sum + row.edge, 0) / rows.length,
     profitable: rows.filter(({ pnl }) => pnl > 0).length,
     coveredLosses: rows.filter(({ edge, pnl }) => edge >= 0 && pnl < 0).length,
     halfMedian: feeSensitivity(rows, 0.5).median,

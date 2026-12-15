@@ -183,8 +183,9 @@ function Readout({
       {study !== undefined && (
         <a className="refit-link" href="#daily">
           <span>
-            <b>Test a new range each day</b> · {study.selected.wins} of 30 beat
-            holding at {study.selected.multiplier}× assumed depth
+            <b>30 daily entries</b> · {study.selected.wins} beat holding ·{" "}
+            {money(study.selected.totalEdge)} total vs. holding at{" "}
+            {study.selected.multiplier}× assumed depth
             {study.example === "xsol" && study.settings.lpPercent === 100
               ? " · Gross fees"
               : ""}

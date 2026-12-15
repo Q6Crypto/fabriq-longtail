@@ -17,9 +17,8 @@ export function WindowSummary({
   report: RollingReport;
   current: FeeCases[number];
 }) {
-  const { cluster, halfMedian, coveredLosses, profitable } = windowInsight(
-    r.rows
-  );
+  const { cluster, halfMedian, coveredLosses, profitable, meanEdge } =
+    windowInsight(r.rows);
   const { capital, calibration, fees } = current;
   const gap = calibration && replayFeeStress(r, calibration.fees, fees);
   const reversal =
@@ -57,10 +56,11 @@ export function WindowSummary({
         )}
       </p>
       <p>
+        Avg. vs. holding <b>{money(meanEdge)}</b> ·{" "}
         {reversal ? (
           <span className="rolling-reversal">
-            If the 5-minute fee gap repeats · <b>{money(gap.median)}</b> vs.
-            holding
+            If the 5-minute fee gap repeats · Median <b>{money(gap.median)}</b>{" "}
+            vs. holding
           </span>
         ) : (
           <>

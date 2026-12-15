@@ -21,6 +21,7 @@ test("ties can lose money and net gains can trail holding", () => {
   const before = structuredClone(rows);
   const insight = windowInsight(rows);
   equal(insight.profitable, 1);
+  equal(insight.meanEdge, 1.75);
   equal(insight.coveredLosses, 1);
   equal(insight.worstNet, -3);
   equal(insight.halfMedian, -3);

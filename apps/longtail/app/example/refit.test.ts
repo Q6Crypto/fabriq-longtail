@@ -126,6 +126,12 @@ async function studyFor(name: Example) {
 test("independent PUMP hourly benchmark flips at double liquidity", async () => {
   const s = await studyFor("pump");
   equal(s.losses, 10);
+  equal(s.selected.totalEdge.toFixed(2), "-51.37");
+  equal(s.selected.totalPnl.toFixed(2), "-380.42");
+  equal(s.selected.totalHold.toFixed(2), "-329.05");
+  equal(s.selected.meanEdge.toFixed(2), "-1.71");
+  equal(s.cases[0].totalEdge.toFixed(2), "142.98");
+  equal(s.cases[2].totalEdge.toFixed(2), "-148.97");
   equal(s.selected.profitable, 13);
   deepStrictEqual(
     s.cases
@@ -145,12 +151,17 @@ test("independent PUMP hourly benchmark flips at double liquidity", async () => 
 test("thin-pool evidence preserves fee shortfalls and distinguishes absolute losses", async () => {
   const s = await studyFor("xsol");
   equal(s.selected.overCapacity, 28);
+  equal(s.selected.totalEdge.toFixed(2), "-287.38");
+  equal(s.selected.meanEdge.toFixed(2), "-9.58");
+  equal((s.selected.maxShare * 100).toFixed(2), "47.75");
   equal(s.selected.impossible, 6);
   equal(s.selected.wins, 15);
   equal(s.selected.medianPnl.toFixed(2), "-4.48");
   equal(s.cases[2].wins, 9);
   const [header, ...lines] = entryCsv(s).split("\r\n");
   equal(lines.length, 30);
+  let pnl = 0;
+  let holding = 0;
   for (const line of lines) {
     const cells = line.split(",");
     equal(cells.length, header.split(",").length);
@@ -166,7 +177,12 @@ test("thin-pool evidence preserves fee shortfalls and distinguishes absolute los
         share) /
       1e6;
     const exit = v("lp_principal_usd") + fees - v("round_trip_usd");
+    pnl += exit - v("usd");
+    holding += v("hold_exit_usd") - v("usd");
     ok(Math.abs(exit - v("usd") - v("net_pnl_usd")) < 1e-8);
     ok(Math.abs(exit - v("hold_exit_usd") - v("vs_holding_usd")) < 1e-8);
   }
+  ok(Math.abs(s.selected.totalPnl - pnl) < 1e-8);
+  ok(Math.abs(s.selected.totalHold - holding) < 1e-8);
+  ok(Math.abs(s.selected.totalEdge - (pnl - holding)) < 1e-8);
 });

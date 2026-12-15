@@ -142,6 +142,9 @@ test("each metric has its own median and preserves the original daily order", ()
     [10, -12, 2, 0]
   );
   equal(even.medianEdge, 1);
+  equal(even.totalEdge, 0);
+  equal(even.meanEdge, 0);
+  ok(Math.abs(even.totalPnl - even.totalHold) < 1e-10);
   equal(even.medianPnl, 3);
   equal(even.medianFees, 7.5);
   equal(even.medianActive, 0.5);
@@ -151,6 +154,24 @@ test("each metric has its own median and preserves the original daily order", ()
   equal(odd.medianPnl, 8);
   equal(odd.medianFees, 5);
   deepStrictEqual(rows, original);
+});
+
+test("wins and a positive median can coexist with a negative total including near ties", () => {
+  const rows = [
+    position(1, { eligibleVolume: 68_750 }),
+    position(2, { eligibleVolume: 0 }),
+    position(3, { eligibleVolume: 68_750 }),
+    position(4, { eligibleVolume: 62_750 }),
+    position(5, { eligibleVolume: 68_750 }),
+  ];
+  const report = refitReport(rows, settings);
+  equal(report.wins, 3);
+  equal(report.ties, 1);
+  equal(report.medianEdge, 1);
+  ok(Math.abs(report.totalEdge + 6.96) < 1e-10);
+  ok(Math.abs(report.meanEdge + 1.392) < 1e-10);
+  ok(Math.abs(report.totalHold + 10) < 1e-10);
+  ok(Math.abs(report.totalPnl + 16.96) < 1e-10);
 });
 
 test("invalid numbers, duplicated dates and inconsistent activity never become reports", () => {

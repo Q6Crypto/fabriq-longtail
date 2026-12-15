@@ -168,8 +168,24 @@ export function refitReport(
   });
   const tie = (row: (typeof rows)[number]) =>
     nearHold(row.edge, settings.capital);
+  // Sum the unrounded, equally funded trades. The win threshold affects
+  // the count only. Near ties still contribute their full dollar outcome.
+  const totalEdge = rows.reduce((sum, r) => sum + r.edge, 0);
+  const totalPnl = rows.reduce((sum, r) => sum + r.pnl, 0);
+  const totalHold = rows.reduce(
+    (sum, r) => sum + (r.hold - 1) * settings.capital,
+    0
+  );
+  if (![totalEdge, totalPnl, totalHold].every(Number.isFinite)) {
+    throw new RangeError("Unrepresentable total for daily entries.");
+  }
   return {
     rows,
+    totalEdge,
+    totalPnl,
+    totalHold,
+    meanEdge: totalEdge / rows.length,
+    maxShare: rows.reduce((max, r) => Math.max(r.share, max), 0),
     profitable: rows.filter(({ pnl }) => pnl > 0).length,
     wins: rows.filter((r) => r.edge > 0 && !tie(r)).length,
     ties: rows.filter(tie).length,

@@ -2,7 +2,7 @@
 
 Would LP fees have paid for the risk? Test a Solana pool, compare the same deposit across venues and track a paper position without a wallet.
 
-**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** [Repeat the decision on 30 earlier days](https://longtail.fabriq.trade/example#daily) with fresh ranges and hourly CoinGecko prices and volume. At the replay’s opening liquidity, 18 entries beat holding and 13 made money. [Double the competing liquidity](https://longtail.fabriq.trade/example?depth=2#daily) and only 11 beat holding. Historical competition is unknown.
+**A $1,000 PUMP/SOL position lost $12.50 but beat holding by $5.55.** [Repeat the decision on 30 earlier days](https://longtail.fabriq.trade/example#daily) with fresh ranges and hourly CoinGecko prices and volume. Using the replay’s opening liquidity, 18 of 30 entries beat holding. **The full set finished $51.37 behind holding.** The median advantage was +$1.29 per entry, but larger losses pulled the average down to −$1.71. [Double the competing liquidity](https://longtail.fabriq.trade/example?depth=2#daily) and 11 entries beat holding. Historical competition is unknown.
 
 [Try the interactive example](https://longtail.fabriq.trade/example) · [Open Discovery](https://longtail.fabriq.trade) · [Load this setup with fresh data](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2KRuG6AHNeMawjNfwqTJDgx5BKW?minutes=1440&capital=1000&end=1797278400000&costUsd=1.65&low=0.00236513954&high=0.00249736032&fixed=0.05&bps=16)
 
@@ -77,6 +77,8 @@ Open a [real Orca example](https://longtail.fabriq.trade/pool/BofA2ViUSudPBTUms2
 ## What happens in a thin pool?
 
 [Raydium xSOL/SOL](https://longtail.fabriq.trade/example?pool=xsol) stayed active all day and trailed holding by $9.77 **assuming 25 bps of swap costs and $0.05 fixed**. At $1,000, price impact is unknown beyond the next possible change in liquidity. [Try $50](https://longtail.fabriq.trade/example?pool=xsol&capital=50) to see a bounded estimate of 50.59 bps, including $0.09 of price impact. Neither is an execution quote.
+
+**[Do the wins outweigh the losses?](https://longtail.fabriq.trade/example?pool=xsol#daily)** The $1,000 xSOL entries had a median advantage of $0.34 at 1× depth, yet lost $287.38 in total against holding. The model credits all gross fees to LPs and the position’s share peaks at 47.75%. [Set the LP share of fees to 90%](https://longtail.fabriq.trade/example?pool=xsol&share=90#daily) and the median falls to −$0.45.
 
 **[How much does competition matter?](https://longtail.fabriq.trade/example?pool=xsol#entry-windows)** With capped volume and the replay’s 26.6% share of active liquidity, 55 of 87 one-day scenarios match or beat holding. At a hypothetical 5% share that falls to 5. [Full volume](https://longtail.fabriq.trade/example?pool=xsol&volume=historical#entry-windows) gives 61 and 17 respectively. The chart starts on the worst window. Drag or use the arrow keys to inspect the others.
 

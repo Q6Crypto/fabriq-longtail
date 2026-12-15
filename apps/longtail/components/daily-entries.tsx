@@ -52,35 +52,62 @@ function FeeThreshold({ row, baseline }: { row: PricedDay; baseline: number }) {
   );
 }
 
+function EntryTotals({ study }: { study: DailyEntries }) {
+  const { selected: s, settings } = study;
+  const count = s.rows.length;
+  return (
+    <div className="refit-totals">
+      <div>
+        <b>{count} separate entries · No compounding</b>
+        <span>
+          {usdAmount(settings.capital)} each · {usdAmount(settings.costUsd)} in
+          costs per entry
+        </span>
+      </div>
+      <dl>
+        <div>
+          <dt>LP net P&amp;L</dt>
+          <dd className={tone(s.totalPnl)}>{money(s.totalPnl)}</dd>
+        </div>
+        <div>
+          <dt>Holding P&amp;L</dt>
+          <dd>{money(s.totalHold)}</dd>
+        </div>
+        <div>
+          <dt>Total vs. holding</dt>
+          <dd className={holdingTone(s.totalEdge, settings.capital * count)}>
+            {money(s.totalEdge)}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
 function EntrySummary({ study }: { study: DailyEntries }) {
   const { selected: s, losses, settings, example } = study;
   const total = s.rows.length;
   return (
     <>
       <div aria-live="polite" className="refit-finding">
+        <EntryTotals study={study} />
         <p>
           <b>
             {s.wins} of {total} entries beat holding
           </b>{" "}
           by more than 0.01% of the deposit.{" "}
-          {s.ties > 0 && (
-            <>
-              {s.ties} near {s.ties === 1 ? "tie" : "ties"}.{" "}
-            </>
-          )}
           {losses > 0 && (
             <>
               {losses} of those {s.wins} still lost money.{" "}
             </>
           )}
-        </p>
-        <p>
+          {s.ties > 0 && (
+            <>
+              {s.ties} near {s.ties === 1 ? "tie" : "ties"}.{" "}
+            </>
+          )}
           <b>
             {s.profitable} of {total} made money.
-          </b>{" "}
-          Median net P&amp;L{" "}
-          <strong className={tone(s.medianPnl)}>{money(s.medianPnl)}</strong>{" "}
-          after {usdAmount(settings.costUsd)} in costs per entry.
+          </b>
         </p>
       </div>
       {(s.overCapacity > 0 || s.impossible > 0 || example === "xsol") && (
@@ -95,8 +122,10 @@ function EntrySummary({ study }: { study: DailyEntries }) {
           )}
           {s.overCapacity > 0 && (
             <>
-              Your share reaches 10% or more on {s.overCapacity} days. Volume
-              could change at this size.{" "}
+              Your share reaches 10% or more on {s.overCapacity}{" "}
+              {s.overCapacity === 1 ? "day" : "days"} and peaks at{" "}
+              {(100 * s.maxShare).toFixed(2)}%. Volume could change at this
+              size.{" "}
             </>
           )}
           {s.impossible > 0 && (
@@ -121,7 +150,9 @@ function EntryMethod({ study }: { study: DailyEntries }) {
           At midnight UTC, fit a new {profile} range to the previous 24 hours of
           traded USD highs and lows. Snap it outward to the pool’s tick grid.
           Start each day with {usdAmount(settings.capital)} and close 24 hours
-          later. Each entry stands alone.
+          later. Totals include near ties and use unrounded amounts. The average
+          divides the total difference by 30. The median averages the two middle
+          differences after sorting.
         </p>
         <p>
           Use the pool and SOL/USDC closes to value both tokens. Spread each
@@ -186,8 +217,8 @@ export function DailyTest({
         <div>
           <h2>Would the result have repeated?</h2>
           <p>
-            30 daily entries of {usdAmount(settings.capital)} · New range at
-            midnight UTC · CoinGecko hourly prices and volume
+            Use the previous 24 hours to set each range. Test the next 24 with
+            CoinGecko hourly prices and volume.
           </p>
         </div>
         <fieldset aria-label="Daily range profile" className="example-choices">
@@ -236,14 +267,14 @@ export function DailyTest({
             <span>
               {c.multiplier}× {c.multiplier === 1 ? "reference" : "depth"}
             </span>
-            <b className={holdingTone(c.medianEdge, settings.capital)}>
-              {money(c.medianEdge)}
+            <b className={holdingTone(c.meanEdge, settings.capital)}>
+              {money(c.meanEdge)}
             </b>
             <span>
-              {nearHold(c.medianEdge, settings.capital)
-                ? "Median · Near tie"
-                : "Median vs. holding"}
+              Avg. vs. holding
+              {nearHold(c.meanEdge, settings.capital) && " · Near tie"}
             </span>
+            <span>Median {money(c.medianEdge)}</span>
             <span>
               {c.wins} of {rows.length} ahead
             </span>

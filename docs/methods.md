@@ -38,6 +38,8 @@ On eligible live pools quoted in SOL, expand the CoinGecko volume estimate to se
 4. Compute the position’s share as its liquidity divided by total active liquidity including the position. Multiply by eligible turnover, fee tier and LP retention. Revalue inventory and held tokens at both closing USD marks and deduct one round trip from the LP. An advantage must exceed 0.01% of capital to count as a win. A position can beat holding and lose money.
 5. To break even against holding, the position needs fees equal to the loss against holding before fees plus costs. Divide that hurdle by all eligible LP fees to get the required share. A 20% requirement permits competing liquidity of at most four times the position’s own liquidity. If even 100% falls short, the share and competition limit are blank in the CSV.
 
+The [PUMP example](https://longtail.fabriq.trade/example#daily) sums 30 independent $1,000 positions. LP lost $380.42 after costs. Holding the same tokens lost $329.05. The $51.37 difference includes every entry, even near ties. The arithmetic mean is −$1.71 per entry. The median (+$1.29) weights the two middle outcomes and misses the size of the largest losses. The Timing tab shows an average per window and avoids adding up overlapping positions.
+
 The [calculation](../apps/longtail/lib/refit-history.ts) produces [daily position factors](../apps/longtail/lib/refit-captures.ts) rounded to 13 significant digits. Run `bun run verify-ranges` to rebuild them from 744 paired hourly observations per pool. The **30 entries CSV** contains every daily input needed to recompute the displayed P&L from those factors. The ordinary replay JSON describes the separate headline position.
 
 ## Rolling windows
