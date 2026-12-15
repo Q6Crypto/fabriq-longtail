@@ -65,8 +65,6 @@
 .sim-run button,
 .result-heading,
 .result-heading small,
-.sim-evidence,
-.sim-evidence span,
 .replay-totals {
   display: flex;
   align-items: center;
@@ -486,12 +484,10 @@
   scroll-margin: 16px;
 }
 .result-heading,
-.sim-evidence,
 .replay-totals {
   flex-wrap: wrap;
 }
-.result-heading small,
-.sim-evidence span {
+.result-heading small {
   gap: 7px;
 }
 .sim-metrics {
@@ -523,7 +519,6 @@
   letter-spacing: 0;
   white-space: nowrap;
 }
-.sim-evidence,
 .replay-totals,
 .sim-method-grid {
   font-size: 12px;
@@ -537,11 +532,6 @@
 .replay-totals b {
   margin-left: 5px;
   color: #e4e4ec;
-}
-.sim-evidence {
-  gap: 6px 20px;
-  padding: 14px 0 16px;
-  border-top: 1px solid var(--line);
 }
 .sim-warning {
   color: #efbb76;

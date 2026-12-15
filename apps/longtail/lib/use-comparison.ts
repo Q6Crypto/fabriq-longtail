@@ -1,9 +1,10 @@
 import type {
   ComparisonRun,
-  RankedPool,
+  Pool,
   SimulationResult,
 } from "@fabriq/longtail-contracts";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { samePairPools } from "./comparison-sort";
 import { api } from "./data";
 import {
   type ComparisonWindow,
@@ -71,30 +72,25 @@ export function useComparison(
   comparison: ComparisonRun,
   initial: SimulationResult,
   result: SimulationResult,
-  { pairOnly, beforeEntry }: { pairOnly: boolean; beforeEntry?: RankedPool[] }
+  { base, quote }: Pick<Pool, "base" | "quote">
 ) {
   const active = useRef<ReturnType<typeof startComparison> | undefined>(
     undefined
   );
   const latest = useRef(initial);
-  const beforeEntryPools = useMemo(
-    () => beforeEntry?.filter((pool) => pool.address !== initial.pool),
-    [beforeEntry, initial.pool]
+  const pools = useMemo(
+    () => samePairPools(comparison, base, quote),
+    [comparison, base, quote]
   );
   const [table, setTable] = useState<{
     result: SimulationResult;
     peers: PeerUpdate["peers"];
   }>();
   useEffect(() => {
-    const pools = comparison.pools.filter((p) => p.address !== initial.pool);
-    const pairPools = comparison.pairPools?.filter(
-      (p) => p.address !== initial.pool
-    );
     const session = startComparison(
       {
         api,
-        pools,
-        pairPools,
+        pools: pools.filter((p) => p.address !== initial.pool),
         run: comparison.run,
         start: initial.start,
         end: initial.end,
@@ -103,7 +99,6 @@ export function useComparison(
         capital: initial.capital,
         range: initial.range,
         costUsd: initial.costUsd,
-        pairOnly: pairPools !== undefined,
       },
       (update) => {
         const position = latest.current;
@@ -124,18 +119,17 @@ export function useComparison(
       session.dispose();
       active.current = undefined;
     };
-  }, [comparison, initial]);
+  }, [comparison.run, initial, pools]);
   useEffect(() => {
     latest.current = result;
     active.current?.update({
       capital: result.capital,
       range: result.range,
       costUsd: result.costUsd,
-      pairOnly,
-      providerPools: beforeEntryPools,
     });
-  }, [pairOnly, beforeEntryPools, result]);
+  }, [result]);
   return {
+    pools,
     ...(table ?? { result, peers: pending }),
     retry: (address: string) => active.current?.retry(address),
   };

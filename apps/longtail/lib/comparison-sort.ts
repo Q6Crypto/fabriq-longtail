@@ -1,11 +1,12 @@
 import type {
+  ComparisonRun,
   PeerResult,
   RankedPool,
   SimulationResult,
 } from "@fabriq/longtail-contracts";
 import { dex } from "./data";
-import { largeFeeShare } from "./fee-capacity";
 import type { PeerOutcome } from "./peer-replay";
+import { noActiveLiquidity } from "./simulation";
 
 export const comparisonColumns = [
   { key: "pool", label: "Pool" },
@@ -78,11 +79,7 @@ function metric(
 
 export function sortPools(
   pools: readonly RankedPool[],
-  {
-    key,
-    direction,
-    groupLargeShares,
-  }: ComparisonSort & { groupLargeShares?: boolean },
+  { key, direction }: ComparisonSort,
   result: Pick<SimulationResult, "pool" | "capital"> & PeerResult,
   peers: ReadonlyMap<string, PeerOutcome>
 ): RankedPool[] {
@@ -102,16 +99,42 @@ export function sortPools(
     if (left === null || right === null) {
       return Number(left === null) - Number(right === null);
     }
-    if (groupLargeShares && canGroupShares(key)) {
-      const group = Number(!!largeFeeShare(lhs)) - Number(!!largeFeeShare(rhs));
-      if (group) {
-        return group;
-      }
-    }
     return sign * (left - right);
   });
 }
 
-export function canGroupShares(key?: ComparisonKey) {
-  return key === "vsHold" || key === "fees" || key === "pnl";
+// Older responses can contain only the all-quote ranking. Match both
+// token mints before requesting any peer history, even for a pair ranking.
+export function samePairPools(
+  comparison: ComparisonRun,
+  base: string,
+  quote: string
+) {
+  return (comparison.pairPools ?? comparison.pools).filter(
+    (pool) => pool.base === base && pool.quote === quote
+  );
+}
+
+export function comparisonRows(
+  pools: readonly RankedPool[],
+  sort: ComparisonSort,
+  result: Pick<SimulationResult, "pool" | "capital"> & PeerResult,
+  peers: ReadonlyMap<string, PeerOutcome>
+) {
+  const candidates = pools.filter(({ address }) => {
+    const outcome = address === result.pool ? result : peers.get(address);
+    // Pending, unavailable and price-only observations do not prove zero depth.
+    return (
+      !outcome ||
+      typeof outcome === "string" ||
+      !noActiveLiquidity(outcome.helius)
+    );
+  });
+  return {
+    sorted: sortPools(candidates, sort, result, peers),
+    showCurrent: !(
+      noActiveLiquidity(result.helius) ||
+      pools.some((p) => p.address === result.pool)
+    ),
+  };
 }

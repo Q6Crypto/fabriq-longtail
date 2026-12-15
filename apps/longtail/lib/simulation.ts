@@ -10,13 +10,15 @@ import {
   validRange,
 } from "@fabriq/longtail-contracts";
 
-export function snapshotSummary({
-  requested,
+export function noActiveLiquidity({
   samples,
-  depthSamples,
   zeroDepthSamples,
-  status,
 }: SimulationResult["helius"]) {
+  return samples > 0 && zeroDepthSamples === samples;
+}
+
+export function snapshotSummary(helius: SimulationResult["helius"]) {
+  const { requested, samples, depthSamples, status } = helius;
   if (samples === 0) {
     return {
       label: status === "unsupported" ? "Unsupported pool" : "No snapshots",
@@ -26,7 +28,7 @@ export function snapshotSummary({
   const count =
     samples < requested ? `${samples}/${requested}` : String(samples);
   const label = `${count} ${requested === 1 ? "snapshot" : "snapshots"}`;
-  if (samples === zeroDepthSamples) {
+  if (noActiveLiquidity(helius)) {
     return { label, depth: "No active liquidity" };
   }
   return {

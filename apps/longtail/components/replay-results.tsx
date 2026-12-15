@@ -1,7 +1,7 @@
 import type { PoolChart, SimulationResult } from "@fabriq/longtail-contracts";
 import type { ReplaySnapshot } from "@fabriq/longtail-contracts/replay";
-import { Clock3, Database } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { Clock3 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import {
   nearHold,
   pct,
@@ -13,15 +13,13 @@ import {
 import { pairedInputs } from "../lib/paired-evidence";
 import { money } from "../lib/pnl-plot";
 import type { Profile, Recommendations } from "../lib/range-recommendations";
-import { duration, type FormValues, snapshotSummary } from "../lib/simulation";
+import { duration, type FormValues } from "../lib/simulation";
 import { EntryWindows } from "./entry-windows";
 import { PnlChart } from "./pnl-chart";
 import { RangeOutcomes, ReplayRisk } from "./range-outcomes";
-import { ReplayCoverage } from "./replay-coverage";
 import { ReplayDownload } from "./replay-download";
 import { ReplaySources, useSourceChecks } from "./replay-sources";
 import { ShareSetup } from "./share-setup";
-import { useLiveStress } from "./stress-sizing";
 import { price } from "./vela-chart";
 import { VenueLink } from "./venue-link";
 
@@ -44,40 +42,6 @@ function Delta({
         {tied === true && " · Near tie"}
       </small>
       <strong className={tied ? "" : tone(value)}>{money(value)}</strong>
-    </div>
-  );
-}
-function Evidence({ result: r }: { result: SimulationResult }) {
-  const { helius: h, coverage: c } = r;
-  const { label, depth } = snapshotSummary(h);
-  const fallback = Math.max(0, Math.min(100, c.tvlFeeShare * 100));
-  return (
-    <div className="sim-evidence">
-      <span>
-        <Database size={13} />
-        Fabriq · {r.minutes.toLocaleString("en-US")}{" "}
-        {r.minutes === 1 ? "minute" : "minutes"}
-      </span>
-      <span>
-        Helius · {label}
-        {depth !== null && ` · ${depth}`}
-      </span>
-      {h.status !== "complete" && (
-        <span className="sim-warning">Historical account data {h.status}</span>
-      )}
-      {fallback > 0 && (
-        <span className="sim-warning">
-          TVL used to estimate {fallback.toFixed(1)}% of in-range fee flow
-        </span>
-      )}
-      {c.missingFeesUsd > 0 && (
-        <span className="sim-warning">
-          {usdAmount(c.missingFeesUsd)} of pool fees excluded for missing depth
-        </span>
-      )}
-      {c.hourlyFeeMinutes > 0 && (
-        <span>Hourly fee allocation · {duration(c.hourlyFeeMinutes)}</span>
-      )}
     </div>
   );
 }
@@ -160,16 +124,6 @@ export function ReplaySummary({
   );
 }
 
-function windowControls(
-  stress: ReturnType<typeof useLiveStress>,
-  resize: (capital: string) => void
-) {
-  return {
-    budget: stress.value.budget,
-    setBudget: (budget: string) => stress.change({ budget }),
-    resize,
-  };
-}
 export function ReplayResults({
   resize,
   fields,
@@ -196,12 +150,12 @@ export function ReplayResults({
     { data, result: r, snapshot },
     !(hidden || updating)
   );
-  const liveStress = useLiveStress();
+  const [budget, setBudget] = useState("");
   const rolling =
     checks.opportunity?.omittedMinutes === 0 ? book?.rolling : undefined;
   const sizing =
     Number(fields.capital) === r.capital
-      ? windowControls(liveStress, resize)
+      ? { budget, setBudget, resize }
       : undefined;
   useEffect(() => {
     const panel = section.current;
@@ -239,8 +193,7 @@ export function ReplayResults({
                 },
                 pool: r.pool,
                 moves: book?.paired,
-                budget: liveStress.value.budget,
-                paired: liveStress.value.paired,
+                budget,
                 opportunity: checks.opportunity,
                 retention: checks.selection.percent,
               })}
@@ -273,7 +226,6 @@ export function ReplayResults({
           <strong>{rangePercent(r.inRange)}</strong>
         </div>
       </div>
-      <ReplayCoverage result={r} snapshot={snapshot} />
       {!(hidden || updating) && (
         <ReplaySources
           checks={checks}
@@ -286,16 +238,7 @@ export function ReplayResults({
         />
       )}
       {Number.isFinite(r.maxDrawdown) && (
-        <ReplayRisk
-          baseSymbol={data.baseToken.symbol}
-          book={book}
-          fields={fields}
-          liveStress={liveStress}
-          quoteSymbol={data.quoteToken.symbol}
-          resize={resize}
-          result={r}
-          snapshot={snapshot}
-        />
+        <ReplayRisk book={book} result={r} snapshot={snapshot} />
       )}
       <PnlChart result={r} snapshot={snapshot} />
       <div className="position-times">
@@ -336,7 +279,6 @@ export function ReplayResults({
           snapshot={snapshot}
         />
       )}
-      <Evidence result={r} />
       <EntryWindows
         baseSymbol={data.baseToken.symbol}
         quoteSymbol={data.quoteToken.symbol}

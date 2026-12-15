@@ -14,7 +14,7 @@ Over longer backtests, liquidity samples can be more than seven hours apart. Con
 
 ## How CoinGecko API is used
 
-[Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) sets the pre-entry ranges and supplies price shocks for loss-budget sizing. The app compares venues using Fabriq’s pool index. Current listings can omit delisted pools. **Before entry** ranks retained trading activity from before the test.
+[Powered by CoinGecko API](https://www.coingecko.com/en/api). [Pool OHLCV](https://docs.coingecko.com/reference/pool-ohlcv-contract-address) sets the pre-entry ranges and supplies price shocks for loss-budget sizing. The app compares venues using Fabriq’s pool index. Current listings can omit delisted pools. Comparisons use the same base and quote tokens.
 
 ## How Solana is used
 

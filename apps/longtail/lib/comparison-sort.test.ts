@@ -3,8 +3,10 @@ import { test } from "node:test";
 import type { PeerResult, RankedPool } from "@fabriq/longtail-contracts";
 import {
   type ComparisonSort,
+  comparisonRows,
   initialSort,
   nextSort,
+  samePairPools,
   sortPools,
 } from "./comparison-sort";
 import type { PeerOutcome } from "./peer-replay";
@@ -81,24 +83,75 @@ function order(sort: ComparisonSort, rows: readonly RankedPool[] = pools) {
   return sortPools(rows, sort, result, peers).map((p) => p.address);
 }
 
-test("grouping fee-sensitive estimates preserves raw volume order and keeps failures last", () => {
-  const thin = { ...result, fees: 25, poolFees: 500, pnl: 100 };
-  const participants = [
-    ...pools.slice(0, 3),
-    { ...current, address: "pending" },
-  ];
-  const ids = (key: ComparisonSort["key"], group = true) =>
-    sortPools(
-      participants,
-      { key, direction: "descending", groupLargeShares: group },
-      thin,
-      peers
-    ).map((row) => row.address);
-  deepEqual(ids("fees"), ["full", "ray", "current", "pending"]);
-  deepEqual(ids("pnl"), ["ray", "full", "current", "pending"]);
-  deepEqual(ids("vsHold"), ["full", "ray", "current", "pending"]);
-  deepEqual(ids("pnl", false), ["current", "ray", "full", "pending"]);
-  deepEqual(ids("volume"), ids("volume", false));
+test("pair rankings match both mints even when the server only supplies all quotes", () => {
+  const cross = { ...current, address: "differentQuote", quote: "other" };
+  const different = { ...current, address: "sameTicker", base: "other" };
+  const run = { asOf: 1, run: "test", pools: [cross, current, different] };
+  deepEqual(samePairPools(run, current.base, current.quote), [current]);
+  const pair = { ...current, address: "pair" };
+  deepEqual(
+    samePairPools(
+      { ...run, pairPools: [cross, pair, different] },
+      current.base,
+      current.quote
+    ),
+    [pair]
+  );
+  deepEqual(
+    samePairPools({ ...run, pairPools: [] }, current.base, current.quote),
+    []
+  );
+});
+
+test("comparisons discard only confirmed inactive pools and never restore them in the footer", () => {
+  const inactive = {
+    ...result,
+    fees: 0,
+    helius: { ...result.helius, depthSamples: 0, zeroDepthSamples: 1 },
+  };
+  const outcomes = new Map(peers);
+  outcomes.set("ray", inactive);
+  outcomes.set("full", { ...result, fees: 0 });
+  const rows = comparisonRows(pools, initialSort, inactive, outcomes);
+  deepEqual(rows, { sorted: [pools[2]], showCurrent: false });
+  deepEqual(comparisonRows([], initialSort, inactive, outcomes), {
+    sorted: [],
+    showCurrent: false,
+  });
+  deepEqual(comparisonRows([], initialSort, result, outcomes), {
+    sorted: [],
+    showCurrent: true,
+  });
+  const sorted = comparisonRows(
+    pools,
+    nextSort(initialSort, "pool"),
+    result,
+    outcomes
+  );
+  deepEqual(
+    sorted.sorted.map((p) => p.address),
+    ["full", "current"]
+  );
+});
+
+test("price-only, missing, pending and partially active pools stay in the comparison", () => {
+  for (const [samples, depthSamples, zeroDepthSamples] of [
+    [0, 0, 0],
+    [1, 0, 0],
+    [2, 1, 1],
+    [2, 0, 1],
+  ]) {
+    const outcomes = new Map<string, PeerOutcome>();
+    outcomes.set("ray", {
+      ...result,
+      fees: 0,
+      helius: { ...result.helius, samples, depthSamples, zeroDepthSamples },
+    });
+    deepEqual(
+      comparisonRows(pools, initialSort, result, outcomes).sorted,
+      pools
+    );
+  }
 });
 
 test("comparison starts by volume and reverses the active header", () => {
